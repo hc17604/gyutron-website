@@ -16,13 +16,21 @@
 
 ## Fast takeover snapshot
 
-- **Reported traffic channel trends 2026.11.28.6.** The traffic view lists imported channel
+- **Metric dictionary 2026.11.28.7.** Search the 40 registered metrics by English or Chinese
+  name, definition, or key. Matches are highlighted, with a count and clear action. A definition
+  link beside the primary chart opens the selected definition and preserves the original analysis
+  scope on return. The dictionary distinguishes direct imports, derived ad click-through rate,
+  and business records. The same catalogue serves live and Demo views. No database change.
+
+- **Reported traffic channel trends 2026.11.28.6 — live verified.** The traffic view lists imported channel
   observations by source and exposes each channel's supported metrics in a single expandable row.
   The trend and original-record drill use the same applied dates, source, channel, dimensions
   and comparator. Zoom is local to the row. Partial or interrupted reads leave the parent filters
   intact. A reported zero is distinct from missing data, and complete period observations remain
   period points. Native UTM attribution remains separate. Demo emits the same scoped channel
-  data without network or persistence. Read-only, with no database change.
+  data without network or persistence. GitHub run `46123185861` passed and Cloudflare deployed
+  `a5274ae`. The production Demo selected an impression point and matched its source, channel,
+  date, metric and exact value to the original observation. No database change.
 
 - **Catalogue comparison 2026.11.28.5 — live verified.** Compare the recorded specifications of up to
   six selected products, including products selected on different pages. Columns retain selection

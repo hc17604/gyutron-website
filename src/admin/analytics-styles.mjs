@@ -283,4 +283,37 @@ export const ANALYTICS_STYLES = String.raw`
  .analytics-traffic-trend .button{min-height:44px}
 }
 @media(pointer:coarse){.analytics-traffic-row-action>.button,.analytics-traffic-trend-heading select,.analytics-traffic-trend .button{min-height:44px}}
+
+/* Local metric lookup keeps the loaded registry and business scope separate. */
+.analytics-definition-link{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 2px;font-size:12px;line-height:20px;color:var(--muted);text-decoration:none;white-space:nowrap}
+.analytics-definition-link:hover{color:var(--button-purple-deep)}.analytics-definition-link>svg{width:16px;height:16px;flex:none}
+.analytics-definition-link:focus-visible{outline:2px solid var(--button-purple-deep);outline-offset:2px}
+.analytics-dictionary-search{padding:16px 18px 10px;margin:0;max-width:680px}
+.analytics-dictionary-search>label{display:block;font-size:12px;font-weight:550;margin-bottom:6px}
+.analytics-dictionary-search>div{display:flex;gap:7px;align-items:center;min-width:0}
+.analytics-dictionary-search input{min-width:0;flex:1;min-height:36px;border:1px solid var(--line);background:#fff;padding:7px 10px;font:inherit;font-size:13px;border-radius:0}
+.analytics-dictionary-search input:focus-visible{outline:2px solid var(--button-purple-deep);outline-offset:1px}
+.analytics-dictionary-search .button{flex:none;min-height:36px}.analytics-dictionary-search [hidden]{display:none!important}
+.analytics-dictionary-search>p{margin:6px 0 0;color:var(--muted);font-size:11px;line-height:18px}
+.analytics-dictionary-count{margin:0;padding:0 18px 12px;color:var(--muted);font-size:11px;line-height:18px}
+.analytics-dictionary-table{min-width:740px}.analytics-dictionary-table tbody th{background:transparent;white-space:normal;min-width:180px;max-width:240px;font-size:12px;font-weight:400;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.analytics-dictionary-table tbody th strong{font-weight:600}.analytics-dictionary-table tbody th .cell-sub{font-size:11px;font-weight:400;overflow-wrap:anywhere}
+.analytics-dictionary-table td{vertical-align:top}.analytics-dictionary-table tr[data-definition-current=true]{background:var(--button-purple-light)}
+.analytics-dictionary-table tr:focus{outline:2px solid var(--button-purple-deep);outline-offset:-2px}
+.analytics-dictionary-table mark{color:inherit;background:var(--button-purple-light);padding:0 1px;border-bottom:1px solid var(--button-purple-deep);border-radius:0}
+.analytics-dictionary-match{margin-top:7px;font-size:11px;line-height:18px;color:var(--muted)}
+.analytics-dictionary-empty{min-height:150px;border-top:1px solid var(--line)}
+@media(max-width:767px){.analytics-definition-link{min-height:44px}.analytics-dictionary-search{padding:14px 13px 10px}.analytics-dictionary-search input,.analytics-dictionary-search .button{min-height:44px}.analytics-dictionary-count{padding-left:13px;padding-right:13px}.analytics-dictionary-table tbody th{padding:11px 13px}}
+@media(max-width:767px){
+ .analytics-dictionary-table{display:block;min-width:0;width:100%}
+ .analytics-dictionary-table thead{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ .analytics-dictionary-table tbody{display:block;min-width:0}
+ .analytics-dictionary-table tbody tr{display:block;min-width:0;padding:15px 13px;border-bottom:1px solid var(--line)}
+ .analytics-dictionary-table tbody tr:last-child{border-bottom:0}
+ .analytics-dictionary-table tbody th{display:block;min-width:0;max-width:none;width:100%;padding:0;border:0;font-size:13px;line-height:20px}
+ .analytics-dictionary-table .analytics-dictionary-description{display:block;min-width:0;max-width:none;padding:7px 0 10px;border:0;white-space:normal;overflow-wrap:anywhere}
+ .analytics-dictionary-table td[data-label]{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;min-width:0;padding:3px 0;border:0;white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:18px}
+ .analytics-dictionary-table td[data-label]::before{content:attr(data-label);color:var(--muted);font-weight:500}
+}
+@media(pointer:coarse){.analytics-definition-link,.analytics-dictionary-search input,.analytics-dictionary-search .button{min-height:44px}}
 `;
