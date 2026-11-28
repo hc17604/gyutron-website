@@ -16,13 +16,23 @@
 
 ## Fast takeover snapshot
 
-- **Catalogue comparison 2026.11.28.5.** Compare the recorded specifications of up to
+- **Reported traffic channel trends 2026.11.28.6.** The traffic view lists imported channel
+  observations by source and exposes each channel's supported metrics in a single expandable row.
+  The trend and original-record drill use the same applied dates, source, channel, dimensions
+  and comparator. Zoom is local to the row. Partial or interrupted reads leave the parent filters
+  intact. A reported zero is distinct from missing data, and complete period observations remain
+  period points. Native UTM attribution remains separate. Demo emits the same scoped channel
+  data without network or persistence. Read-only, with no database change.
+
+- **Catalogue comparison 2026.11.28.5 — live verified.** Compare the recorded specifications of up to
   six selected products, including products selected on different pages. Columns retain selection
   order and load independently with per-product retry. Missing fields are marked as unrecorded.
   Escape returns focus to the comparison trigger and retains the catalogue selection. The table
   scrolls inside the dialog on narrow screens. English and Chinese Chrome checks covered two
   products from separate pages, at desktop, 390px and 320px. The emitted catalogue suite passes
-  all 31 checks. This uses the existing read-only catalogue and Demo data. No database change.
+  all 31 checks. GitHub run `46117412769` and Cloudflare production build completed for `6e12fbb`,
+  release assets matched the committed sources, and the signed-in production Demo opened a
+  loaded two-product comparison. This uses the existing read-only catalogue. No database change.
 
 - **Reported visitor observations 2026.11.28.4 — live verified.** Visitor analysis displays exact, paginated
   observation rows with their coverage period, source, series and reported segment. Each row

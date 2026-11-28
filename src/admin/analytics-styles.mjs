@@ -230,4 +230,57 @@ export const ANALYTICS_STYLES = String.raw`
  .analytics-observation-boundary>summary{min-height:44px}
 }
 @media(pointer:coarse){.analytics-observation-boundary>summary,.analytics-observation-action .button{min-height:44px}}
+/* Channel rows use only explicitly reported source/channel values. */
+.analytics-traffic-caption{margin:0;padding:10px 15px 12px;color:var(--muted);font-size:11px;line-height:18px}
+[data-analytics-traffic-count]{font-size:11px;line-height:18px;color:var(--muted);white-space:nowrap}
+.analytics-traffic-scroll{position:relative;max-width:100%;overflow:auto}
+.analytics-traffic-table{width:100%;min-width:640px;table-layout:fixed}
+.analytics-traffic-table th:first-child{width:180px}
+.analytics-traffic-table th:last-child{width:92px}
+.analytics-traffic-table th,.analytics-traffic-table td{vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.analytics-traffic-table tbody>tr[data-expanded=true]>th,.analytics-traffic-table tbody>tr[data-expanded=true]>td{background:#f6f7f9}
+.analytics-traffic-table tbody th{font-size:12px;line-height:19px;font-weight:400;text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
+.analytics-traffic-channel-name{display:block;font-size:12px;line-height:20px;font-weight:550;overflow-wrap:anywhere}
+.analytics-traffic-table tbody th>small{display:block;font-size:10px;line-height:17px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.analytics-traffic-table .analytics-number{font-size:12px;line-height:20px;white-space:nowrap;font-variant-numeric:tabular-nums;overflow-x:auto}
+.analytics-traffic-table [data-value-status=not_collected]{font-size:10px;color:var(--muted)}
+.analytics-traffic-row-action{text-align:right}
+.analytics-traffic-row-action>.button{min-height:32px;padding:5px 8px;font-size:11px}
+.analytics-traffic-mobile-values{display:none}
+.analytics-traffic-table tr.analytics-traffic-expanded>td{padding:0;background:#fff}
+.analytics-traffic-trend{padding:14px 15px 12px;border-bottom:1px solid var(--line);background:#fff;min-width:0}
+.analytics-traffic-trend-heading{display:flex;justify-content:space-between;align-items:end;gap:10px;min-width:0}
+.analytics-traffic-trend-heading>label{display:flex;align-items:center;gap:8px;min-width:0;flex:1;font-size:11px;line-height:18px;color:var(--muted)}
+.analytics-traffic-trend-heading select{min-width:0;max-width:320px;min-height:34px;font-size:12px;padding:6px 28px 6px 9px}
+.analytics-traffic-trend-heading>.button{flex:none;font-size:11px;min-height:34px}
+.analytics-traffic-provenance{margin:10px 0 4px;font-size:11px;line-height:18px;color:var(--ink);overflow-wrap:anywhere}
+.analytics-traffic-hint{margin:0 0 9px;font-size:10px;line-height:17px;color:var(--muted)}
+.analytics-traffic-loading{display:flex;align-items:center;gap:12px;min-height:100px;font-size:12px;color:var(--muted)}
+.analytics-traffic-chart{height:auto;min-height:320px;max-width:100%}
+.analytics-traffic-chart[data-chart-presentation=period-snapshot]{min-height:0}
+.analytics-traffic-trend [data-chart-action=apply]{display:none!important}
+.analytics-traffic-scope-state{font-size:11px;line-height:18px;color:#725b24;margin:5px 0}
+.analytics-traffic-unavailable{font-size:12px;line-height:20px;color:var(--muted);padding:16px 0;margin:0}
+.analytics-traffic-period-value{display:flex;align-items:baseline;gap:8px 14px;flex-wrap:wrap;padding:15px 0;font-size:12px}
+.analytics-traffic-period-value>strong{font-size:20px;line-height:28px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.analytics-traffic-period-value>p{margin:0;flex-basis:100%;font-size:11px;line-height:18px;color:var(--muted)}
+.analytics-traffic-trend .analytics-chart-data>summary{padding-left:0;padding-right:0}
+@media(max-width:767px){
+ .analytics-traffic-table{min-width:0}
+ .analytics-traffic-table th:first-child{width:auto}.analytics-traffic-table th:last-child{width:84px}
+ .analytics-traffic-table .analytics-traffic-metric-column{display:none}
+ .analytics-traffic-table th,.analytics-traffic-table td{padding:11px 10px}
+ .analytics-traffic-table tr.analytics-traffic-expanded>td{padding:0}
+ .analytics-traffic-mobile-values{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:6px;font-size:10px;line-height:17px;color:var(--muted)}
+ .analytics-traffic-mobile-values strong{font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink)}
+ .analytics-traffic-row-action>.button{min-height:44px;min-width:44px;padding:9px 7px}
+ .analytics-traffic-trend{padding:12px 10px}
+ .analytics-traffic-trend-heading{align-items:start;flex-wrap:wrap}
+ .analytics-traffic-trend-heading>label{flex-basis:100%;flex-wrap:wrap;gap:5px}
+ .analytics-traffic-trend-heading select{width:100%;max-width:100%;min-height:44px}
+ .analytics-traffic-trend-heading>.button{min-height:44px}
+ .analytics-traffic-trend .analytics-chart-data>summary{min-height:44px;display:flex;align-items:center}
+ .analytics-traffic-trend .button{min-height:44px}
+}
+@media(pointer:coarse){.analytics-traffic-row-action>.button,.analytics-traffic-trend-heading select,.analytics-traffic-trend .button{min-height:44px}}
 `;
