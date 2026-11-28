@@ -16,6 +16,14 @@
 
 ## Fast takeover snapshot
 
+- **Inbox review queues 2026.11.28.9.** All, New and Reviewing filters use the current request
+  type's exact workflow states. The separate status selector provides the remaining states.
+  Newest/oldest received order is applied before pagination and to matching CSV rows. An inbox
+  filter change preserves the in-progress search draft, and consecutive actions compose in the
+  same route. English and Chinese Test mode reuse the controls and matching export behavior.
+  Local browser checks covered combined filters and order, empty-state reset, focus, and 320px.
+  No database migration or change to existing records.
+
 - **Docked navigation and shop analysis 2026.11.28.8.** On desktop, the same secondary panel
   moves from preview to the dock when a module route is accepted. The rail and content follow
   the panel edge. Narrow layouts use the existing drawer and analysis selector. Shop analysis
@@ -23,7 +31,9 @@
   colours and line patterns. Product previews include original image dimensions, fit and actual-size
   views, copy address and download. All use the existing route and data contracts. Local browser
   checks covered the dock, keyboard entry, chart metric and history switches, a 320px viewport
-  without page overflow, and original-size display with Escape returning focus. No database change.
+  without page overflow, and original-size display with Escape returning focus. GitHub run
+  `46147308742` passed. In production the signed-in Chinese Demo and all eight rebuilt assets
+  were verified for `13a4766`. No database change.
 
 - **Metric dictionary 2026.11.28.7.** Search the 40 registered metrics by English or Chinese
   name, definition, or key. Matches are highlighted, with a count and clear action. A definition

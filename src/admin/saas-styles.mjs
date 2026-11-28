@@ -195,6 +195,21 @@ td>.button+.button{margin-left:6px}
 .intake-tabs button{min-height:34px;padding:6px 12px;border:1px solid transparent;border-radius:0;font-size:13px;color:var(--muted);background:transparent}
 .intake-tabs button[aria-pressed=true]{border-color:#e2d9ee;background:var(--button-purple-light);color:var(--button-purple-deep);font-weight:500}
 .intake-tabs button:hover{background:#f0f2f6}
+.intake-export{display:inline-flex}
+.intake-workspace .intake-tabs{margin:0 0 12px;padding:0 0 8px}
+.intake-controls{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:10px 16px;background:#fff}
+.intake-queues{display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px}
+.intake-queues button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted);min-height:36px;padding:6px 5px;font-size:13px;font-weight:500}
+.intake-queues button:hover{color:var(--button-purple-deep);background:#f4f1f8}
+.intake-queues button[aria-pressed=true]{border-bottom-color:var(--button-purple-deep);color:var(--button-purple-deep);font-weight:650}
+.intake-controls .filter-toolbar{margin:0;padding:0;min-width:0}
+.intake-controls .filter-group{flex-wrap:wrap}
+.intake-controls .filter-select{min-width:122px;max-width:190px}
+.intake-results{transition:opacity 140ms ease}
+.intake-results[aria-busy=true]{opacity:.52}
+.intake-results .loading-state{min-height:180px}
+@media(max-width:767px){.intake-controls{padding:10px 12px}.intake-controls .filter-toolbar{flex:1 1 100%}.intake-controls .filter-select{min-width:105px;max-width:100%}.intake-controls .filter-group>label:not(.search-field){min-width:0}.intake-queues button,.intake-controls .filter-select{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.intake-results{transition:none}}
 .table-task-title{font-size:14px;line-height:20px;font-weight:500}
 .task-check{width:17px;height:17px;border:1px solid var(--line-strong);border-radius:0}
 .task-check.is-done{background:var(--button-purple-deep);border-color:var(--button-purple-deep);color:#fff}

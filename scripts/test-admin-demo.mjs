@@ -210,6 +210,34 @@ await test('pagination, search and filters operate on the whole synthetic set',a
   assert.equal((await list(w,'customers?q=INDEPENDENT_QA_DOES_NOT_EXIST_78934')).data.length,0);
 });
 
+await test('Inbox oldest received reverses the full synthetic order and its exports in English and Chinese',async()=>{
+  const ids=rows=>Array.from(rows,id);
+  const csvIds=content=>content.split('\r\n').slice(1).map(line=>/^"(DEMO-[A-Z]+-\d+)"/.exec(line)?.[1]);
+  for(const lang of ['en','zh']){
+    const w=createDemoWorkspace({now,language:()=>lang});
+    for(const resource of ['leads','rfqs','support','downloads']){
+      const query='resource='+resource;
+      const latest=await list(w,'intake?'+query+'&limit=100');
+      const explicitLatest=await list(w,'intake/'+resource+'?dir=desc&limit=100');
+      const oldest=await list(w,'intake?'+query+'&dir=asc&limit=100');
+      assert.ok(latest.data.length>4,resource+' has enough records to paginate');
+      assert.ok(latest.data.some((row,index)=>index>0&&row.created_at===latest.data[index-1].created_at),resource+' exercises stable arrival ties');
+      assert.deepEqual(ids(explicitLatest.data),ids(latest.data));
+      assert.deepEqual(ids(oldest.data),ids(latest.data).reverse());
+      assert.deepEqual(ids((await list(w,'intake?'+query+'&dir=asc&page=2&limit=4')).data),ids(oldest.data).slice(4,8));
+      assert.deepEqual(csvIds(w.exportData('export?'+query).content),ids(latest.data));
+      assert.deepEqual(csvIds(w.exportData('export?'+query+'&dir=asc').content),ids(oldest.data));
+      const company=oldest.data.find(row=>row.status==='new').company;
+      const scope=query+'&status=new&dir=asc&q='+encodeURIComponent(company);
+      const filtered=await list(w,'intake?'+scope);
+      assert.ok(filtered.data.length>0);
+      assert.ok(filtered.data.every(row=>row.status==='new'&&row.company===company));
+      assert.deepEqual(csvIds(w.exportData('export?'+scope).content),ids(filtered.data));
+      assert.deepEqual(ids((await list(w,'intake?'+query+'&limit=100')).data),ids(latest.data));
+    }
+  }
+});
+
 await test('customer CRUD, CAS conflict, archive and restore persist only within one instance',async()=>{
   const w=fresh(),other=fresh();const payload={name:'Independent demo contract co',contact_name:'Synthetic reviewer',email:'independent@example.test',country:'SG',industry:'Automation',status:'active',notes:'Only in this demo instance'};
   const before=plain(payload),created=(await send(w,'customers','POST',payload)).data;assert.ok(id(created));assert.deepEqual(payload,before);

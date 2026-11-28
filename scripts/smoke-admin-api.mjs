@@ -340,6 +340,84 @@ await test('legacy events remain read-only with useful payload details', async (
   assert.equal((await legacy('events.csv')).response.status, 200);
 });
 
+function csvPublicIds(text) {
+  const [header, ...rows] = text.replace(/^\uFEFF/, '').trimEnd().split('\r\n');
+  const column = header.split(',').indexOf('public_id');
+  assert.ok(column >= 0);
+  // These synthetic fixtures contain no quoted fields, commas or line breaks.
+  return rows.map(row => row.split(',')[column]);
+}
+for (const [resource, table] of Object.entries({ leads: 'leads', rfqs: 'rfqs', support: 'support_requests', downloads: 'download_requests' })) {
+  await test(`inbox ${resource} arrival order preserves filters, pagination and CSV scope`, async () => {
+    const marker = `ArrivalSort-${resource}`, ids = [], fresh = [];
+    const insert = sqlite.prepare(`INSERT INTO ${table} (public_id,name,company,email,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`);
+    for (let i = 0; i < 5; i++) {
+      const id = `ARR-${resource}-${5 - i}`, status = i % 2 ? 'spam' : 'new';
+      // Dates and public IDs run backwards so the assertion specifically proves ID arrival order.
+      const stamp = `2026-11-${String(5 - i).padStart(2, '0')}T00:00:00.000Z`;
+      insert.run(id, 'Arrival fixture', marker, `${i}@arrival.example.test`, status, stamp, stamp);
+      ids.push(id); if (status === 'new') fresh.push(id);
+    }
+    insert.run(`ARR-${resource}-unrelated`, 'Other fixture', 'Unrelated company', 'other@example.test', 'new', '2026-11-06T00:00:00.000Z', '2026-11-06T00:00:00.000Z');
+    const query = new URLSearchParams({ resource, q: marker });
+    const newest = await api(`intake?${query}`);
+    assert.equal(newest.response.status, 200); assert.equal(newest.data.meta.total, 5);
+    assert.deepEqual(newest.data.data.map(row => row.public_id), [...ids].reverse());
+    for (const direction of ['asc', 'desc', 'ASC', 'invalid', 'asc; DROP TABLE leads']) {
+      query.set('dir', direction);
+      const listed = await api(`intake?${query}`);
+      assert.equal(listed.response.status, 200);
+      assert.deepEqual(listed.data.data.map(row => row.public_id), direction === 'asc' ? ids : [...ids].reverse());
+      assert.deepEqual(listed.data.meta, newest.data.meta);
+      assert.deepEqual(Object.keys(listed.data.data[0]), Object.keys(newest.data.data[0]));
+    }
+    query.set('dir', 'asc'); query.set('status', 'new'); query.set('limit', '2');
+    const first = await api(`intake?${query}`, { actor: viewer });
+    assert.equal(first.response.status, 200); assert.equal(first.data.meta.total, 3); assert.equal(first.data.meta.pages, 2);
+    assert.deepEqual(first.data.data.map(row => row.public_id), fresh.slice(0, 2));
+    query.set('page', '2');
+    const last = await api(`intake?${query}`);
+    assert.deepEqual(last.data.data.map(row => row.public_id), fresh.slice(2));
+    assert.equal(last.data.meta.total, 3); assert.equal(last.data.meta.page, 2);
+    // CSV exports the complete same filtered set rather than only the current page.
+    for (const direction of ['asc', '', 'desc', 'ASC', 'invalid', 'asc; DROP TABLE leads']) {
+      if (direction) query.set('dir', direction); else query.delete('dir');
+      const exported = await api(`export?${query}`);
+      assert.equal(exported.response.status, 200); assert.equal(exported.response.headers.get('x-export-row-count'), '3');
+      assert.deepEqual(csvPublicIds(exported.data), direction === 'asc' ? fresh : [...fresh].reverse());
+    }
+    query.set('dir', 'asc');
+    assert.equal((await api(`export?${query}`, { actor: viewer })).response.status, 403);
+    query.set('status', 'NEW');
+    assert.equal((await api(`intake?${query}`)).response.status, 422);
+    assert.equal((await api(`export?${query}`)).response.status, 422);
+    query.set('status', 'new'); query.set('limit', '101');
+    assert.equal((await api(`intake?${query}`)).response.status, 422);
+  });
+}
+await test('ascending inbox exports retain the 10000-row hard limit without partial CSV', async () => {
+  const insert = sqlite.prepare('INSERT INTO leads (public_id,company,status) VALUES (?,?,?)');
+  sqlite.exec('BEGIN');
+  try {
+    for (let i = 0; i < 10001; i++) insert.run(`ARR-volume-${i}`, 'ArrivalVolume', i === 10000 ? 'spam' : 'new');
+    sqlite.exec('COMMIT');
+  } catch (error) { sqlite.exec('ROLLBACK'); throw error; }
+  const exact = await api('export?resource=leads&q=ArrivalVolume&status=new&dir=asc');
+  assert.equal(exact.response.status, 200); assert.equal(exact.response.headers.get('x-export-row-count'), '10000');
+  const ids = csvPublicIds(exact.data);
+  assert.equal(ids.length, 10000); assert.equal(ids[0], 'ARR-volume-0'); assert.equal(ids.at(-1), 'ARR-volume-9999');
+  const auditBefore = sqlite.prepare('SELECT COUNT(*) AS n FROM crm_audit').get().n;
+  const blocked = await api('export?resource=leads&q=ArrivalVolume&dir=asc');
+  assert.equal(blocked.response.status, 422); assert.equal(blocked.data.error.code, 'EXPORT_LIMIT');
+  assert.equal(blocked.response.headers.get('x-export-row-count'), null);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM crm_audit').get().n, auditBefore);
+});
+await test('inbox arrival order does not change non-inbox CRM export ordering', async () => {
+  const original = await api('export?resource=customers&q=Bulk-&status=active');
+  const withDirection = await api('export?resource=customers&q=Bulk-&status=active&dir=asc');
+  assert.equal(withDirection.response.status, 200); assert.equal(withDirection.data, original.data);
+});
+
 sqlite.close();
 for (const failure of failures) console.error(`FAIL ${failure.name}\n${failure.stack}`);
 console.log(JSON.stringify({ passed, failed: failures.length, checks: passed + failures.length, storage: 'real SQLite in memory', productionWrites: false }, null, 2));

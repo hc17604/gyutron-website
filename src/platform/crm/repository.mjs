@@ -275,6 +275,7 @@ export async function readWorkspaceDashboard(db, principal, { timeZone } = {}) {
 }
 
 function intakeSelect(table) { return [...API_FIELDS[table], 'internal_note', ...(table === 'download_requests' ? ['access_type'] : [])].filter((v, i, a) => a.indexOf(v) === i); }
+function intakeDirection(options) { return options.dir === 'asc' ? 'ASC' : 'DESC'; }
 function intakeFilters(table, options) {
   const where = [], binds = [], q = nonempty(options.q);
   if (q) { where.push("(instr(lower(name),lower(?))>0 OR instr(lower(company),lower(?))>0 OR instr(lower(email),lower(?))>0 OR instr(lower(public_id),lower(?))>0)"); binds.push(...Array(4).fill(likePattern(q))); }
@@ -288,7 +289,7 @@ export async function listIntakeRecords(db, resource, options = {}, principal) {
   requirePermission(principal); const table = intakeTable(resource), { page, limit } = pageOptions(options);
   const { whereSql, binds } = intakeFilters(table, options);
   const totalRow = await db.prepare(`SELECT COUNT(*) AS total FROM ${table}${whereSql}`).bind(...binds).first();
-  const result = await db.prepare(`SELECT ${intakeSelect(table).join(', ')} FROM ${table}${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`).bind(...binds, limit, (page - 1) * limit).all();
+  const result = await db.prepare(`SELECT ${intakeSelect(table).join(', ')} FROM ${table}${whereSql} ORDER BY id ${intakeDirection(options)} LIMIT ? OFFSET ?`).bind(...binds, limit, (page - 1) * limit).all();
   const total = Number(totalRow?.total || 0);
   return { data: result.results || [], meta: { resource, total, page, limit, pages: Math.ceil(total / limit), statuses: STATUS_VALUES[table] } };
 }
@@ -396,15 +397,15 @@ export async function convertIntakeRecord(db, resource, id, input, principal) {
 
 export async function exportWorkspaceRecords(db, resource, options, principal) {
   requirePermission(principal, 'export');
-  let table, columns, whereSql, binds, alias = '';
+  let table, columns, whereSql, binds, alias = '', direction = 'DESC';
   if (Object.prototype.hasOwnProperty.call(INTAKE, resource)) {
-    table = intakeTable(resource); columns = intakeSelect(table); ({ whereSql, binds } = intakeFilters(table, options));
+    table = intakeTable(resource); columns = intakeSelect(table); direction = intakeDirection(options); ({ whereSql, binds } = intakeFilters(table, options));
   } else {
     const spec = resourceSpec(resource);
     if (resource === 'audit') requirePermission(principal, 'audit');
     table = spec.table; columns = spec.columns; alias = ' r'; ({ whereSql, binds } = buildFilters(resource, options));
   }
-  const result = await db.prepare(`SELECT ${columns.join(', ')} FROM ${table}${alias}${whereSql} ORDER BY id DESC LIMIT 10001`).bind(...binds).all();
+  const result = await db.prepare(`SELECT ${columns.join(', ')} FROM ${table}${alias}${whereSql} ORDER BY id ${direction} LIMIT 10001`).bind(...binds).all();
   if ((result.results || []).length > 10000) throw new WorkspaceError(422, 'EXPORT_LIMIT', 'This export exceeds 10000 rows. Apply filters and export again.');
   await batch(db, [auditStatement(db, principal, 'exported', resource, 'collection', `Exported ${resource}`, { rows: (result.results || []).length, filters: Object.keys(options).filter(k => options[k]) })]);
   return { rows: result.results || [], columns };

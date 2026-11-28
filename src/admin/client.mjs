@@ -207,14 +207,19 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     document.body.dataset.workspaceTab=state.tab;document.body.dataset.workspaceRoute=destination||'#overview';document.getElementById('breadcrumb-current').textContent=t('nav.'+state.tab); document.title=t('nav.'+state.tab)+' · GYUTRON Workspace'; closeSidebar(); const record=state.params.get('record');const resource=state.params.get('record_type') || (state.tab==='inbox'?'intake/'+(state.params.get('resource') || 'leads'):schema[state.tab]?.resource);const routeHash=location.hash,routeFocus=document.activeElement,changedModule=previousTab!==state.tab;const pendingPage=loadPage();const expectedLoadId=state.loadId;pendingPage.then(()=>{if(state.loadId!==expectedLoadId||location.hash!==routeHash)return;if(changedModule&&request===routeSequence){const active=document.activeElement;if(!active||active===routeFocus||active===document.body||!active.isConnected){window.scrollTo?.({top:0,left:0,behavior:'instant'});document.getElementById('workspace-main')?.focus?.({preventScroll:true});}}if(record&&resource)openRecord(resource,record,true);});
   }
   function navigate(tab,params) { const target='#'+tab+(params && params.toString()?'?'+params.toString():''); if(location.hash===target)route();else location.hash=target; }
-  function changeFilter(key,value) { const params=new URLSearchParams(state.params); if(value)params.set(key,value);else params.delete(key);params.delete('page');params.delete('record');params.delete('record_type'); navigate(state.tab,params); }
+  function inboxActionParams() {
+    const hash=location.hash;
+    if(hash==='#inbox')return new URLSearchParams();
+    return new URLSearchParams(hash.startsWith('#inbox?')?hash.slice('#inbox?'.length):state.params);
+  }
+  function changeFilter(key,value) { const params=state.tab==='inbox'?inboxActionParams():new URLSearchParams(state.params); if(value)params.set(key,value);else params.delete(key);params.delete('page');params.delete('record');params.delete('record_type'); navigate(state.tab,params); }
   function filterToolbar(tab,extra) {
     let filters='';
     if(tab==='customers')filters=filterSelect('status',['prospect','active','inactive'],'allStatuses');
     if(tab==='pipeline')filters=filterSelect('stage',stages,'allStages');
     if(tab==='tasks')filters=filterSelect('status',['open','in_progress','done'],'allStatuses')+filterSelect('priority',['low','normal','high','urgent'],'allPriorities');
     if(tab==='activity')filters=filterSelect('type',['note','call','email','meeting'],'allTypes');
-    if(tab==='inbox')filters=filterSelect('status',intakeStatuses[state.params.get('resource') || 'leads'],'allStatuses');
+    if(tab==='inbox')filters=inboxFilters();
     if(tab==='activity'&&(!state.params.get('sort')||state.params.get('sort')==='occurred_at')&&(!state.params.get('dir')||state.params.get('dir')==='desc'))extra=(extra||'')+'<span class="filter-order-hint">'+icon('clock')+esc(t('mostRecentActivity'))+'</span>';
     return '<div class="filter-toolbar"><form class="filter-group" data-filter-form><label class="search-field"><span class="sr-only">'+esc(t('search'))+'</span>'+iconSearch+'<input name="q" type="search" value="'+attr(state.params.get('q')||'')+'" placeholder="'+attr(t('searchPlaceholder'))+'"></label>'+filters+'<button class="button button-small filter-submit" type="submit" title="'+attr(t('search'))+'" aria-label="'+attr(t('search'))+'">'+icon('search')+'<span class="filter-submit-label">'+esc(t('search'))+'</span></button></form>'+(extra||'')+'</div>'+((tab==='tasks'&&state.params.get('overdue')==='true')||(tab==='pipeline'&&state.params.get('closed')==='false')?'<div class="filter-context">'+icon('filter')+'<strong>'+esc(t(tab==='tasks'?'overdueTasks':'openOpportunities'))+'</strong><button class="text-link" type="button" data-clear-filters>'+esc(t('clearFilters'))+'</button></div>':'');
   }
@@ -223,7 +228,9 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   function exportButton(resource) { if(!can('export'))return ''; const params=new URLSearchParams(state.params);params.delete('page');params.delete('limit');params.delete('record');params.delete('record_type');params.set('resource',resource); return state.testMode?'<button class="button" type="button" data-demo-action="export" data-demo-path="export?'+attr(params.toString())+'">'+icon('download')+' '+esc(t('export'))+'</button>':'<a class="button" href="/admin/api/export?'+attr(params.toString())+'">'+icon('download')+' '+esc(t('export'))+'</a>'; }
   async function loadPage() {
     const id=++state.loadId; if(state.controller)state.controller.abort();state.controller=new AbortController();
-    page.setAttribute('aria-busy','true'); if(!((state.tab==='analytics'&&page.querySelector('.analytics-workspace'))||(state.tab==='catalog'&&page.querySelector('.catalog-workspace'))))page.innerHTML=heading(t('nav.'+state.tab),t('description.'+state.tab))+'<div class="loading-state"><span class="loading-bar" aria-label="'+attr(t('loading'))+'"></span></div>';
+    page.setAttribute('aria-busy','true');
+    if(state.tab==='inbox')prepareIntake();
+    else if(!((state.tab==='analytics'&&page.querySelector('.analytics-workspace'))||(state.tab==='catalog'&&page.querySelector('.catalog-workspace'))))page.innerHTML=heading(t('nav.'+state.tab),t('description.'+state.tab))+'<div class="loading-state"><span class="loading-bar" aria-label="'+attr(t('loading'))+'"></span></div>';
     try {
       if(state.tab==='overview'){const result=await api('dashboard',{signal:state.controller.signal});if(id!==state.loadId)return;state.pageData=unwrap(result);renderOverview(state.pageData);}
       else if(state.tab==='settings'){await loadSettings(id);}
@@ -231,7 +238,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
       else if(extensionTabs.includes(state.tab)){const kind=['analytics','catalog'].includes(state.tab)?state.tab:['sources','reports','automations','rules'].includes(state.tab)?'operations':'intelligence';const controller=await getExtensionController(kind);if(id!==state.loadId)return;await controller.loadPage(new URLSearchParams(state.params),state.controller.signal);if(id!==state.loadId)return;}
       else { const resource=state.tab==='inbox'?'intake':state.tab==='audit'?'audit':schema[state.tab].resource; const params=listQuery();const result=await api(resource+'?'+params,{signal:state.controller.signal});if(id!==state.loadId)return;if(result.meta&&Number(result.meta.total)>0&&Number(result.meta.page)>Math.max(1,Number(result.meta.pages))){const lastPage=new URLSearchParams(state.params);lastPage.set('page',String(Math.max(1,Number(result.meta.pages))));navigate(state.tab,lastPage);return;}state.pageData=result;if(state.tab==='inbox')renderIntake(result);else if(state.tab==='audit')renderAudit(result);else renderList(state.tab,result); }
       if(id===state.loadId){page.setAttribute('aria-busy','false');document.getElementById('workspace-sync').textContent=t('lastSynced')+' '+new Intl.DateTimeFormat(localeCode(),{hour:'2-digit',minute:'2-digit'}).format(new Date());}
-    }catch(error){if(error.name==='AbortError'||id!==state.loadId)return;page.setAttribute('aria-busy','false');page.innerHTML=heading(t('nav.'+state.tab),t('description.'+state.tab))+'<div class="data-panel">'+emptyState('errorTitle','', '<div class="error-banner" role="alert">'+esc(error.message)+'</div>'+(error.status===401?'<a class="button button-primary" href="/admin">'+esc(t('signIn'))+'</a>':'<button class="button" data-refresh type="button">'+esc(t('retry'))+'</button>')+(state.params.size>0&&(error.status===422||(error.status===404&&state.params.has('view_id')))?'<button class="button" type="button" data-clear-filters>'+esc(t(error.status===404?'resetView':'clearFilters'))+'</button>':''))+'</div>';}
+    }catch(error){if(error.name==='AbortError'||id!==state.loadId)return;page.setAttribute('aria-busy','false');const message=emptyState('errorTitle','', '<div class="error-banner" role="alert">'+esc(error.message)+'</div>'+(error.status===401?'<a class="button button-primary" href="/admin">'+esc(t('signIn'))+'</a>':'<button class="button" data-refresh type="button">'+esc(t('retry'))+'</button>')+(state.params.size>0&&(error.status===422||(error.status===404&&state.params.has('view_id')))?'<button class="button" type="button" data-clear-filters>'+esc(t(error.status===404?'resetView':'clearFilters'))+'</button>':''));const inboxResults=state.tab==='inbox'&&page.querySelector('[data-intake-results]');if(inboxResults){inboxResults.innerHTML=message;inboxResults.inert=false;inboxResults.setAttribute('aria-busy','false');}else page.innerHTML=heading(t('nav.'+state.tab),t('description.'+state.tab))+'<div class="data-panel">'+message+'</div>';}
   }
   const overviewCopy=(en,zh)=>state.lang==='zh'?zh:en;
   const overviewNumber=value=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(localeCode()).format(value):'—';
@@ -297,9 +304,38 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   function hasStageTotals(rows,meta){return stages.every(stage=>Number.isSafeInteger(meta.stage_counts?.[stage])&&meta.stage_counts[stage]>=rows.filter(row=>row.stage===stage).length)&&stages.reduce((sum,stage)=>sum+meta.stage_counts[stage],0)===meta.total;}
   function pipelineScopeSummary(rows,meta){const total=Number(meta.total??rows.length),limit=Number(meta.limit)||25;const values={loaded:rows.length,total,page:Math.max(1,Number(meta.page)||1),pages:Math.max(1,Number(meta.pages)||Math.ceil(total/limit))};return '<div class="pipeline-scope-summary" role="status"><strong>'+esc(countLabel('pipelinePageScope',values))+'</strong>'+(state.pipelineMode==='board'?'<span>'+esc(t(hasStageTotals(rows,meta)?'pipelineStageScope':'pipelinePageOnly'))+'</span>':'')+'</div>';}
   function renderKanban(rows,meta={}) { const totals=hasStageTotals(rows,meta);return '<div class="kanban" aria-label="'+attr(t('nav.pipeline'))+'">'+stages.filter((stage)=>!state.params.get('stage')||state.params.get('stage')===stage).map((stage)=>{const deals=rows.filter((row)=>row.stage===stage),count=totals?meta.stage_counts[stage]:null;const description=countLabel(totals?'pipelineStageLoaded':'pipelineStagePageOnly',{loaded:deals.length,total:count});return '<section class="kanban-column"><div class="kanban-heading"><h2>'+esc(human(stage))+'</h2><span class="kanban-count" title="'+attr(description)+'">'+esc(new Intl.NumberFormat(localeCode()).format(deals.length))+(totals?' / '+esc(new Intl.NumberFormat(localeCode()).format(count)):'')+'</span></div><div class="kanban-cards">'+(deals.length?deals.map((row)=>'<button class="deal-card" type="button" data-record="opportunities" data-id="'+attr(recordId(row))+'"><h3>'+esc(row.title)+'</h3><p class="deal-customer">'+esc(row.customer_name || row.customer_id || t('none'))+'</p><div class="deal-amount">'+esc(money(row.amount_minor,row.currency))+'</div><div class="deal-meta"><span>'+esc(date(row.expected_close_date))+'</span><span>'+Number(row.probability || 0)+'%</span></div></button>').join(''):'<p class="kanban-empty">'+esc(t(count>0?'pipelineNotOnPage':'noStageRecords'))+'</p>')+'</div></section>';}).join('')+'</div>'; }
+  function inboxResource() { const resource=state.params.get('resource');return Object.hasOwn(intakeStatuses,resource)?resource:'leads'; }
+  function inboxQueues(resource) { return resource==='downloads'?['','new']:['','new','reviewing']; }
+  function inboxFilters() {
+    const resource=inboxResource(),queues=inboxQueues(resource),more=overviewCopy('Other statuses','其他状态'),order=overviewCopy('Received order','接收顺序');
+    return '<label><span class="sr-only">'+esc(more)+'</span><select class="filter-select" data-filter="status"><option value="">'+esc(more)+'</option>'+intakeStatuses[resource].filter(status=>!queues.includes(status)).map(status=>'<option value="'+attr(status)+'">'+esc(human(status))+'</option>').join('')+'</select></label>'+
+      '<label><span class="sr-only">'+esc(order)+'</span><select class="filter-select" data-filter="dir"><option value="">'+esc(overviewCopy('Newest first','最新优先'))+'</option><option value="asc">'+esc(overviewCopy('Oldest first','最早优先'))+'</option></select></label>';
+  }
+  function prepareIntake() {
+    const resource=inboxResource(),queues=inboxQueues(resource),status=state.params.get('status')||'',query=state.params.get('q')||'';
+    let workspace=page.querySelector('.intake-workspace');
+    if(workspace?.dataset.resource!==resource||workspace.dataset.language!==state.lang){
+      const headingActions='<span class="intake-export" data-intake-export></span>';
+      const tabs='<div class="intake-tabs" role="group" aria-label="'+attr(overviewCopy('Request types','提交类型'))+'">'+Object.keys(intakeStatuses).map(key=>'<button aria-pressed="'+(key===resource)+'" type="button" data-intake="'+key+'">'+esc(t(key))+'</button>').join('')+'</div>';
+      const queueBar='<div class="intake-queues" role="group" aria-label="'+attr(overviewCopy('Review queues','处理队列'))+'">'+queues.map(key=>'<button type="button" data-intake-queue="'+attr(key)+'" aria-pressed="false">'+esc(key?human(key):overviewCopy('All requests','全部请求'))+'</button>').join('')+'</div>';
+      const loading='<div class="loading-state"><span class="loading-bar" aria-label="'+attr(t('loading'))+'"></span></div>';
+      page.innerHTML=heading(t('nav.inbox'),t('description.inbox'),headingActions)+'<section class="intake-workspace" aria-label="'+attr(t(resource))+'" data-resource="'+attr(resource)+'" data-language="'+attr(state.lang)+'">'+tabs+'<div class="intake-controls">'+queueBar+filterToolbar('inbox')+'</div><div class="data-panel intake-results" data-intake-results>'+loading+'</div><p class="section-note">'+esc(t('intakeNote'))+'</p></section>';
+      workspace=page.querySelector('.intake-workspace');
+    }
+    const search=workspace.querySelector('[name=q]'),results=workspace.querySelector('[data-intake-results]');
+    if(search.dataset.applied!==query){search.value=query;search.dataset.applied=query;}
+    workspace.querySelectorAll('[data-intake-queue]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.intakeQueue===status)));
+    workspace.querySelector('[data-filter=status]').value=queues.includes(status)?'':status;
+    workspace.querySelector('[data-filter=dir]').value=state.params.get('dir')==='asc'?'asc':'';
+    page.querySelector('[data-intake-export]').innerHTML=exportButton(resource);
+    results.setAttribute('aria-busy','true');
+    results.inert=true;
+  }
   function renderIntake(result) {
-    const resource=state.params.get('resource')||'leads',rows=Array.isArray(result.data)?result.data:[],meta=result.meta||{total:rows.length};
-    page.innerHTML=heading(t('nav.inbox'),t('description.inbox'),exportButton(resource))+'<div class="intake-tabs" role="group" aria-label="'+attr(t('nav.inbox'))+'">'+Object.keys(intakeStatuses).map(key=>'<button aria-pressed="'+(key===resource)+'" type="button" data-intake="'+key+'">'+esc(t(key))+'</button>').join('')+'</div>'+filterToolbar('inbox')+'<div class="data-panel">'+(rows.length?'<div class="overview-record-list intake-record-list" role="region" aria-label="'+attr(t('nav.inbox'))+'">'+rows.map(row=>intakeRecord(row,resource)).join('')+'</div>'+pagination(meta):emptyState('noIntake','noIntakeDescription'))+'</div><p class="section-note">'+esc(t('intakeNote'))+'</p>';
+    const resource=inboxResource(),rows=Array.isArray(result.data)?result.data:[],meta=result.meta||{total:rows.length},results=page.querySelector('[data-intake-results]');
+    results.innerHTML=rows.length?'<div class="overview-record-list intake-record-list" role="region" aria-label="'+attr(t(resource))+'">'+rows.map(row=>intakeRecord(row,resource)).join('')+'</div>'+pagination(meta):emptyState('noIntake','noIntakeDescription',state.params.has('status')||state.params.has('q')?'<button class="button" type="button" data-intake-reset>'+esc(t('clearFilters'))+'</button>':'');
+    results.setAttribute('aria-busy','false');
+    results.inert=false;
   }
   function intakePreview(row){const text=value=>typeof value==='string'?value.replace(/\s+/g,' ').trim():'',subject=text(row.subject),message=[row.message,row.application_description,row.description].map(text).find(Boolean)||'';const excerpt=value=>{const characters=Array.from(value);return esc(characters.slice(0,160).join(''))+(characters.length>160?'…':'');};return subject||message?'<div class="cell-sub intake-message-preview">'+(subject?'<span class="intake-subject">'+excerpt(subject)+'</span>':'')+(message&&message!==subject?'<span>'+excerpt(message)+'</span>':'')+'</div>':'<div class="cell-sub cell-mono">'+esc(recordId(row))+'</div>';}
   function auditSummary(row){
@@ -483,6 +519,8 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(el.hasAttribute('data-toggle-archived'))return changeFilter('archived',state.params.get('archived')==='true'?'':'true');
     if(el.hasAttribute('data-view')){state.pipelineMode=el.dataset.view;return renderList('pipeline',state.pageData);}
     if(el.hasAttribute('data-intake'))return navigate('inbox',new URLSearchParams({resource:el.dataset.intake}));
+    if(el.hasAttribute('data-intake-queue')){if((inboxActionParams().get('status')||'')!==el.dataset.intakeQueue)changeFilter('status',el.dataset.intakeQueue);return;}
+    if(el.hasAttribute('data-intake-reset')){const params=inboxActionParams();for(const key of ['q','status','page','record','record_type'])params.delete(key);return navigate('inbox',params);}
     if(el.hasAttribute('data-task-toggle')){
       const taskId=el.dataset.taskToggle,tab=state.tab,hash=location.hash,loadId=state.loadId,modal=state.modal,dialogOpen=dialog.open,confirmationOpen=confirmationDialog.open,openDialog=document.querySelector('dialog[open]:not(#command-dialog)'),index=Math.max(0,Array.from(page.querySelectorAll('[data-task-toggle]')).indexOf(el));
       const current=expectedLoad=>state.tab===tab&&location.hash===hash&&state.loadId===expectedLoad&&state.modal===modal&&dialog.open===dialogOpen&&confirmationDialog.open===confirmationOpen&&document.querySelector('dialog[open]:not(#command-dialog)')===openDialog;
