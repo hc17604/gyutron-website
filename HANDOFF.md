@@ -16,7 +16,19 @@
 
 ## Fast takeover snapshot
 
-- **Product catalogue 2026.11.28.1 — local validation complete, release pending.** Added the
+- **Adviser history view 2026.11.28.2 — local validation, release pending.** Analysis pages
+  with a primary chart now offer Graph and History list. The list aligns actual series by date
+  or chart category and keeps zero values distinct from missing observations. Row actions drill
+  to the original series and bucket. Chart zoom remains a visual aid; the list uses the applied
+  filter scope. No daily comparison values are manufactured when only a KPI comparison exists.
+  The display setting is shareable by URL and switches without business reads, retaining page,
+  filters and unsubmitted filter input. Tested in English and Chinese, including isolated Test
+  mode, a date drill and return, keyboard focus, and no page overflow at 390px and 320px.
+  `check:admin-adviser` covers the emitted controller; no backend or database change is required.
+  Verify the deployed build header and analytics assets after push. Rollback needs only a Worker
+  revert or restoration of the previous build.
+
+- **Product catalogue 2026.11.28.1 — live verified.** Added the
   authenticated EN/ZH `#catalog` workspace, list and grid, 18 category filters, model and product
   search, pagination, retained selection and keyboard-accessible product previews. The 93 records
   come from the existing GYUTRON catalogue. Product descriptions and specifications use the
@@ -31,9 +43,12 @@
   Chrome checks at desktop, 390px and 320px confirmed image loading, no horizontal overflow,
   square corners, search recovery, page boundaries and Escape returning focus to the preview
   trigger. Astro built 132 pages and passed `verify:all` with existing report-only translation
-  findings. The configured CLI credential cannot enumerate production
-  Worker deployments. Check the Git-triggered build and the deployed `X-Gyutron-Admin` header
-  before reporting live status. To roll back after publication, restore the previous Worker build
+  findings. Commit `b89ae371` deployed through Cloudflare Workers Builds and GitHub run
+  `46100108812` succeeded. Live checks confirmed the build header, both catalogue assets and
+  nine Demo images by hash, anonymous API rejection and authenticated read-only results (93
+  products, 18 categories, matched detail and an empty search). Local Chrome covered both data
+  modes. A Chrome extension prompt blocked the separate production browser check. To roll
+  back after publication, restore the previous Worker build
   in the dashboard or deploy a reviewed revert on `main`. No schema rollback is required.
 
 - **Expressive operations workspace .28 — LIVE VERIFIED / CI EXTERNAL QUEUE (2026-11-05):** new

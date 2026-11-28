@@ -262,6 +262,85 @@ await test('rendered zoom handles use only straight closed path segments while t
  for(const icon of [slider.handleIcon,slider.moveHandleIcon]){assert.equal(typeof icon,'string');assert.ok(icon.startsWith('path://'));const commands=icon.slice(7).replace(/[-+0-9.,\s]/g,'');assert.match(commands,/^[MLHVZmlhvz]+$/);assert.match(commands,/[Zz]$/);assert.doesNotMatch(commands,/[AaCcQqSsTt]/);}
  assert.equal(slider.borderRadius,0);assert.equal(slider.handleStyle.borderRadius,0);assert.ok(node.querySelector('[data-chart-action=apply]'));control(node,'zoom-in').click();assert.notEqual(node.dataset.chartRange,'0:9');charts.destroy();
 });
+function historyFixture({view='shop',kind='line',unit='count',self,peer,comparison=false}={}){
+ const packet=viewPacket(view),point=(x,value,series='self')=>({x,value_exact:value,drill:{view,metric:unit==='ratio'?'ctr':'orders',source_id:'source-a',currency:'USD',series,bucket_from:String(x).slice(0,10),bucket_to:String(x).slice(-10)}});
+ packet.filters={...packet.filters,source_id:'source-a',currency:'USD'};packet.metrics=[{key:unit==='ratio'?'ctr':'orders',label:{en:'Observed result',zh:'观测结果'},unit,value_exact:'11',status:'available',...(comparison?{comparison:{value_exact:'9'}}:{}),drill:{view,metric:unit==='ratio'?'ctr':'orders',source_id:'source-a',currency:'USD'}}];
+ packet.charts=[{id:'history-primary',title:{en:'Scoped observations',zh:'当前范围观测'},kind,unit,currency:unit==='minor'?'USD':undefined,series:[{key:'self',label:{en:'Self',zh:'自身'},points:self||[point('2026-11-03','0'),point('2026-11-01','11'),point('2026-11-02',null)]},...(peer===false?[]:[{key:'peer_average',label:{en:'Reported peer average',zh:'已报告同行均值'},points:peer||[point('2026-11-02','7','peer_average'),point('2026-11-03',null,'peer_average'),point('2026-11-01','12','peer_average')]}])]}];
+ packet.table={columns:[{key:'metric',label:{en:'Metric',zh:'指标'}},{key:'value_exact',label:{en:'Exact value',zh:'精确值'},unit:'count'}],rows:[{metric:'DISTINCT_DETAIL',value_exact:'17'}],meta:{total:1}};return packet;
+}
+async function replayAnalyticsNavigation(h){const nav=h.navigations.at(-1);assert.ok(nav,'The actual control must navigate.');h.controller.deactivate();await h.load(nav.params.toString());return nav;}
+const historyRows=h=>h.find('[data-analytics-history]')?.querySelectorAll('tbody tr')||[];
+const historyCell=(row,series)=>row.querySelector('td[data-series="'+series+'"]');
+
+await test('primary Graphics and History controls replay the real router with zero API reads and retain complete scope in EN/ZH and both data modes',async()=>{
+ for(const lang of ['en','zh'])for(const demo of [true,false]){
+  const h=controllerHarness({lang,demo,answer:historyFixture()}),query='view=shop&from=2026-11-01&to=2026-11-03&source_id=source-a&currency=USD&country=DE&product=SYN-CAM&compare=peer_average&metrics=orders&mode=table&period=custom&chart=history-primary&page=2&limit=17';
+  await h.load(query);const requests=h.requests.length,params=new URLSearchParams(query),group=h.find('.analytics-chart-view-controls');assert.equal(group.getAttribute('role'),'group');assert.equal(group.getAttribute('aria-label'),lang==='zh'?'主图视图':'Primary chart view');assert.equal(h.find('[data-chart-view=chart]').textContent,lang==='zh'?'图形':'Graph');assert.equal(h.find('[data-chart-view=table]').textContent,lang==='zh'?'历史列表':'History list');await fire(h.find('[data-chart-series=peer_average]'));await fire(h.find('[data-chart-action=zoom-in]'));
+  const table=h.find('[data-chart-view=table]');table.focus();await fire(table);assert.equal(h.requests.length,requests);let next=h.navigations.at(-1).params;for(const[k,v]of params)assert.equal(next.get(k),v,k);assert.equal(next.get('chart_view'),'table');await replayAnalyticsNavigation(h);
+  assert.equal(h.requests.length,requests);assert.ok(h.find('[data-analytics-history]'));assert.equal(historyRows(h).length,3);assert.ok(h.find('[data-analytics-history] [data-series=peer_average]'));assert.equal(h.find('[data-chart-view=table]').getAttribute('aria-pressed'),'true');assert.equal(h.find('[data-chart-view=chart]').getAttribute('aria-pressed'),'false');assert.equal(document.activeElement,h.find('[data-chart-view=table]'));assert.ok(h.page.textContent.includes('DISTINCT_DETAIL'));
+  const graph=h.find('[data-chart-view=chart]');graph.focus();await fire(graph);next=h.navigations.at(-1).params;assert.equal(next.has('chart_view'),false);for(const[k,v]of params)assert.equal(next.get(k),v,k);await replayAnalyticsNavigation(h);assert.equal(h.requests.length,requests);assert.equal(h.find('[data-analytics-history]'),null);assert.equal(h.find('[data-chart-view=chart]').getAttribute('aria-pressed'),'true');
+  assert.ok(h.requests.filter(r=>r.path.startsWith('operations/adviser?')).every(r=>!new URL(r.path,'https://synthetic.test').searchParams.has('chart_view')));
+ }
+});
+
+await test('history rows align the same date buckets and actual comparator series while null, missing and zero remain distinct',async()=>{
+ for(const lang of ['en','zh']){
+  const answer=historyFixture(),peer=answer.charts[0].series[1];peer.points[2]={key:'2026-11-01',value_exact:'12',drill:{view:'shop',metric:'orders',series:'peer_average',source_id:'source-a',currency:'USD',bucket_from:'2026-11-01',bucket_to:'2026-11-01'}};
+  answer.charts[0].series[0].points.push({x:'2026-11-01',value_exact:'999',drill:{metric:'orders'}});
+  const h=controllerHarness({lang,answer});await h.load('view=shop&compare=peer_average&chart_view=table');const rows=historyRows(h);assert.deepEqual(rows.map(row=>row.dataset.bucket),['2026-11-01','2026-11-02','2026-11-03']);assert.equal(h.find('[data-analytics-history]').querySelectorAll('thead [data-series]').length,2);
+  assert.ok(historyCell(rows[0],'self').textContent.includes('11'));assert.ok(!historyCell(rows[0],'self').textContent.includes('999'));assert.ok(historyCell(rows[0],'peer_average').textContent.includes('12'));
+  const missing=historyCell(rows[1],'self');assert.equal(missing.dataset.valueStatus,'not_collected');assert.equal(missing.textContent,lang==='zh'?'未采集':'Not collected');assert.equal(missing.querySelector('button'),null);assert.ok(historyCell(rows[1],'peer_average').textContent.includes('7'));
+  const zero=historyCell(rows[2],'self');assert.equal(zero.dataset.valueStatus,'available');assert.equal(zero.querySelector('span').textContent,'0');assert.ok(zero.querySelector('button'));assert.equal(historyCell(rows[2],'peer_average').dataset.valueStatus,'not_collected');
+  assert.ok(h.find('.analytics-history-scope').textContent.includes(lang==='zh'?'图形缩放不会筛选此列表':'Visual zoom does not filter this list'));
+ }
+});
+
+await test('history point drills preserve their own comparator and exact bucket, and old graph or generation payloads cannot navigate',async()=>{
+ const h=controllerHarness({answer:historyFixture()});await h.load('view=shop&source_id=source-a&currency=USD&country=DE&from=2026-11-01&to=2026-11-03&compare=peer_average');const oldChart=h.fake.charts[0];await fire(h.find('[data-chart-view=table]'));await replayAnalyticsNavigation(h);const rows=historyRows(h),zero=historyCell(rows[2],'self').querySelector('button'),peer=historyCell(rows[0],'peer_average').querySelector('button'),oldPayload=zero.dataset.payload;
+ const navs=h.navigations.length;oldChart.emit('click',{componentType:'series',seriesIndex:0,dataIndex:0,data:{pointIndex:0,seriesIndex:0}});assert.equal(h.navigations.length,navs);
+ await fire(peer);let next=h.navigations.at(-1).params;for(const[k,v]of Object.entries({view:'shop',metric:'orders',series:'peer_average',source_id:'source-a',currency:'USD',country:'DE',bucket_from:'2026-11-01',bucket_to:'2026-11-01',drill:'1'}))assert.equal(next.get(k),v,k);assert.equal(next.has('_analytics_generation'),false);
+ await fire(zero);assert.equal(h.navigations.at(-1).params.get('series'),'self');assert.equal(h.navigations.at(-1).params.get('bucket_from'),'2026-11-03');
+ await h.load('view=shop&source_id=source-b&chart_view=table');const current=historyRows(h)[0].querySelector('button');current.dataset.payload=oldPayload;const before=h.navigations.length;await fire(current);assert.equal(h.navigations.length,before,'A previous generation must not drill against the new scope.');
+});
+
+await test('categorical history retains raw category order and independent identities rather than manufacturing date rows',async()=>{
+ const point=(x,value,series='self')=>({x,label:x==='DE'||x==='Germany'?'Germany':x,value_exact:value,drill:{view:'market',metric:'orders',country:x,series,source_id:'source-a'}}),h=controllerHarness({answer:historyFixture({view:'market',kind:'bar',self:[point('US','0'),point('DE','2')],peer:[point('Germany','3','peer_average'),point('US',null,'peer_average')]})});
+ await h.load('view=market&source_id=source-a&chart_view=table');const rows=historyRows(h);assert.deepEqual(rows.map(row=>row.dataset.bucket),['US','DE','Germany']);assert.equal(rows.length,3);assert.equal(historyCell(rows[0],'self').querySelector('span').textContent,'0');assert.equal(historyCell(rows[1],'peer_average').dataset.valueStatus,'not_collected');await fire(historyCell(rows[2],'peer_average').querySelector('button'));assert.equal(h.navigations.at(-1).params.get('country'),'Germany');assert.equal(h.navigations.at(-1).params.has('bucket_from'),false);
+});
+
+await test('full-period history keeps exact range snapshots and only provided comparisons without fabricating a daily prior series',async()=>{
+ for(const lang of ['en','zh']){
+  const range='2026-10-06 – 2026-11-04',point=(value,series)=>({x:range,value_exact:value,drill:{view:'visitors',metric:'visitors',series,source_id:'source-a',bucket_from:'2026-10-06',bucket_to:'2026-11-04'}}),answer=historyFixture({view:'visitors',self:[point('4110','self')],peer:[point('3630','peer_average')]}),h=controllerHarness({lang,answer});
+  await h.load('view=visitors&from=2026-10-06&to=2026-11-04&compare=peer_average&chart_view=table');const rows=historyRows(h);assert.equal(rows.length,1);assert.equal(rows[0].dataset.bucket,range);assert.ok(historyCell(rows[0],'self').textContent.includes('4,110'));assert.ok(historyCell(rows[0],'peer_average').textContent.includes('3,630'));await fire(historyCell(rows[0],'peer_average').querySelector('button'));assert.equal(h.navigations.at(-1).params.get('bucket_from'),'2026-10-06');assert.equal(h.navigations.at(-1).params.get('bucket_to'),'2026-11-04');
+  const previous=controllerHarness({lang,answer:historyFixture({peer:false,comparison:true})});await previous.load('view=shop&compare=previous&chart_view=table');assert.equal(previous.find('[data-analytics-history]').querySelectorAll('thead [data-series]').length,1);assert.ok(previous.find('[data-history-comparison=unavailable]'));assert.equal(previous.find('[data-series=previous]'),null);
+ }
+});
+
+await test('presentation reuse preserves unapplied filter draft nodes while refresh, scope, language and principal changes still reload data',async()=>{
+ const h=controllerHarness({answer:historyFixture()});await h.load('view=shop&source_id=source-a&from=2026-11-01&to=2026-11-03');const form=h.find('[data-analytics-form=filters]'),datePanel=form.querySelector('[data-analytics-filter-panel=date]'),advanced=form.querySelector('[data-analytics-filter-panel=advanced]'),from=form.querySelector('[name=from]');datePanel.open=true;datePanel.dataset.draft='true';from.value='2026-10-15';if(advanced){advanced.open=true;advanced.dataset.draft='true';}const initial=h.requests.length;
+ await fire(h.find('[data-chart-view=table]'));await replayAnalyticsNavigation(h);assert.equal(h.requests.length,initial);assert.equal(h.find('[data-analytics-form=filters]'),form);assert.equal(h.find('[name=from]'),from);assert.equal(from.value,'2026-10-15');assert.equal(datePanel.open,true);if(advanced)assert.equal(advanced.open,true);assert.equal(h.navigations.at(-1).params.get('from'),'2026-11-01');
+ let before=h.requests.length;await h.load('view=shop&source_id=source-a&from=2026-11-01&to=2026-11-03&chart_view=table');assert.ok(h.requests.length>before,'Refresh is not a presentation-only toggle.');
+ before=h.requests.length;h.state.lang='zh';await h.load('view=shop&source_id=source-a&from=2026-11-01&to=2026-11-03');assert.ok(h.requests.length>before);assert.equal(h.find('.analytics-chart-view-controls').getAttribute('aria-label'),'主图视图');
+ before=h.requests.length;h.state.testMode=false;await h.load('view=shop&source_id=source-a&from=2026-11-01&to=2026-11-03&chart_view=table');assert.ok(h.requests.length>before);
+ before=h.requests.length;h.state.principal={id:'other',role:'viewer'};await h.load('view=shop&source_id=source-a&from=2026-11-01&to=2026-11-03');assert.ok(h.requests.length>before);
+ before=h.requests.length;await h.load('view=shop&source_id=source-b&from=2026-11-01&to=2026-11-03&chart_view=table');assert.ok(h.requests.length>before);assert.ok(h.requests.at(-1).path.includes('source_id=source-b'));
+});
+
+await test('pending old scopes cannot replace a new History page or redraw another module, and the accepted packet alone is reused',async()=>{
+ for(const outcome of ['resolve','reject']){
+ const a=deferred(),b=deferred(),h=controllerHarness({respond:async path=>{if(path.startsWith('operations/adviser?'))return new URL(path,'https://synthetic.test').searchParams.get('source_id')==='source-a'?a.promise:b.promise;}});
+ const first=h.load('view=shop&source_id=source-a');await tick();h.controller.deactivate();const second=h.load('view=shop&source_id=source-b&chart_view=table');await tick();const fresh=historyFixture();fresh.charts[0].series[0].points[1].value_exact='222';b.resolve({data:fresh});await second;const history=h.find('[data-analytics-history]');assert.ok(history.textContent.includes('222'));if(outcome==='resolve')a.resolve({data:historyFixture()});else a.reject(Error('Synthetic late response failure'));await first;assert.equal(h.find('[data-analytics-history]'),history);assert.ok(history.textContent.includes('222'));
+ const reads=h.requests.length;await fire(h.find('[data-chart-view=chart]'));await replayAnalyticsNavigation(h);assert.equal(h.requests.length,reads);
+ const pending=deferred(),leaving=controllerHarness({respond:async path=>path.startsWith('operations/adviser?')?pending.promise:undefined});const load=leaving.load('view=shop&chart_view=table');await tick();leaving.state.tab='catalog';leaving.controller.deactivate();leaving.page.innerHTML='<h1>Catalogue destination</h1>';if(outcome==='resolve')pending.resolve({data:historyFixture()});else pending.reject(Error('Synthetic late destination failure'));await load;assert.equal(leaving.page.textContent,'Catalogue destination');assert.equal(leaving.find('[data-analytics-history]'),null);
+ }
+});
+
+await test('ratio history matches graph display, Back navigation does not steal focus and Data Map mode remains independent',async()=>{
+ for(const lang of ['en','zh']){
+  const p=(x,value,series)=>({x,value_exact:value,drill:{view:'shop',metric:'ctr',series,source_id:'source-a',bucket_from:x,bucket_to:x}}),h=controllerHarness({lang,answer:historyFixture({unit:'ratio',self:[p('2026-11-01','0.125','self')],peer:[p('2026-11-01','0','peer_average')]})});await h.load('view=shop');assert.ok(h.find('.adviser-chart-readout').textContent.includes('12.5%'));const reads=h.requests.length;await fire(h.find('[data-chart-view=table]'));await replayAnalyticsNavigation(h);const row=historyRows(h)[0];assert.ok(historyCell(row,'self').textContent.includes('12.5%'));assert.equal(historyCell(row,'peer_average').querySelector('span').textContent,'0%');const outside=host();outside.focus();h.controller.deactivate();await h.load('view=shop');assert.equal(h.requests.length,reads);assert.equal(document.activeElement,outside);
+  const map=controllerHarness({lang,answer:historyFixture({view:'map'})});await map.load('view=map&mode=board&source_id=source-a');assert.equal(map.find('.analytics-chart-view-controls'),null);await fire(map.find('[data-analytics-action=table]'));const nav=map.navigations.at(-1);assert.equal(nav.params.get('mode'),'table');assert.equal(nav.params.has('chart_view'),false);assert.equal(nav.params.get('source_id'),'source-a');await replayAnalyticsNavigation(map);assert.equal(map.find('[data-analytics-history]'),null);
+ }
+});
 }finally{for(const [key,value]of Object.entries(prior)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
 console.log(JSON.stringify({suite:'admin-chart-emitted-event-behavior',passed,failed:failures.length,actual_emitted_module:true,echarts_runtime:'injected eventful stub; real canvas and browser behavior are separately verified',network_attempts:networkAttempts,browser_used:false,production_accessed:false,results,failures},null,2));
 if(failures.length||networkAttempts.length)process.exitCode=1;
