@@ -158,4 +158,38 @@ export const ANALYTICS_STYLES = String.raw`
 @media(prefers-reduced-motion:no-preference){.analytics-chart-view-controls>.button{transition:background-color 160ms,color 160ms}}
 @media(max-width:767px),(pointer:coarse){.analytics-chart-view-controls>.button,.analytics-history-drill{min-height:44px}.analytics-history-drill{padding:0 3px}.analytics-history-cell{align-items:center}}
 @media(max-width:767px){.analytics-chart-view-controls{max-width:100%}.analytics-chart-view-controls>.button{flex:1 1 auto}.analytics-history-scope{padding:12px 16px}.analytics-history-table tbody th{padding:11px 13px;white-space:normal}.analytics-history-cell{gap:8px}.analytics-history-scroll{max-height:60dvh}}
+/* Indicator candidates and the chosen order stay independent while searching. */
+.analytics-indicator-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.9fr);gap:20px;align-items:start;min-width:0}
+.analytics-indicator-layout h3{margin:0 0 10px;font-size:12px;line-height:18px;font-weight:600;color:var(--ink)}
+.analytics-indicator-candidates,.analytics-indicator-preview{min-width:0}
+.analytics-indicator-candidates .analytics-metric-search{margin-bottom:7px}
+.analytics-candidate-count{font-size:11px;line-height:17px;color:var(--muted);margin:0 0 8px}
+.analytics-indicator-candidates .analytics-metric-picker{display:block;max-height:380px;max-height:min(52dvh,380px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.analytics-indicator-candidates .analytics-metric-option{padding:0;border:0;border-bottom:1px solid var(--line)}
+.analytics-indicator-candidates .analytics-metric-option:last-child{border-bottom:0}
+.analytics-indicator-candidates .analytics-metric-option:nth-child(odd){border-right:0}
+.analytics-indicator-candidates .analytics-metric-option>label{padding:11px 12px;width:100%;min-height:44px;cursor:pointer}
+.analytics-indicator-candidates .analytics-metric-option[data-selected=true]{background:#f5f6f8}
+.analytics-indicator-candidates .analytics-metric-option:focus-within{outline:2px solid var(--button-purple-deep);outline-offset:-2px}
+.analytics-indicator-candidates .analytics-metric-option small{line-height:17px}
+.analytics-indicator-preview{border:1px solid var(--line);background:#fafbfc}
+.analytics-indicator-preview-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:11px 12px;border-bottom:1px solid var(--line)}
+.analytics-indicator-preview-heading h3{margin:0}
+.analytics-metric-reset-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.analytics-metric-reset-actions>.button{font-size:11px;min-height:30px;padding:5px 7px}
+.analytics-chosen-list{list-style:none;padding:0;margin:0;min-height:80px;max-height:400px;max-height:min(55dvh,400px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;background:#fff}
+.analytics-chosen-list>li{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:5px 8px;padding:11px 12px;border-bottom:1px solid var(--line)}
+.analytics-chosen-list>li:last-child{border-bottom:0}
+.analytics-chosen-index{font-size:11px;line-height:20px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.analytics-chosen-identity{min-width:0}
+.analytics-chosen-identity strong{display:block;font-size:12px;line-height:20px;font-weight:550;overflow-wrap:anywhere}
+.analytics-chosen-identity small{display:block;font-size:10px;line-height:16px;color:var(--muted)}
+.analytics-chosen-list .analytics-metric-order{grid-column:2;flex-wrap:wrap;gap:5px}
+.analytics-chosen-list .analytics-metric-order .button{font-size:10px;min-height:28px;padding:4px 7px}
+.analytics-picker-guidance{border-top:1px solid var(--line);padding:10px 12px;margin:0;font-size:11px;line-height:18px;color:var(--muted)}
+.analytics-picker-empty{padding:13px 0 0;margin:0;font-size:12px;line-height:19px;color:var(--muted)}
+.analytics-indicator-config .analytics-metric-tools{margin:16px 0 0}
+.analytics-indicator-config [data-analytics-config-error]:not(:empty){margin-top:10px;font-size:12px;color:#9d3232}
+@media(max-width:850px){.analytics-indicator-layout{grid-template-columns:minmax(0,1fr);gap:16px}.analytics-indicator-preview{grid-row:1}.analytics-chosen-list{max-height:240px}.analytics-indicator-candidates .analytics-metric-picker{max-height:300px}}
+@media(max-width:767px),(pointer:coarse){.analytics-metric-reset-actions>.button,.analytics-chosen-list .analytics-metric-order .button,.analytics-indicator-config .analytics-metric-tools>.button{min-height:44px}.analytics-chosen-list .analytics-metric-order .button{padding:7px 10px}.analytics-indicator-candidates .analytics-metric-option input{margin-top:3px}}
 `;

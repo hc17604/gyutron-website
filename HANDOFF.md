@@ -16,7 +16,17 @@
 
 ## Fast takeover snapshot
 
-- **Adviser history view 2026.11.28.2 — local validation, release pending.** Analysis pages
+- **Adviser indicator picker 2026.11.28.3 — local validation, release pending.** The custom
+  dashboard now shows searchable candidates alongside the ordered chosen list, with remove,
+  clear and one-step undo. Search retains the selection. Cancel discards the draft; Apply takes
+  the exact order through the existing metrics URL, with one to twelve indicators. The selector
+  uses current definitions, without API or storage writes until Apply. EN/ZH Chrome desktop and
+  390/320px checks covered search, clear, undo, move, remove, cancel, apply and no page overflow.
+  The adviser, Demo and complete compiled startup suites cover both modes. Verify the deployed
+  build and asset hashes after push. Restore the previous Worker build or revert the commit if
+  needed. No database change.
+
+- **Adviser history view 2026.11.28.2 — live verified.** Analysis pages
   with a primary chart now offer Graph and History list. The list aligns actual series by date
   or chart category and keeps zero values distinct from missing observations. Row actions drill
   to the original series and bucket. Chart zoom remains a visual aid; the list uses the applied
@@ -24,9 +34,10 @@
   The display setting is shareable by URL and switches without business reads, retaining page,
   filters and unsubmitted filter input. Tested in English and Chinese, including isolated Test
   mode, a date drill and return, keyboard focus, and no page overflow at 390px and 320px.
-  `check:admin-adviser` covers the emitted controller; no backend or database change is required.
-  Verify the deployed build header and analytics assets after push. Rollback needs only a Worker
-  revert or restoration of the previous build.
+  `check:admin-adviser` passed the 42 API, 62 chart and 37 Demo cases. Cloudflare deployed commit
+  `b1fe59eb` and GitHub run `46101663814` passed. Production `/admin` reports `2026.11.28.2`,
+  and the analytics JavaScript and stylesheet match the released source by SHA-256. Rollback
+  needs only a Worker revert or restoration of the previous build. No database changes.
 
 - **Product catalogue 2026.11.28.1 — live verified.** Added the
   authenticated EN/ZH `#catalog` workspace, list and grid, 18 category filters, model and product
