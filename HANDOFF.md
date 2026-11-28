@@ -16,15 +16,27 @@
 
 ## Fast takeover snapshot
 
-- **Adviser indicator picker 2026.11.28.3 — local validation, release pending.** The custom
+- **Reported visitor observations 2026.11.28.4.** Visitor analysis displays exact, paginated
+  observation rows with their coverage period, source, series and reported segment. Each row
+  opens a read-only detail. The keyword filter uses the case-sensitive reported dimension and
+  retains the applied source, dates and other dimensions. Reports can overlap. The data does
+  not support individual visits, dwell duration, browsing paths or visitor identification.
+  Demo matches the live row contract, and the enquiry email count uses the scoped native
+  enquiry records. Desktop and narrow Chrome check EN/ZH, pagination, exact-keyword empty
+  state, 390/320px without horizontal scroll, square edges and Escape focus restoration.
+  Adviser tests pass 42 API, 77 interactions and 41 Demo cases. No database change.
+
+- **Adviser indicator picker 2026.11.28.3 — live verified.** The custom
   dashboard now shows searchable candidates alongside the ordered chosen list, with remove,
   clear and one-step undo. Search retains the selection. Cancel discards the draft; Apply takes
   the exact order through the existing metrics URL, with one to twelve indicators. The selector
-  uses current definitions, without API or storage writes until Apply. EN/ZH Chrome desktop and
+  uses current definitions and keeps draft edits in memory without business requests. Apply
+  reads the new scope. EN/ZH Chrome desktop and
   390/320px checks covered search, clear, undo, move, remove, cancel, apply and no page overflow.
-  The adviser, Demo and complete compiled startup suites cover both modes. Verify the deployed
-  build and asset hashes after push. Restore the previous Worker build or revert the commit if
-  needed. No database change.
+  Adviser checks passed 42 API, 71 chart and 37 Demo cases, plus seven compiled startup cases.
+  Cloudflare deployed commit `cfe2c67d` and GitHub run `46107332005` passed. Production served
+  the expected build header and matching analytics asset hashes. Restore the previous Worker
+  build or revert the commit if needed. No database change.
 
 - **Adviser history view 2026.11.28.2 — live verified.** Analysis pages
   with a primary chart now offer Graph and History list. The list aligns actual series by date

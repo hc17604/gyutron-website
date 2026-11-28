@@ -192,4 +192,42 @@ export const ANALYTICS_STYLES = String.raw`
 .analytics-indicator-config [data-analytics-config-error]:not(:empty){margin-top:10px;font-size:12px;color:#9d3232}
 @media(max-width:850px){.analytics-indicator-layout{grid-template-columns:minmax(0,1fr);gap:16px}.analytics-indicator-preview{grid-row:1}.analytics-chosen-list{max-height:240px}.analytics-indicator-candidates .analytics-metric-picker{max-height:300px}}
 @media(max-width:767px),(pointer:coarse){.analytics-metric-reset-actions>.button,.analytics-chosen-list .analytics-metric-order .button,.analytics-indicator-config .analytics-metric-tools>.button{min-height:44px}.analytics-chosen-list .analytics-metric-order .button{padding:7px 10px}.analytics-indicator-candidates .analytics-metric-option input{margin-top:3px}}
+/* Reported observations are source records, never person-level visit histories. */
+.analytics-observation-scope{margin:0;padding:12px 16px 5px;font-size:11px;line-height:18px;color:var(--muted)}
+.analytics-observation-boundary{padding:0 16px 10px;font-size:11px;line-height:18px;color:var(--muted)}
+.analytics-observation-boundary>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;min-height:28px;width:max-content;max-width:100%}
+.analytics-observation-boundary>summary::-webkit-details-marker{display:none}
+.analytics-observation-boundary>summary>.ui-icon{width:13px;height:13px;flex:none}
+.analytics-observation-boundary>p{margin:5px 0 0;padding:10px 12px;border:1px solid var(--line);background:#fafbfc;max-width:800px}
+.analytics-observation-table{width:100%;table-layout:fixed}
+.analytics-observation-table th:first-child{width:35%}
+.analytics-observation-table .analytics-observation-segment-column{width:29%}
+.analytics-observation-table .analytics-observation-source-column{width:25%}
+.analytics-observation-table th:last-child{width:11%}
+.analytics-observation-table td{vertical-align:top;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:19px}
+.analytics-observation-metric{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.analytics-observation-metric>strong{font-size:12px;font-weight:550;line-height:19px}
+.analytics-observation-metric>[data-observation-value]{font-size:14px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.analytics-observation-metric>[data-value-status=not_collected]{font-size:11px;color:var(--muted);font-weight:400}
+.analytics-observation-period{font-size:11px;color:var(--muted);line-height:18px;margin-top:3px}
+.analytics-observation-source-column small{display:block;font-size:11px;color:var(--muted);line-height:18px;margin-top:3px}
+.analytics-observation-action{text-align:right}
+.analytics-observation-action .button{position:relative;min-height:32px;max-width:100%;padding:5px 8px;white-space:nowrap;font-size:11px}
+.analytics-observation-action .button>.ui-icon{height:14px;width:14px}
+.analytics-observation-mobile-scope{display:none}
+.analytics-observation-detail-note{padding:10px 12px;margin:0 0 16px;border:1px solid var(--line);background:#fafbfc;font-size:12px;line-height:20px;color:var(--muted)}
+.analytics-observation-properties dd{overflow-wrap:anywhere}
+@media(max-width:767px){
+ .analytics-observation-table{min-width:0;table-layout:fixed}
+ .analytics-observation-table .analytics-observation-segment-column,.analytics-observation-table .analytics-observation-source-column{display:none}
+ .analytics-observation-table th:first-child{width:auto}
+ .analytics-observation-table th:last-child{width:58px}
+ .analytics-observation-table th,.analytics-observation-table td{padding:11px 10px}
+ .analytics-observation-table td.analytics-observation-action{padding:8px 7px}
+ .analytics-observation-action .button{min-width:44px;min-height:44px;padding:10px}
+ .analytics-observation-action .button>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+ .analytics-observation-mobile-scope{display:block;font-size:10px;line-height:17px;color:var(--muted);margin-top:4px}
+ .analytics-observation-boundary>summary{min-height:44px}
+}
+@media(pointer:coarse){.analytics-observation-boundary>summary,.analytics-observation-action .button{min-height:44px}}
 `;
