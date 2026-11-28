@@ -16,7 +16,15 @@
 
 ## Fast takeover snapshot
 
-- **Reported visitor observations 2026.11.28.4.** Visitor analysis displays exact, paginated
+- **Catalogue comparison 2026.11.28.5.** Compare the recorded specifications of up to
+  six selected products, including products selected on different pages. Columns retain selection
+  order and load independently with per-product retry. Missing fields are marked as unrecorded.
+  Escape returns focus to the comparison trigger and retains the catalogue selection. The table
+  scrolls inside the dialog on narrow screens. English and Chinese Chrome checks covered two
+  products from separate pages, at desktop, 390px and 320px. The emitted catalogue suite passes
+  all 31 checks. This uses the existing read-only catalogue and Demo data. No database change.
+
+- **Reported visitor observations 2026.11.28.4 — live verified.** Visitor analysis displays exact, paginated
   observation rows with their coverage period, source, series and reported segment. Each row
   opens a read-only detail. The keyword filter uses the case-sensitive reported dimension and
   retains the applied source, dates and other dimensions. Reports can overlap. The data does
@@ -24,7 +32,9 @@
   Demo matches the live row contract, and the enquiry email count uses the scoped native
   enquiry records. Desktop and narrow Chrome check EN/ZH, pagination, exact-keyword empty
   state, 390/320px without horizontal scroll, square edges and Escape focus restoration.
-  Adviser tests pass 42 API, 77 interactions and 41 Demo cases. No database change.
+  Adviser tests pass 42 API, 77 interactions and 41 Demo cases. Cloudflare deployed commit
+  `e9249ce` and GitHub run `46112927580` passed. Production `/admin` reported `2026.11.28.4`,
+  and the signed-in Demo showed the original observation value and source. No database change.
 
 - **Adviser indicator picker 2026.11.28.3 — live verified.** The custom
   dashboard now shows searchable candidates alongside the ordered chosen list, with remove,
