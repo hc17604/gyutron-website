@@ -16,6 +16,15 @@
 
 ## Fast takeover snapshot
 
+- **Docked navigation and shop analysis 2026.11.28.8.** On desktop, the same secondary panel
+  moves from preview to the dock when a module route is accepted. The rail and content follow
+  the panel edge. Narrow layouts use the existing drawer and analysis selector. Shop analysis
+  groups metric selection, trend and history in one surface. Available chart series retain distinct
+  colours and line patterns. Product previews include original image dimensions, fit and actual-size
+  views, copy address and download. All use the existing route and data contracts. Local browser
+  checks covered the dock, keyboard entry, chart metric and history switches, a 320px viewport
+  without page overflow, and original-size display with Escape returning focus. No database change.
+
 - **Metric dictionary 2026.11.28.7.** Search the 40 registered metrics by English or Chinese
   name, definition, or key. Matches are highlighted, with a count and clear action. A definition
   link beside the primary chart opens the selected definition and preserves the original analysis

@@ -847,9 +847,11 @@ tbody tr:has(input[type=checkbox]:checked) td{background:#f5f2fb}
 .navigation-preview{display:none}
 .navigation-preview[hidden]{display:none!important}
 @media(min-width:1025px){
- .app-layout{--side-width:60px}
- .app-layout .sidebar{width:240px;z-index:50;box-shadow:6px 0 20px rgb(18 25 38 / .13)}
- .app-layout[data-primary-compact=true] .sidebar{width:60px;box-shadow:none}
+ .app-layout{--rail-compact-width:60px;--rail-visible-width:240px;--secondary-width:224px;--side-width:var(--rail-compact-width);--rail-motion:220ms cubic-bezier(.2,.75,.25,1)}
+ .app-layout[data-primary-compact=true]{--rail-visible-width:var(--rail-compact-width)}
+ .app-layout[data-navigation-docked=true]{--side-width:calc(var(--rail-compact-width) + var(--secondary-width))}
+ .app-layout .sidebar{width:var(--rail-visible-width);z-index:50;box-shadow:6px 0 20px rgb(18 25 38 / .13)}
+ .app-layout[data-primary-compact=true] .sidebar{box-shadow:none}
  .sidebar .workspace-brand{flex:none;width:calc(100% - 16px);height:48px;min-height:48px;max-height:48px;margin:4px 8px;padding:8px 12px;justify-content:center;background:#fff;visibility:visible;overflow:hidden}
  .sidebar .workspace-brand .workspace-brand-full{display:block;width:184px;max-width:100%;height:auto;flex:none}
  .sidebar .workspace-brand .workspace-brand-mark{display:none;width:36px;max-width:36px;height:auto;flex:none}
@@ -891,7 +893,7 @@ tbody tr:has(input[type=checkbox]:checked) td{background:#f5f2fb}
  /* A native scrollbar must not squeeze the icon rail when the management group overflows. */
  .app-layout[data-primary-compact=true] .workspace-nav{scrollbar-width:none}
  .app-layout[data-primary-compact=true] .workspace-nav::-webkit-scrollbar{display:none;width:0}
- .app-layout[data-primary-compact=true] .nav-section>a,.app-layout[data-primary-compact=true] .nav-group-items>a,.app-layout[data-primary-compact=true] .nav-group-title{gap:0;padding:6px 0;justify-content:center;min-width:0}
+ .app-layout[data-primary-compact=true] .nav-section>a,.app-layout[data-primary-compact=true] .nav-group-items>a,.app-layout[data-primary-compact=true] .nav-group-title{gap:0;justify-content:flex-start;min-width:0}
  /* Compact links keep their full accessible count without a detached visual badge. */
  .app-layout[data-primary-compact=true] .nav-count{display:none}
  .app-layout[data-primary-compact=true] .nav-group-arrow{display:none}
@@ -901,11 +903,12 @@ tbody tr:has(input[type=checkbox]:checked) td{background:#f5f2fb}
  .sidebar:hover .workspace-nav,.sidebar:focus-within .workspace-nav{scrollbar-color:#76658a transparent}
  .sidebar:hover .workspace-nav::-webkit-scrollbar-thumb,.sidebar:focus-within .workspace-nav::-webkit-scrollbar-thumb{background:#76658a}
  .navigation-preview:not([hidden]){display:flex;flex-direction:column}
- .navigation-preview{position:fixed;left:240px;top:56px;bottom:0;width:208px;max-width:calc(100vw - 240px);min-width:0;min-height:0;background:#fff;color:var(--ink);border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:8px 0 24px rgb(18 25 38 / .10);z-index:45;overflow:hidden}
- .navigation-preview-heading{flex:none;padding:20px 18px 16px;border-bottom:1px solid var(--line)}
+ .navigation-preview{position:fixed;left:var(--rail-visible-width);top:56px;bottom:0;width:var(--secondary-width);min-width:0;min-height:0;background:#fff;color:var(--ink);border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:8px 0 24px rgb(18 25 38 / .10);z-index:45;overflow:hidden}
+ .navigation-preview[data-placement=docked]{box-shadow:none}
+ .navigation-preview-heading{flex:none;padding:23px 18px 10px}
  .navigation-preview-heading h2,.navigation-preview>h2{font-size:18px;font-weight:600;line-height:26px;letter-spacing:-.025em;margin:0;color:var(--ink)}
  .navigation-preview>h2{padding:20px 18px 16px;border-bottom:1px solid var(--line)}
- .navigation-preview-scroll,.navigation-preview>nav{flex:1;min-width:0;min-height:0;padding:12px 8px 16px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent}
+ .navigation-preview-scroll,.navigation-preview>nav{flex:1;min-width:0;min-height:0;padding:8px 8px 16px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:8px;scrollbar-width:thin;scrollbar-color:transparent transparent}
  .navigation-preview-group{margin:0 0 18px}
  .navigation-preview-group:last-child{margin-bottom:0}
  .navigation-preview h3{font-size:12px;font-weight:500;line-height:20px;letter-spacing:normal;text-transform:none;color:#6d7683;margin:0 0 5px;padding:0 10px}
@@ -919,13 +922,22 @@ tbody tr:has(input[type=checkbox]:checked) td{background:#f5f2fb}
  .navigation-preview-scroll::-webkit-scrollbar-thumb,.navigation-preview>nav::-webkit-scrollbar-thumb{background:transparent;border:0;border-radius:0}
  .navigation-preview:hover .navigation-preview-scroll,.navigation-preview:focus-within .navigation-preview-scroll,.navigation-preview:hover>nav,.navigation-preview:focus-within>nav{scrollbar-color:#a3acb8 transparent}
  .navigation-preview:hover .navigation-preview-scroll::-webkit-scrollbar-thumb,.navigation-preview:focus-within .navigation-preview-scroll::-webkit-scrollbar-thumb,.navigation-preview:hover>nav::-webkit-scrollbar-thumb,.navigation-preview:focus-within>nav::-webkit-scrollbar-thumb{background:#a3acb8}
+ /* The module keeps its own scoped link model and responsive select. The shell is the desktop landmark. */
+ .app-layout[data-navigation-docked=true] .analytics-workspace{grid-template-columns:minmax(0,1fr)}
+ .app-layout[data-navigation-docked=true] .analytics-workspace>.analytics-navigation{display:none}
+ .app-layout[data-secondary-navigation=true][data-navigation-docked=true]::before{content:"";position:fixed;inset:0 auto auto var(--rail-compact-width);width:var(--secondary-width);height:56px;background:var(--surface);border-bottom:1px solid #eceef2;pointer-events:none}
+ .app-layout[data-secondary-navigation=true][data-navigation-docked=true] .workspace-footer{padding-left:32px}
 }
 
 .app-layout[data-secondary-navigation=true] .workspace-content{margin:0;border:0}
 .app-layout[data-secondary-navigation=true] #workspace-main{padding:0;max-width:none;margin:0;width:100%}
 @media(min-width:1101px){.app-layout[data-secondary-navigation=true] .workspace-footer{padding-left:256px}}
 @media(max-width:1024px){.navigation-preview{display:none!important}.sidebar .nav-section>a,.sidebar .nav-group-items>a{min-height:44px}}
-@media(prefers-reduced-motion:no-preference) and (min-width:1025px){.sidebar{transition:width 180ms var(--ease),box-shadow 180ms var(--ease)}}
+@media(prefers-reduced-motion:no-preference) and (min-width:1025px){
+ .app-layout{transition:grid-template-columns var(--rail-motion)}
+ .app-layout .sidebar{transition:width var(--rail-motion),box-shadow var(--rail-motion)}
+ .navigation-preview{transition:left var(--rail-motion),box-shadow var(--rail-motion)}
+}
 @media(max-width:1024px){.sidebar .workspace-nav{scrollbar-width:auto}.sidebar .workspace-nav::-webkit-scrollbar{width:5px}.sidebar .workspace-nav::-webkit-scrollbar-track{background:#140d22}.sidebar .workspace-nav::-webkit-scrollbar-thumb{background:#76658a;border:0;border-radius:0}}
 @media(pointer:coarse){.sidebar .nav-section>a,.sidebar .nav-group-items>a,.sidebar .nav-group-title,.sidebar .sidebar-footer>a,.sidebar .signout-button{min-height:44px}}
 @media(pointer:coarse) and (min-width:1025px){.sidebar .nav-section>a,.sidebar .nav-group-items>a,.sidebar .nav-group-title{height:44px;max-height:44px}.sidebar .sidebar-footer>a,.sidebar .sidebar-identity,.sidebar .signout-button{height:44px;min-height:44px;max-height:44px}.navigation-preview a{height:44px;min-height:44px}}
