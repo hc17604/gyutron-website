@@ -67,7 +67,7 @@ function normalizeCategory(slug, category) {
   };
 }
 
-function allProducts(catalog) {
+function allProducts(catalog, { sourceStatus = false } = {}) {
   const out = [];
   for (const [slug, category] of Object.entries(catalog)) {
     // Skip legacy alias categories (those with `redirectTo`): they re-list products
@@ -75,10 +75,34 @@ function allProducts(catalog) {
     // duplicate ids and make /products/:id resolve to the stale alias slug.
     if (category.redirectTo) continue;
     if (Array.isArray(category.products)) {
-      for (const p of category.products) out.push(normalizeProduct(slug, category, p));
+      for (const p of category.products) {
+        const product = normalizeProduct(slug, category, p);
+        out.push(sourceStatus ? { ...product, status: typeof p.status === "string" && p.status.trim() ? p.status : null } : product);
+      }
     }
   }
   return out;
+}
+
+function localImagePath(image) {
+  return typeof image === "string" && image && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(image)
+    ? "/" + image.replace(/^\/+/, "") : null;
+}
+
+/** Shared local read model; source absence is null, never a fabricated publish state. */
+export async function readLocalProductCatalogue(locale = "en") {
+  const contentLocale = LOCALES.includes(locale) ? locale : "en";
+  const mod = await loadCatalog(contentLocale);
+  const catalog = mod.GYUTRON_PRODUCTS || {};
+  return structuredClone({
+    locale: contentLocale,
+    products: allProducts(catalog, { sourceStatus: true }).map(product => ({
+      ...product,
+      image: localImagePath(product.image),
+    })),
+    categories: Object.entries(catalog).filter(([, category]) => !category.redirectTo)
+      .map(([slug, category]) => ({ ...normalizeCategory(slug, category), hero_image: localImagePath(category.heroImage) })),
+  });
 }
 
 export async function handleProductsApi(request, env, url, path) {

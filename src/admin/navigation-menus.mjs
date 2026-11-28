@@ -22,6 +22,10 @@ export const WORKSPACE_NAVIGATION_MENUS = Object.freeze({
       '#analytics?view=' + encodeURIComponent(view.key), view.en, view.zh,
     ]),
   ))),
+  catalog: menu('Product catalog', '商品目录', [group('Catalog views', '目录视图', [
+    ['#catalog', 'Product list', '商品列表'],
+    ['#catalog?mode=grid', 'Product grid', '商品网格'],
+  ])]),
   customers: menu('Customers', '客户', [group('Customer records', '客户记录', [
     ['#customers', 'All customers', '全部客户'],
     ['#customers?status=active', 'Active customers', '活跃客户'],

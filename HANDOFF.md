@@ -1,7 +1,7 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
 > Consolidated handoff for the agent/engineer taking over. `AGENTS.md` is now the concise active rule set;
-> this file owns current state and decision history. Last updated 2026-11-05. Obtain the current live
+> this file owns current state and decision history. Last updated 2026-11-28. Obtain the current live
 > HEAD with `git fetch origin` and `git rev-parse origin/main`.
 > Talk to the user in **Chinese**; keep code / i18n keys / brand names verbatim.
 > 🏗️ **2026-06-06:** an **additive engineering foundation** was added — repo-root **`docs/`** + `astro/src/{config,types,data}` + `astro/src/lib/{api,forms,crm,cms,agent,logger}` (mock/placeholder) + `astro/.env.example`. See **§5b** and `docs/`.
@@ -15,6 +15,26 @@
 ---
 
 ## Fast takeover snapshot
+
+- **Product catalogue 2026.11.28.1 — local validation complete, release pending.** Added the
+  authenticated EN/ZH `#catalog` workspace, list and grid, 18 category filters, model and product
+  search, pagination, retained selection and keyboard-accessible product previews. The 93 records
+  come from the existing GYUTRON catalogue. Product descriptions and specifications use the
+  authored English source. Test mode supplies 36 synthetic records with nine local product
+  thumbnails. The independently packaged workspace includes only the nine Demo images and
+  serves product data through a read-only endpoint.
+  Main files: `src/admin/catalog-client.mjs`, `src/admin/catalog-styles.mjs`,
+  `src/admin/catalog-demo-assets.mjs`, `src/api/admin-products.mjs`. No migration is required.
+  Inventory, publishing, supplier-platform synchronization and bulk listing remain future scope.
+  Wrangler preview distribution passed 29 portable suites, including API 15, catalogue
+  interactions 22 and Demo 42. The compiled production Worker startup passed all seven cases.
+  Chrome checks at desktop, 390px and 320px confirmed image loading, no horizontal overflow,
+  square corners, search recovery, page boundaries and Escape returning focus to the preview
+  trigger. Astro built 132 pages and passed `verify:all` with existing report-only translation
+  findings. The configured CLI credential cannot enumerate production
+  Worker deployments. Check the Git-triggered build and the deployed `X-Gyutron-Admin` header
+  before reporting live status. To roll back after publication, restore the previous Worker build
+  in the dashboard or deploy a reviewed revert on `main`. No schema rollback is required.
 
 - **Expressive operations workspace .28 — LIVE VERIFIED / CI EXTERNAL QUEUE (2026-11-05):** new
   Alibaba homepage/RFQ reference is implemented as three metric groups and five counted business

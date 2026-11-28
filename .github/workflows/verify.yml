@@ -137,6 +137,11 @@ jobs:
       - name: Verify isolated Test mode and module coverage
         working-directory: ${{ github.workspace }}
         run: npm run check:admin-demo
+      - name: Verify product catalogue permissions and interactions
+        working-directory: ${{ github.workspace }}
+        run: |
+          node scripts/test-admin-products.mjs
+          node scripts/test-admin-catalog-ui.mjs
       - name: Verify shared SVG icons and exact chart presentation
         working-directory: ${{ github.workspace }}
         run: |

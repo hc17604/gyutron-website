@@ -143,8 +143,10 @@ kbd{font-family:var(--font-mono);font-size:10px;line-height:15px;padding:1px 4px
 .toast{max-width:460px;padding:12px 16px;border:1px solid #d9e5df;border-radius:0;background:#fff;color:#305f48;box-shadow:var(--shadow-popover);font-size:13px;line-height:21px}
 .toast-error{border-color:#e8cfd5;color:var(--danger);background:#fffafb}
 .loading-state{min-height:230px;border-radius:0}
-.loading-bar{height:2px;border-radius:0;background:var(--button-purple-light)}
-.loading-bar::after{background:var(--button-purple-deep)}
+.loading-bar{position:relative;display:block;width:120px;max-width:100%;height:3px;border-radius:0;background:var(--line);overflow:hidden;animation:none}
+.loading-bar::after{content:"";position:absolute;inset:0 auto 0 0;width:40%;height:100%;background:var(--button-purple-deep);transform:translateX(75%)}
+@keyframes workspace-loading-progress{from{transform:translateX(-100%)}to{transform:translateX(350%)}}
+@media(prefers-reduced-motion:no-preference){.loading-bar::after{animation:workspace-loading-progress 1.1s linear infinite}}
 .empty-state,.wb-empty{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:260px;padding:38px 40px;text-align:left;gap:0;background:var(--surface)}
 .empty-state h2{font-size:18px;line-height:26px;font-weight:600;letter-spacing:-.02em;margin-bottom:7px}
 .empty-state p{font-size:14px;line-height:22px;color:var(--muted);max-width:470px;margin:0}

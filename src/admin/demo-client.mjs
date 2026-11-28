@@ -1,10 +1,11 @@
 /** Browser-only fictional workspace. No network, persistence, secrets or live services. */
 import {ADVISER_DEMO_SOURCE} from './adviser-demo.mjs';
+import {CATALOG_DEMO_IMAGE_PATHS} from './catalog-demo-assets.mjs';
 
-export const DEMO_CLIENT = ADVISER_DEMO_SOURCE + String.raw`
+export const DEMO_CLIENT = ADVISER_DEMO_SOURCE + '\nconst DEMO_CATALOG_ILLUSTRATIONS = ' + JSON.stringify(CATALOG_DEMO_IMAGE_PATHS) + ';\n' + String.raw`
 export function formatDemoReportMoney(value,currency){const n=BigInt(value),negative=n<0n,absolute=negative?-n:n,digits=['JPY','KRW'].includes(currency)?0:2,scale=10n**BigInt(digits),whole=(absolute/scale).toString().replace(/\B(?=(\d{3})+(?!\d))/g,','),fraction=digits?'.'+(absolute%scale).toString().padStart(digits,'0'):'';return currency+' '+(negative?'-':'')+whole+fraction;}
 export function createDemoWorkspace({now=()=>Date.now(),language=()=> 'en'}={}) {
- const modules=['overview','customers','pipeline','tasks','inbox','activity','quotes','analytics','sources','reports','automations','rules','agent','memory','models','security','backup','license','health','users','audit','settings'];
+ const modules=['overview','catalog','customers','pipeline','tasks','inbox','activity','quotes','analytics','sources','reports','automations','rules','agent','memory','models','security','backup','license','health','users','audit','settings'];
  const currencies=['USD','EUR','CNY','JPY','GBP','SGD'],operationCurrencies=[...currencies,'AUD','CAD','CHF','HKD','KRW'],stages=['qualification','discovery','proposal','negotiation','won','lost'];
  const schemas={orders:{required:['external_id','currency','total','source_created_at'],fields:['external_id','order_number','customer_external_id','customer_email','country','status','fulfillment_status','currency','total','paid_at','fulfilled_at','source_created_at']},order_items:{required:['external_id','order_external_id','quantity','currency','unit_price'],fields:['external_id','order_external_id','sku','title','quantity','currency','unit_price','source_created_at']},customers:{required:['external_id'],fields:['external_id','name','email','company','country','source_created_at']},payments:{required:['external_id','order_external_id','currency','amount','source_created_at'],fields:['external_id','order_external_id','status','currency','amount','method','source_created_at']}};
  const intakeStatuses={leads:['new','reviewing','replied','closed','spam'],rfqs:['new','reviewing','waiting_for_info','quoted','won','lost','spam'],support:['new','reviewing','replied','closed','spam'],downloads:['new','approved','rejected','fulfilled','spam']};
@@ -39,6 +40,63 @@ export function createDemoWorkspace({now=()=>Date.now(),language=()=> 'en'}={}) 
  function contactsFor(customerId){return db.contacts.filter(contact=>contact.customer_id===customerId&&!contact.archived_at).sort((a,b)=>Number(Boolean(b.is_primary))-Number(Boolean(a.is_primary))+(Boolean(a.is_primary)===Boolean(b.is_primary)?(contactRanks.get(a.id)??0)-(contactRanks.get(b.id)??0):0));}
  function contactOrder(a,b){return Number(Boolean(b.is_primary))-Number(Boolean(a.is_primary))||(String(a.name)<String(b.name)?-1:String(a.name)>String(b.name)?1:0)||(String(a.public_id)<String(b.public_id)?-1:String(a.public_id)>String(b.public_id)?1:0);}
  function enrich(rows,withContacts=false){return rows.map(r=>{const contacts=withContacts?contactsFor(r.public_id):null;return{...r,customer_name:db.customers.find(c=>c.public_id===r.customer_id)?.name||r.customer_name,owner_name:db.team.find(c=>c.id===r.owner_id)?.name||principal.name,...(contacts?{primary_contact_name:contacts[0]?.name??null,primary_contact_email:contacts[0]?.email??null,contacts_count:contacts.length}:{})};});}
+ const catalogCategories=[
+  {id:'vision',title:'Machine vision',models:['Area-scan camera','Smart vision sensor','Industrial lens']},
+  {id:'identification',title:'Industrial identification',models:['Fixed-mount code reader','Handheld scanner','UHF reader']},
+  {id:'measurement',title:'Measurement and lighting',models:['Laser displacement head','Inspection light','Line light']},
+ ];
+ const catalogProfiles=[
+  ['Illustrative area-scan camera for a simulated colour and orientation inspection cell.','Colour and orientation checks','Synthetic image samples'],
+  ['Illustrative vision sensor for a simulated presence and assembly-check station.','Presence and assembly checks','Simulated pass/fail results'],
+  ['Illustrative optical module for a virtual field-of-view and focus setup.','Optical setup and alignment','Synthetic target patterns'],
+  ['Illustrative fixed reader for simulated production-line code capture and verification.','Fixed code capture and verification','Synthetic 1D/2D codes'],
+  ['Illustrative handheld scanner for a simulated receiving and picking workflow.','Receiving and picking','Synthetic warehouse labels'],
+  ['Illustrative RFID reader for a simulated tagged-bin identification workflow.','Tagged-bin identification','Synthetic tag responses'],
+  ['Illustrative laser sensor for simulated non-contact distance and position checks.','Distance and position checks','Synthetic measurement samples'],
+  ['Illustrative dome light for a virtual diffuse-illumination inspection station.','Diffuse inspection lighting','Simulated illumination settings'],
+  ['Illustrative line light for a virtual line-scan inspection station.','Line-scan inspection lighting','Simulated lighting patterns'],
+ ];
+ const catalogProducts=catalogCategories.flatMap((category,index)=>Array.from({length:12},(_,i)=>{
+  const model='DEMO-'+category.id.slice(0,3).toUpperCase()+'-'+(100+i),profile=index*3+i%3,station=Math.floor(i/3)+1;
+  return {
+   id:model.toLowerCase(),model,title:category.models[i%category.models.length],category:category.id,
+   category_title:category.title,image:DEMO_CATALOG_ILLUSTRATIONS[profile],status:null,tags:['Demo','Industrial'],
+   short_description:catalogProfiles[profile][0]+' Demonstration station '+station+'.',
+   specs:{'Demo workflow':catalogProfiles[profile][1],'Demo signal':catalogProfiles[profile][2],'Demo station':String(station),Reference:model},
+  };
+ }));
+ function demoCatalog(parts,params,method){
+  if(method!=='GET')fail(405,'METHOD_NOT_ALLOWED','The product catalog is read-only.','商品目录仅供查看。');
+  if(parts.length>2)fail(404,'NOT_FOUND','Catalog route not found.','未找到该目录页面。');
+  const detail=parts[1];
+  const allowed=detail?['locale']:['locale','q','category','page','limit'];
+  for(const key of params.keys()){
+   if(!allowed.includes(key)||params.getAll(key).length!==1)fail(422,'INVALID_FILTER','Use supported catalog filters.','请使用有效的目录筛选条件。');
+  }
+  const locale=params.get('locale')||'en';
+  if(!['en','zh'].includes(locale))fail(422,'INVALID_LOCALE','Use en or zh.','请选择英语或中文。');
+  const source={source:'demo_catalogue',content_locale:'en',ui_locale:locale,image_mode:'local',status_available:false};
+  const capabilities={read:true,write:false,publish:false,inventory:false};
+  const pack=(data,meta={})=>({...result(data,{...source,...meta}),capabilities});
+  if(detail==='categories'){
+   return pack(catalogCategories.map(({id,title})=>({id,title,product_count:12,hero_image:null})),{total:catalogCategories.length});
+  }
+  if(detail)return pack(found(catalogProducts,detail));
+  const query=(params.get('q')||'').trim();
+  const category=params.get('category')||'';
+  if(query.length>200)fail(422,'INVALID_SEARCH','Search accepts at most 200 characters.','搜索最多输入 200 字符。');
+  if(category&&!catalogCategories.some(row=>row.id===category))fail(422,'INVALID_CATEGORY','Choose an available category.','请选择可用的品类。');
+  for(const [key,max] of [['page',100000],['limit',100]]){
+   const value=params.get(key);
+   if(value!==null&&(!/^[1-9][0-9]*$/.test(value)||!Number.isSafeInteger(Number(value))||Number(value)>max)){
+    fail(422,'INVALID_PAGE','Use a valid page and page size.','请输入有效的页码和每页数量。');
+   }
+  }
+  const needle=query.toLowerCase();
+  const matching=catalogProducts.filter(row=>(!category||row.category===category)&&[row.model,row.title,row.short_description,row.category,row.category_title,...row.tags].some(value=>value.toLowerCase().includes(needle)));
+  const packet=page(matching,Object.fromEntries(params));
+  return pack(packet.data,{...packet.meta,q:query,category});
+ }
  function seed(){serial=1000;requests=new Map();contactRanks=new Map();nextContactRank=0;db={customers:[],opportunities:[],tasks:[],activities:[],quotes:[],contacts:[],views:[],audit:[],intake:{leads:[],rfqs:[],support:[],downloads:[]},team:[],sources:[],syncRuns:[],imports:[],orders:[],order_items:[],commerceCustomers:[],payments:[],reports:[],rules:[],ruleVersions:[],automations:[],runs:[],findings:[],memory:[],documents:[],conversations:[],intelRuns:[],usage:[],licenseHistory:[],readNotifications:[],backups:[],model:{version:1,provider:'openai_compatible',base_url:'https://models.example/v1',model:'Industrial context preview · local demo',enabled:false,key_configured:false,encryption_available:false,last_test_status:'not_run',allowed_hosts:['models.example'],demo:true},license:{instance_id:'gyutron-demo-instance',status:'demo',verification_available:false,signature_verified:false,claims:{customer_name:'GYUTRON Demonstration Workspace',plan:'Commercial workspace preview',expires_at:ago(-365)},demo:true}};
  const people=['Morgan Chen','Elena Fischer','Aiko Mori','Daniel Tan','Sofia Laurent','Arjun Rao'];db.team=people.map((name,i)=>({...base(i?'DEMO-USR-'+i:'owner',90-i),id:i?'DEMO-USR-'+i:'owner',name,email:name.toLowerCase().replace(' ','.')+'@gyutron-demo.example',role:i===0?'owner':i===1?'manager':i===5?'viewer':'sales',active:true,last_login_at:ago(0,i)}));
  const names=['Atlas Precision Systems','Nordhelm Automation','Koyo Motion Labs','Asterion Robotics','Meridian Packaging','Riverton Semiconductors','Vela Automotive','Silverline Electronics','Kestrel Machine Works','Harbor Medical Devices','Orion Logistics Systems','Summit Optical Systems','Cedar Advanced Materials','Helix Battery Technologies','Solstice Food Machinery','Vector Assembly Solutions','Lattice Photonics','Ironwood Manufacturing','Pioneer Inspection Labs','Coral Process Automation','Polaris Aerospace Tools','Arden Smart Factory','Bluepeak Instruments','Everfield Energy Systems','Sable Microelectronics','Juniper Industrial Controls','Beacon Machine Vision','Lumen Pharmaceutical Systems','Westbridge Components','Zenith Tooling Systems','Stratum Engineering','Redwood Quality Labs','Cobalt Mobility Systems','Sequoia Test Equipment','Aquila Warehouse Robotics','Windmere Sensor Systems','Caldera Precision Parts','Northstar Textile Machinery','Halcyon Metalworks','Arcadia Life Sciences','Vertex Cable Systems','Terra Circuit Technologies','Echelon Glass Inspection','Oakfield Agricultural Robotics','Nova Ceramic Systems','Crescent Surface Engineering','Ridgeline Rail Systems','Trident Production Labs'];
@@ -143,6 +201,7 @@ export function createDemoWorkspace({now=()=>Date.now(),language=()=> 'en'}={}) 
  if(resource==='bootstrap'&&parts.length===1&&method==='GET')return result({principal,permissions,csrfToken:'demo-memory-only',workspace:{name:'GYUTRON · Test workspace',timezone:'Asia/Singapore',demo:true}});
  if(resource==='assignees'&&parts.length===1&&method==='GET')return result(db.team.filter(r=>r.active).map(r=>({id:r.id,name:r.name,role:r.role})));
  if(resource==='dashboard'&&parts.length===1&&method==='GET')return result(dashboard());
+ if(resource==='catalog')return demoCatalog(parts,url.searchParams,method);
  if(resource==='system'){
   if(parts.length===1&&method==='GET')return result(system());
   if(key==='backup'&&parts.length===2&&method==='POST'){const snapshot={filename:'DEMO-snapshot-'+id('LOCAL')+'.json',date:instant(),verified:false,simulated:true,totalRows:db.customers.length+db.orders.length,sha256:'demo-not-a-cryptographic-proof'};db.backups.unshift(snapshot);audit('backup.simulated','backup',snapshot);return result({...snapshot,status:'simulated',message:text('Demo snapshot simulated in memory. No live backup was created.','已在内存模拟快照，未创建真实备份。')});}

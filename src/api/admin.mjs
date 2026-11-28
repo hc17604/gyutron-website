@@ -7,6 +7,7 @@ import { handleAdminQuotes, handleQuoteDocument } from './admin-quotes.mjs';
 import { handleWorkspaceExperience } from './workspace-experience.mjs';
 import { handleWorkspaceNotifications } from './workspace-notifications.mjs';
 import { handleOperationsApi } from './operations-api.mjs';
+import { handleAdminProducts } from './admin-products.mjs';
 import { handleIntelligenceApi } from './intelligence-api.mjs';
 import { adminConfigured, verifyPassword } from '../platform/security/admin-auth.mjs';
 import {
@@ -16,7 +17,7 @@ import {
 import { timingSafeEqual } from '../platform/security/hash.mjs';
 import { normalizeWorkspaceLanguage } from '../admin/locale-policy.mjs';
 
-const BUILD = '2026.11.04.28';
+const BUILD = '2026.11.28.1';
 const LOGIN_COOKIE = 'gy_workspace_login';
 const READ = new Set(['GET', 'HEAD']);
 const SECURITY_HEADERS = {
@@ -147,6 +148,7 @@ async function route(request, env, ctx, url) {
   if (path === '/admin/api/quotes' || path.startsWith('/admin/api/quotes/')) return handleAdminQuotes(request, env, ctx, url, principal);
   if (path === '/admin/api/workspace/notifications' || path.startsWith('/admin/api/workspace/notifications/')) return handleWorkspaceNotifications(request, env, principal, url);
   if (path === '/admin/api/workspace' || path.startsWith('/admin/api/workspace/')) return handleWorkspaceExperience(request, env, principal, url);
+  if (path === '/admin/api/catalog' || path.startsWith('/admin/api/catalog/')) return handleAdminProducts(request, env, principal, url);
   if (path === '/admin/api/operations' || path.startsWith('/admin/api/operations/')) return handleOperationsApi(request, env, principal, url);
   if (path === '/admin/api/intelligence' || path.startsWith('/admin/api/intelligence/')) return handleIntelligenceApi(request, env, principal, url, { version: BUILD });
   if (path.startsWith('/admin/quotes/')) return handleQuoteDocument(request, env, ctx, url, principal);

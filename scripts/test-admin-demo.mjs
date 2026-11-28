@@ -14,6 +14,7 @@ import {previewImport,commitImport} from '../src/platform/operations/imports.mjs
 import {readWorkspaceTestMode,createWorkspaceTransport,switchWorkspaceTestMode} from '../src/admin/test-mode.mjs';
 import {STAGES,CURRENCIES,CUSTOMER_STATUSES,TASK_STATUSES,TASK_PRIORITIES,ACTIVITY_TYPES} from '../src/platform/crm/schema.mjs';
 import {STATUS_VALUES} from '../src/platform/schemas.mjs';
+import {CATALOG_DEMO_IMAGE_PATHS} from '../src/admin/catalog-demo-assets.mjs';
 
 // Execute the real browser ESM, retaining its export semantics and denying imports.
 if (typeof vm.SourceTextModule !== 'function') {
@@ -58,7 +59,7 @@ function liveDemoParityFixture(){
 }
 
 const MODULE_REQUESTS={
-  overview:['dashboard'],analytics:['operations/meta','operations/sources?limit=100','operations/analytics'],
+  overview:['dashboard'],catalog:['catalog?locale=en&limit=5','catalog/categories?locale=zh'],analytics:['operations/meta','operations/sources?limit=100','operations/analytics'],
   customers:['customers?limit=25'],pipeline:['opportunities?limit=25'],quotes:['quotes?limit=25'],tasks:['tasks?limit=25'],
   inbox:['intake?resource=leads&limit=25'],activity:['activities?limit=25'],sources:['operations/sources?limit=100','operations/imports','operations/sync-runs'],
   reports:['operations/reports'],automations:['operations/automations','operations/runs'],rules:['operations/rules'],
@@ -549,6 +550,15 @@ await test('CSV customer dates and customer/order emails validate and normalize 
     for(const packet of await previews('orders',orders)){assert.equal(packet.batch.valid_rows,1);assert.equal(packet.batch.invalid_rows,1);assert.equal(packet.sample[1].customer_email,'buyer@synthetic.example');}
     for(const [entity,csv] of [['order_items','external_id,order_external_id,quantity,currency,unit_price,source_created_at\nITEM,ORDER,1,USD,1,not-a-date'],['payments','external_id,order_external_id,currency,amount,source_created_at\nPAYMENT,ORDER,USD,1,not-a-date']])for(const packet of await previews(entity,csv)){assert.equal(packet.batch.valid_rows,0);assert.equal(packet.batch.invalid_rows,1);}
   }finally{h.close();}
+});
+
+await test('catalogue illustrations and concrete synthetic scenarios keep the original 36 identities and read-only scope',async()=>{
+  const w=fresh(),packet=await w.api('catalog?limit=100&locale=zh'),rows=packet.data;
+  assert.equal(rows.length,36);assert.equal(packet.meta.total,36);assert.equal(packet.meta.source,'demo_catalogue');assert.equal(packet.meta.content_locale,'en');assert.equal(packet.meta.ui_locale,'zh');assert.equal(packet.meta.image_mode,'local');
+  const categories=['vision','identification','measurement'],expected=categories.flatMap(category=>Array.from({length:12},(_,i)=>'demo-'+category.slice(0,3)+'-'+(100+i)));
+  assert.deepEqual(plain(rows.map(row=>row.id)).sort(),expected.sort());assert.equal(new Set(rows.map(row=>row.image)).size,9);
+  for(const row of rows){assert.ok(CATALOG_DEMO_IMAGE_PATHS.includes(row.image));assert.equal(row.status,null);assert.ok(row.short_description.startsWith('Illustrative '));assert.match(row.short_description,/Demonstration station [1-4]\./);assert.ok(row.specs['Demo workflow']);assert.match(row.specs['Demo signal'],/Synthetic|Simulated/);assert.equal(row.specs.Reference,row.model);assert.equal((await w.api('catalog/'+row.id)).data.image,row.image);}
+  assert.equal(new Set(rows.map(row=>row.specs['Demo workflow'])).size,9);assert.equal(packet.capabilities.write,false);assert.equal(packet.capabilities.publish,false);assert.equal(packet.capabilities.inventory,false);
 });
 
 await test('all completed test operations still caused no network or storage access',()=>assert.deepEqual(attempts,[]));

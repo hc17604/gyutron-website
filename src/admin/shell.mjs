@@ -4,6 +4,8 @@ import { renderAdminIcon } from './icons.mjs';
 import { normalizeWorkspaceLanguage } from './locale-policy.mjs';
 import { ADMIN_STYLES } from './styles.mjs';
 import { ADMIN_CLIENT } from './client.mjs';
+import { CATALOG_CLIENT } from './catalog-client.mjs';
+import { CATALOG_STYLES } from './catalog-styles.mjs';
 import { DEMO_CLIENT } from './demo-client.mjs';
 import { QUOTES_CLIENT } from './quotes-client.mjs';
 import { QUOTES_STYLES } from './quotes-styles.mjs';
@@ -29,6 +31,8 @@ export function getAdminAsset(path) {
     '/admin/assets/layout.js': [LAYOUT_CLIENT, 'text/javascript; charset=utf-8'],
     '/admin/assets/workspace.css': [ADMIN_STYLES+WORKBENCH_STYLES+CRM_EXPERIENCE_STYLES+NOTIFICATIONS_STYLES, 'text/css; charset=utf-8'],
     '/admin/assets/workspace.js': [ADMIN_CLIENT, 'text/javascript; charset=utf-8'],
+    '/admin/assets/catalog.js': [CATALOG_CLIENT, 'text/javascript; charset=utf-8'],
+    '/admin/assets/catalog.css': [CATALOG_STYLES, 'text/css; charset=utf-8'],
     '/admin/assets/demo.js': [DEMO_CLIENT, 'text/javascript; charset=utf-8'],
     '/admin/assets/quotes.js': [QUOTES_CLIENT, 'text/javascript; charset=utf-8'],
     '/admin/assets/quotes.css': [QUOTES_STYLES, 'text/css; charset=utf-8'],
@@ -46,7 +50,7 @@ export function getAdminAsset(path) {
     '/admin/assets/crm-experience.js': [CRM_EXPERIENCE_CLIENT, 'text/javascript; charset=utf-8'],
   };
   if (!assets[path]) return null;
-  const body=assets[path][1].startsWith('text/css')&&!['/admin/assets/design-system.css','/admin/assets/analytics.css'].includes(path)?'@layer legacy{'+assets[path][0]+'}':assets[path][0];
+  const body=assets[path][1].startsWith('text/css')&&!['/admin/assets/design-system.css','/admin/assets/analytics.css','/admin/assets/catalog.css'].includes(path)?'@layer legacy{'+assets[path][0]+'}':assets[path][0];
   return new Response(body, { headers: { 'content-type': assets[path][1], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', ...(path==='/admin/assets/local-source-sync.mjs'?{'content-disposition':'attachment; filename=local-source-sync.mjs'}:{}) } });
 }
 
@@ -55,7 +59,7 @@ function head(title, lang) {
 }
 
 function navigationGroup(group,items){
-  const links=items.map(([key,label])=>`<a href="#${key}" data-nav="${key}"><span class="nav-icon" aria-hidden="true">${renderAdminIcon(key)}</span><span class="nav-link-label" data-i18n="nav.${key}">${label}</span>${key==='inbox'?'<span class="nav-count" id="inbox-count" hidden></span>':''}<span class="nav-submenu-arrow" aria-hidden="true">${renderAdminIcon('chevron-right')}</span></a>`).join('');
+  const links=items.map(([key,label])=>`<a href="#${key}" data-nav="${key}"><span class="nav-icon" aria-hidden="true">${renderAdminIcon(key==='catalog'?'archive':key)}</span><span class="nav-link-label" data-i18n="nav.${key}">${label}</span>${key==='inbox'?'<span class="nav-count" id="inbox-count" hidden></span>':''}<span class="nav-submenu-arrow" aria-hidden="true">${renderAdminIcon('chevron-right')}</span></a>`).join('');
   return group==='management'?`<details class="nav-group" open><summary class="nav-group-title"><span class="nav-group-icon" aria-hidden="true">${renderAdminIcon('settings')}</span><span data-i18n="${group}">Administration</span><span class="nav-group-arrow" aria-hidden="true">${renderAdminIcon('chevron-right')}</span></summary><div class="nav-group-items">${links}</div></details>`:`<div class="nav-section" data-nav-section="${group}"><div class="nav-section-label" data-i18n="${group}">${group==='workspaceNav'?'Workspace':group==='operate'?'Operations':'Intelligence'}</div>${links}</div>`;
 }
 
@@ -64,7 +68,7 @@ export function renderAdminWorkspace({ principal = {}, lang = 'en', csrfToken = 
   // Keep the HTML bootstrap projection safe even if a caller supplies an
   // internal session object rather than the public identity contract.
   principal = { id: principal.id, name: principal.name, email: principal.email, role: principal.role, expiresAt: principal.expiresAt };
-  const groups=[['workspaceNav',[['overview','Overview'],['analytics','Analytics'],['customers','Customers'],['pipeline','Pipeline'],['quotes','Quotations'],['tasks','Tasks'],['inbox','Inbox'],['activity','Activity']]],['operate',[['sources','Data sources'],['reports','Report center'],['automations','Automations'],['rules','Business rules']]],['intelligence',[['agent','Agent workspace'],['memory','Business memory']]],['management',[['models','Model settings'],['users','Users & access'],['security','Security center'],['backup','Backup & restore'],['license','License'],['health','System health'],['audit','Audit log'],['settings','Preferences']]]];
+  const groups=[['workspaceNav',[['overview','Overview'],['analytics','Analytics'],['catalog','Product catalog'],['customers','Customers'],['pipeline','Pipeline'],['quotes','Quotations'],['tasks','Tasks'],['inbox','Inbox'],['activity','Activity']]],['operate',[['sources','Data sources'],['reports','Report center'],['automations','Automations'],['rules','Business rules']]],['intelligence',[['agent','Agent workspace'],['memory','Business memory']]],['management',[['models','Model settings'],['users','Users & access'],['security','Security center'],['backup','Backup & restore'],['license','License'],['health','System health'],['audit','Audit log'],['settings','Preferences']]]];
   return `${head('Workspace', lang)}<body class="workspace-body"><a class="skip-link" href="#workspace-main">Skip to content</a>
 <div class="app-layout"><aside class="sidebar" id="workspace-sidebar" aria-label="Workspace navigation">
 <a class="workspace-brand" href="#overview" aria-label="GYUTRON"><img class="workspace-brand-full" src="/gyutron-logo-purple.png" width="1550" height="260" alt="GYUTRON"><img class="workspace-brand-mark" src="/workspace-assets/gyutron-mark.png" width="344" height="311" alt="" aria-hidden="true"></a>
