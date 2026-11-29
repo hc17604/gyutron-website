@@ -21,7 +21,9 @@ export const WORKSPACE_NAVIGATION_MENUS = Object.freeze({
     ANALYTICS_NAVIGATION_VIEWS.filter(view => view.group === section.id).map(view => [
       '#analytics?view=' + encodeURIComponent(view.key), view.en, view.zh,
     ]),
-  ))),
+  )).concat(group('Order management','订单管理',[
+    ['#analytics?view=trade&queue=orders','All orders','全部订单'],
+  ]))),
   catalog: menu('Products', '商品管理', [group('Catalog views', '目录视图', [
     ['#catalog', 'Product list', '商品列表'],
     ['#catalog?mode=grid', 'Product grid', '商品网格'],

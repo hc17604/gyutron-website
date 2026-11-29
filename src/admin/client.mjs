@@ -1,4 +1,5 @@
 import { normalizeWorkspaceLanguage, selectWorkspaceLanguage } from './locale-policy.mjs';
+import { WORKSPACE_NAVIGATION_MENUS } from './navigation-menus.mjs';
 import { TEST_MODE_CLIENT_SOURCE } from './test-mode-client-source.mjs';
 import { COUNTRY_CLIENT_SOURCE } from './country-presentation.mjs';
 import { ADMIN_ICON_HTML } from './icons.mjs';
@@ -6,6 +7,7 @@ import { CHARTS_RUNTIME_ASSET } from './charts-runtime-url.mjs';
 
 export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   'use strict';
+  const commandSubpages = ${JSON.stringify(Object.entries(WORKSPACE_NAVIGATION_MENUS).flatMap(([tab,menu]) => menu.groups.flatMap(group => group.items.filter(item => item.href.startsWith('#'+tab+'?')).map(item => [tab,item.href,item.en,item.zh]))))};
   const ICONS = ${JSON.stringify(ADMIN_ICON_HTML)};
   const icon = (name) => Object.hasOwn(ICONS,name) ? ICONS[name] : ICONS['circle-help'];
   const boot = JSON.parse(document.getElementById('workspace-bootstrap').textContent);
@@ -544,7 +546,9 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
       if(tab==='pipeline')cells='<td class="cell-primary">'+recordButton(resource,row,row.title)+'<div class="cell-sub cell-mono">'+esc(recordId(row))+'</div></td><td>'+esc(row.customer_name || row.customer_id || t('none'))+'</td><td>'+badge(row.archived_at?'archived':row.stage)+'</td><td class="cell-amount">'+esc(money(row.amount_minor,row.currency))+'</td><td class="no-wrap">'+esc(date(row.expected_close_date))+'</td><td>'+ownerChip(row.owner_id)+'</td>';
       if(tab==='tasks')cells='<td class="cell-primary"><div class="status-inline">'+(can('write')&&!row.archived_at?'<button class="icon-button task-completion-action" type="button" data-task-toggle="'+attr(recordId(row))+'" data-version="'+attr(row.version)+'" data-status="'+attr(row.status)+'" title="'+attr(t(row.status==='done'?'reopenTaskAction':'completeTaskAction'))+'" aria-label="'+attr(t(row.status==='done'?'reopenTaskAction':'completeTaskAction')+': '+row.title)+'" aria-pressed="'+(row.status==='done')+'">'+icon(row.status==='done'?'refresh-cw':'check')+'<span class="task-completion-label">'+esc(t(row.status==='done'?'reopenTaskShort':'completeTaskShort'))+'</span></button>':'')+recordButton(resource,row,row.title,'table-task-title '+(row.status==='done'?'is-done':''))+'</div><div class="cell-sub cell-mono">'+esc(recordId(row))+'</div></td><td>'+badge(row.archived_at?'archived':row.status)+'</td><td>'+badge(row.priority)+'</td><td>'+esc(row.customer_name || row.customer_id || t('none'))+'</td><td class="no-wrap '+(isOverdue(row)?'due-overdue':'')+'">'+esc(date(row.due_date))+(isOverdue(row)?'<div class="cell-sub due-overdue">'+esc(t('overdue'))+'</div>':'')+'</td><td>'+ownerChip(row.owner_id)+'</td>';
       if(tab==='activity')cells='<td class="cell-primary">'+recordButton(resource,row,row.subject)+'<div class="cell-sub">'+esc((row.body||'').slice(0,85))+'</div></td><td><span class="activity-type-label">'+activityTypeIcon(row.type)+esc(human(row.type))+'</span></td><td>'+esc(row.customer_name || row.customer_id || t('none'))+'</td><td>'+esc(actorName(row) || t('none'))+'</td><td class="no-wrap activity-date">'+activityDate(row)+'</td>';
-      return '<tr>'+cells+'<td class="cell-actions"><button class="icon-button" type="button" data-record="'+attr(resource)+'" data-id="'+attr(recordId(row))+'" title="'+attr(t('viewRecord'))+'" aria-label="'+attr(t('viewRecord'))+'">'+icon('chevron-right')+'</button></td></tr>';
+      const editCustomer=tab==='customers'&&can('write')&&!row.archived_at;
+      const actionLabel=editCustomer?t('edit')+' · '+row.name:t('viewRecord');
+      return '<tr>'+cells+'<td class="cell-actions"><button class="icon-button" type="button" data-record="'+attr(resource)+'" data-id="'+attr(recordId(row))+'"'+(editCustomer?' data-quick-edit':'')+' title="'+attr(actionLabel)+'" aria-label="'+attr(actionLabel)+'">'+icon(editCustomer?'pencil':'chevron-right')+'</button></td></tr>';
     }).join('')+'</tbody></table></div>';
   }
   const countLabel=(key,values)=>t(key).replace(/\{(loaded|total|page|pages)\}/g,(_,name)=>new Intl.NumberFormat(localeCode()).format(values[name]));
@@ -630,12 +634,12 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   const disabledControls=new WeakMap();
   function setFormBusy(form,busy) {if(busy){dialog.dataset.busy='true';const controls=Array.from((dialog.contains(form)?dialog:form).querySelectorAll('input,select,textarea,button'));disabledControls.set(form,controls.map((el)=>[el,el.disabled]));controls.forEach((el)=>{el.disabled=true;});}else{for(const [el,disabled] of disabledControls.get(form)||[])if(el.isConnected)el.disabled=disabled;disabledControls.delete(form);if(form.isConnected)dialog.dataset.busy='false';}}
   async function closeRecordDialog() {if(dialog.dataset.busy==='true')return toast(busyMessage());if(await canDiscardDialog()){dialog.dataset.dirty='false';dialog.close();state.modal=null;}}
-  async function openRecord(resource,id,fromRoute) {
+  async function openRecord(resource,id,fromRoute,quickEdit=false) {
     if(dialog.open&&dialog.dataset.busy==='true')return toast(busyMessage());
     if(dialog.open&&!await canDiscardDialog())return;
-    if(!fromRoute){const params=new URLSearchParams(state.params);params.set('record',id);params.set('record_type',resource);history.replaceState(null,'','#'+state.tab+'?'+params);state.renderedHash=location.hash;state.params=params;}
+    if(!fromRoute&&!quickEdit){const params=new URLSearchParams(state.params);params.set('record',id);params.set('record_type',resource);history.replaceState(null,'','#'+state.tab+'?'+params);state.renderedHash=location.hash;state.params=params;}
     state.modal={resource,id,row:null};const context=state.modal;showDialog(dialogHeader(t('details'),id)+'<div class="loading-state"><span class="loading-bar"></span></div>');
-    try{const result=await api(resource+'/'+encodeURIComponent(id));if(!dialog.open||state.modal!==context)return;const row=unwrap(result);context.row=row;renderDetail(resource,row);}catch(error){if(!dialog.open||state.modal!==context)return;showDialog(dialogHeader(t('details'),id)+'<div class="dialog-body"><div class="error-banner" role="alert">'+esc(error.message)+'</div></div>');}
+    try{const result=await api(resource+'/'+encodeURIComponent(id));if(!dialog.open||state.modal!==context)return;const row=unwrap(result);context.row=row;if(quickEdit&&resource==='customers'&&can('write')&&!row.archived_at)return openForm(resource,row);renderDetail(resource,row);}catch(error){if(!dialog.open||state.modal!==context)return;showDialog(dialogHeader(t('details'),id)+'<div class="dialog-body"><div class="error-banner" role="alert">'+esc(error.message)+'</div></div>');}
   }
   function renderDetail(resource,row) {
     const intake=resource.startsWith('intake/');const activity=resource==='activities';const archived=Boolean(row.archived_at);const title=row.name || row.title || row.subject || row.company || row.email || recordId(row);
@@ -740,7 +744,14 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   async function setLanguage(value) { if(!SUPPORTED_LANGUAGES.includes(value))return;if(quotesController&&(quotesController.hasUnsavedChanges()||quotesController.isBusy())){if(!await quotesController.canLeave()){document.getElementById('workspace-language').value=state.lang;return;}quotesController.discardChanges();}for(const controller of Object.values(extensionControllers)){if(controller.hasUnsavedChanges?.()||controller.isBusy?.()){if(!await controller.canLeave()){document.getElementById('workspace-language').value=state.lang;return;}controller.discardChanges?.();}}if(crmController?.canLeave&&!await crmController.canLeave()){document.getElementById('workspace-language').value=state.lang;return;}if(dialog.open&&!await canDiscardDialog()){document.getElementById('workspace-language').value=state.lang;return;}for(const controller of Object.values(extensionControllers))controller.deactivate?.();state.lang=value;const languageUrl=new URL(location.href);languageUrl.searchParams.set('lang',value);history.replaceState(null,'',languageUrl.pathname+languageUrl.search+languageUrl.hash);try{localStorage.setItem('gyutron.workspace.language.v2',value);}catch(_){}translateShell();notificationsController?.refresh();document.getElementById('breadcrumb-current').textContent=t('nav.'+state.tab);document.title=t('nav.'+state.tab)+' · GYUTRON Workspace';if(dialog.open){dialog.close();state.modal=null;}loadPage(); }
   let searchTimer;let searchId=0;
   function openCommand() { if(document.querySelector('dialog[open]:not(#command-dialog)'))return;if(!commandDialog.open){commandDialog._workspaceOpener=document.activeElement;commandDialog.show();}const input=document.getElementById('command-input');input.value='';renderCommandNavigation();input.focus(); }
-  function commandNavigation(query='') {const needle=query.trim().toLocaleLowerCase(localeCode()),tabs=Array.from(document.querySelectorAll('[data-nav]')).map(el=>el.dataset.nav).filter(tab=>tab!=='audit'||can('audit')).filter(tab=>!needle||t('nav.'+tab).toLocaleLowerCase(localeCode()).includes(needle)||tab.toLocaleLowerCase(localeCode()).includes(needle));return tabs.length?'<p class="command-group-label">'+esc(t('quickNavigation'))+'</p>'+tabs.map(tab=>'<button class="command-result" type="button" data-command-go="'+attr(tab)+'"><span>'+esc(t('nav.'+tab))+'</span>'+icon(tab)+'</button>').join(''):'';}
+  function commandNavigation(query='') {
+    const needle=query.trim().toLocaleLowerCase(localeCode());
+    const matches=value=>value.toLocaleLowerCase(localeCode()).includes(needle);
+    const visible=Array.from(document.querySelectorAll('[data-nav]')).filter(el=>!el.hidden).map(el=>el.dataset.nav).filter(tab=>tab!=='audit'||can('audit'));
+    const modules=visible.filter(tab=>!needle||matches(t('nav.'+tab))||matches(tab)).map(tab=>'<button class="command-result" type="button" data-command-go="'+attr(tab)+'"><span>'+esc(t('nav.'+tab))+'</span>'+icon(tab)+'</button>');
+    const subpages=needle?commandSubpages.filter(([tab,,en,zh])=>visible.includes(tab)&&(matches(en)||matches(zh))).map(([tab,url,en,zh])=>'<a class="command-result" data-command-link data-command-subpage href="'+attr(url)+'"><span>'+esc(state.lang==='zh'?zh:en)+'</span><small>'+esc(t('nav.'+tab))+'</small></a>'):[];
+    return modules.length||subpages.length?'<p class="command-group-label">'+esc(t('quickNavigation'))+'</p>'+modules.concat(subpages).join(''):'';
+  }
   function renderCommandNavigation() { document.getElementById('command-results').innerHTML=commandNavigation(); }
   async function searchCommand(query) {
     const id=++searchId,target=document.getElementById('command-results');if(!query.trim()){renderCommandNavigation();return;}const navigation=commandNavigation(query);
@@ -771,7 +782,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(el.hasAttribute('data-go'))return navigate(el.dataset.go);
     if(el.hasAttribute('data-close-dialog')){closeRecordDialog();return;}
     if(el.hasAttribute('data-create'))return openForm(el.dataset.create,null,{customer:el.dataset.customer,opportunity:el.dataset.opportunity});
-    if(el.hasAttribute('data-record'))return openRecord(el.dataset.record,el.dataset.id);
+    if(el.hasAttribute('data-record'))return openRecord(el.dataset.record,el.dataset.id,false,el.hasAttribute('data-quick-edit'));
     if(el.hasAttribute('data-edit-current')){const current=state.modal;return current&&openForm(current.resource,current.row);}
     if(el.hasAttribute('data-archive-current'))return archiveCurrent(false);
     if(el.hasAttribute('data-restore-current'))return archiveCurrent(true);

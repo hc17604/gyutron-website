@@ -299,7 +299,7 @@ await test('keyboard focus crosses the combined primary and preview region and E
  const h=layoutHarness({hash:'#overview'}),tasks=h.links().find(node=>node.dataset.nav==='tasks');h.document.dispatch('keydown',{key:'Tab'});tasks.dispatch('focusin');assert.equal(h.preview.dataset.module,'tasks');const whiteLink=h.preview.querySelector('.navigation-preview-link');assert.ok(whiteLink);whiteLink.focus=()=>{h.document.activeElement=whiteLink;whiteLink.dispatch('focusin');};assert.equal(tasks.dispatch('keydown',{key:'ArrowRight'}).defaultPrevented,true);assert.equal(h.document.activeElement,whiteLink);tasks.dispatch('focusout',{relatedTarget:whiteLink});h.sidebar.dispatch('pointerleave',{relatedTarget:whiteLink,pointerType:'mouse'});h.advance(300);assert.equal(h.preview.hidden,false);const escaped=whiteLink.dispatch('keydown',{key:'Escape'});assert.equal(escaped.defaultPrevented,true);assert.equal(h.preview.hidden,true);assert.equal(h.frame.dataset.primaryCompact,'false','The seller home keeps primary labels visible.');assert.ok(h.document.activeElement===tasks);assert.equal(h.openerFocusCalls.at(-1).options.preventScroll,true);h.advance(300);assert.equal(h.preview.hidden,true,'Returning focus after Escape must not reopen preview.');h.document.dispatch('keydown',{key:'Tab'});tasks.dispatch('focusin');const second=h.preview.querySelector('.navigation-preview-link');tasks.dispatch('focusout',{relatedTarget:second});second.dispatch('focusin');second.dispatch('focusout',{relatedTarget:h.main});h.advance(199);assert.equal(h.preview.hidden,false);h.advance(1);assert.equal(h.preview.hidden,true);
 });
 await test('preview renders all user-facing adviser routes in both languages and separates hover highlight from current-page state',async()=>{
- for(const lang of ['en','zh']){const h=layoutHarness({lang}),analytics=h.links().find(node=>node.dataset.nav==='analytics'),customers=h.links().find(node=>node.dataset.nav==='customers'),nodes=h.links();analytics.setAttribute('aria-current','page');h.document.body.dataset.workspaceTab='analytics';h.sidebar.dispatch('pointerenter',{pointerType:'mouse'});const links=h.preview.querySelectorAll('.navigation-preview-link');assert.equal(links.length,ANALYTICS_NAVIGATION_VIEWS.length);assert.deepEqual(links.map(node=>new URLSearchParams(node.getAttribute('href').split('?')[1]).get('view')),ANALYTICS_NAVIGATION_VIEWS.map(view=>view.key));assert.deepEqual(links.map(node=>node.textContent),ANALYTICS_NAVIGATION_VIEWS.map(view=>view[lang]));assert.equal(h.preview.querySelector('h2').textContent,lang==='zh'?'数据参谋':'Data Adviser');assert.equal(h.preview.querySelectorAll('[aria-current=page]').length,1);customers.dispatch('pointerover',{pointerType:'mouse'});h.advance(10);assert.equal(h.preview.dataset.module,'customers');assert.equal(customers.dataset.navPreview,'true');assert.equal(customers.getAttribute('aria-expanded'),'true');assert.equal(analytics.getAttribute('aria-current'),'page');assert.equal(customers.getAttribute('aria-current'),null);assert.equal(h.frame.dataset.secondaryNavigation,'true');assert.equal(h.document.body.dataset.workspaceTab,'analytics');assert.equal(h.preview.querySelectorAll('[aria-current=page]').length,0);assert.ok(h.links().every((node,index)=>node===nodes[index]));assert.equal(h.routeHash(),'#analytics?view=overview');}
+ for(const lang of ['en','zh']){const h=layoutHarness({lang}),analytics=h.links().find(node=>node.dataset.nav==='analytics'),customers=h.links().find(node=>node.dataset.nav==='customers'),nodes=h.links();analytics.setAttribute('aria-current','page');h.document.body.dataset.workspaceTab='analytics';h.sidebar.dispatch('pointerenter',{pointerType:'mouse'});const links=h.preview.querySelectorAll('.navigation-preview-link');const adviserLinks=links.filter(node=>!new URLSearchParams(node.getAttribute('href').split('?')[1]).has('queue'));assert.equal(links.length,ANALYTICS_NAVIGATION_VIEWS.length+1);assert.equal(links.at(-1).getAttribute('href'),'#analytics?view=trade&queue=orders');assert.equal(links.at(-1).textContent,lang==='zh'?'全部订单':'All orders');assert.deepEqual(adviserLinks.map(node=>new URLSearchParams(node.getAttribute('href').split('?')[1]).get('view')),ANALYTICS_NAVIGATION_VIEWS.map(view=>view.key));assert.deepEqual(adviserLinks.map(node=>node.textContent),ANALYTICS_NAVIGATION_VIEWS.map(view=>view[lang]));assert.equal(h.preview.querySelector('h2').textContent,lang==='zh'?'数据参谋':'Data Adviser');assert.equal(h.preview.querySelectorAll('[aria-current=page]').length,1);customers.dispatch('pointerover',{pointerType:'mouse'});h.advance(10);assert.equal(h.preview.dataset.module,'customers');assert.equal(customers.dataset.navPreview,'true');assert.equal(customers.getAttribute('aria-expanded'),'true');assert.equal(analytics.getAttribute('aria-current'),'page');assert.equal(customers.getAttribute('aria-current'),null);assert.equal(h.frame.dataset.secondaryNavigation,'true');assert.equal(h.document.body.dataset.workspaceTab,'analytics');assert.equal(h.preview.querySelectorAll('[aria-current=page]').length,0);assert.ok(h.links().every((node,index)=>node===nodes[index]));assert.equal(h.routeHash(),'#analytics?view=overview');}
 });
 await test('single-page modules suppress redundant preview and hidden management links never appear in temporary navigation',async()=>{
  const h=layoutHarness({hash:'#overview'});h.sidebar.dispatch('pointerenter',{pointerType:'mouse'});assert.equal(h.frame.dataset.primaryCompact,'false');assert.equal(h.preview.hidden,true);const overview=h.links().find(node=>node.dataset.nav==='overview');assert.equal(overview.dataset.navHasChildren,'false');assert.equal(overview.getAttribute('aria-expanded'),null);assert.equal(overview.getAttribute('aria-controls'),null);const sources=h.links().find(node=>node.dataset.nav==='sources');sources.dispatch('pointerover',{pointerType:'mouse'});h.advance(10);assert.equal(h.preview.hidden,true);const users=h.links().find(node=>node.dataset.nav==='users'),models=h.links().find(node=>node.dataset.nav==='models');users.hidden=true;models.hidden=true;h.flushNavigationMutation();const summary=h.sidebar.querySelector('.nav-group-title');summary.dispatch('pointerover',{pointerType:'mouse'});h.advance(10);assert.equal(h.preview.dataset.module,'management');const links=h.preview.querySelectorAll('.navigation-preview-link');assert.equal(links.length,6);assert.equal(links.some(node=>['#users','#models'].includes(node.getAttribute('href'))),false);users.dispatch('pointerover',{pointerType:'mouse'});h.advance(10);assert.notEqual(h.preview.dataset.module,'users');assert.equal(users.dataset.navHasChildren,'false');assert.equal(h.links().length,23);
@@ -378,6 +378,37 @@ function historyFixture({view='shop',kind='line',unit='count',self,peer,comparis
 async function replayAnalyticsNavigation(h){const nav=h.navigations.at(-1);assert.ok(nav,'The actual control must navigate.');h.controller.deactivate();await h.load(nav.params.toString());return nav;}
 const historyRows=h=>h.find('[data-analytics-history]')?.querySelectorAll('tbody tr')||[];
 const historyCell=(row,series)=>row.querySelector('td[data-series="'+series+'"]');
+
+await test('Shop Analysis can compare both matching peer series without mixing sources or changing individual comparisons',async()=>{
+ for(const variant of ['matching','other-source','single']){
+  const h=controllerHarness({respond:async path=>{
+   if(!path.startsWith('operations/adviser?'))return undefined;
+   const query=new URL(path,'https://synthetic.test').searchParams;
+   assert.equal(query.has('shop_peers'),false);
+   const key=query.get('compare'),packet=historyFixture();
+   packet.filters.compare=key;
+   if(variant==='other-source'&&key==='peer_leader')packet.filters.source_id='source-b';
+   packet.capabilities={peer_comparison:{enabled:true,series:['peer_average','peer_leader']}};
+   const peer=packet.charts[0].series[1];
+   peer.key=key;
+   for(const point of peer.points)point.drill.series=key;
+   return {data:packet};
+  }});
+  const scope='view=shop&source_id=source-a&compare=peer_average&chart_view=table';
+  await h.load(scope+(variant==='single'?'':'&shop_peers=both'));
+  assert.ok(h.find('[name=compare] option[value=peer_both]'));
+  const row=historyRows(h)[0];
+  assert.ok(historyCell(row,'self'));assert.ok(historyCell(row,'peer_average'));
+  assert.equal(Boolean(historyCell(row,'peer_leader')),variant==='matching');
+  const reads=h.requests.filter(row=>row.path.startsWith('operations/adviser?'));
+  assert.equal(reads.length,variant==='single'?1:2);
+  if(variant==='matching'){
+   await fire(historyCell(row,'peer_leader').querySelector('button'));
+   const next=h.navigations.at(-1).params;
+   assert.equal(next.get('series'),'peer_leader');assert.equal(next.get('source_id'),'source-a');
+  }
+ }
+});
 
 await test('primary Graphics and History controls replay the real router with zero API reads and retain complete scope in EN/ZH and both data modes',async()=>{
  for(const lang of ['en','zh'])for(const demo of [true,false]){

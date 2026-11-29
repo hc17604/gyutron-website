@@ -162,6 +162,14 @@ await test('both mode transitions reload a clean route; denied storage still use
   }
 });
 
+await test('mode changes preserve the orders page but remove its source-specific records and filters',async()=>{
+ for(const enabled of [true,false]){
+  let route;
+  const {changed}=await switchWorkspaceTestMode({enabled,href:'https://workspace.example/admin?lang=en#analytics?view=trade&queue=orders&order_id=PRIVATE&q=buyer%40example.org&source_id=DEMO&page=2',activeWrites:()=>0,isBusy:()=>false,canLeave:async()=>true,discard:()=>{},persist:()=>{},reload:url=>{route=url;}});
+  assert.equal(changed,true);assert.equal(route,'/admin?lang=en&test='+(enabled?'1':'0')+'#analytics?view=trade&queue=orders');
+ }
+});
+
 await test('real navigation registry requires demo data for every module, including future additions',async()=>{
   const {renderAdminWorkspace}=await import('../src/admin/shell.mjs');
   const shell=renderAdminWorkspace({principal:{id:'qa-owner',name:'Synthetic QA',role:'owner'}});

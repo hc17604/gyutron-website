@@ -32,7 +32,9 @@ export async function switchWorkspaceTestMode({enabled, href, activeWrites, isBu
   const target = new URL(href, 'https://workspace.invalid');
   target.searchParams.set('test', enabled ? '1' : '0');
   // Record IDs and saved views belong to the current data source.
-  target.hash = (target.hash.split('?')[0] || '#overview');
+  const [module, query] = target.hash.split('?'), route = new URLSearchParams(query);
+  const orderQueue = module === '#analytics' && route.get('view') === 'trade' && route.get('queue') === 'orders';
+  target.hash = orderQueue ? '#analytics?view=trade&queue=orders' : module || '#overview';
   discard();
   try { persist(enabled); } catch { /* The explicit URL remains authoritative. */ }
   reload(target.pathname + target.search + target.hash);

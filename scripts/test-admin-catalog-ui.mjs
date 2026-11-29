@@ -219,6 +219,37 @@ await test('photo load and clipboard callbacks respect language, Test-mode and p
  for(const boundary of ['language','mode','principal']){const gate=deferred(),copies=mockClipboard(()=>gate.promise),h=photoHarness(),{dialog,image,reads}=await enterPhoto(h);await dispatchPhotoLoad(h,image,1600,900);const pending=h.fire(dialog.querySelector('[data-catalog-action=copy-image-address]'));await tick();if(boundary==='language')h.state.lang='zh';else if(boundary==='mode')h.state.testMode=true;else h.state.principal={...actor,id:'another-synthetic-viewer'};const status=dialog.querySelector('[data-catalog-photo-copy-status]').textContent,dimensions=dialog.querySelector('[data-catalog-photo-dimensions]').textContent,outside=new Element('input');document.body.append(outside);outside.focus();gate.reject(new DOMException('Synthetic stale clipboard rejection','NotAllowedError'));await pending;await dispatchPhotoLoad(h,image,10,10);await h.fire(image,'error');assert.equal(dialog.querySelector('[data-catalog-photo-copy-status]').textContent,status);assert.equal(dialog.querySelector('[data-catalog-photo-dimensions]').textContent,dimensions);assert.equal(dialog.querySelector('[data-catalog-photo-fallback]').hidden,true);assert.equal(document.activeElement,outside);assert.equal(copies.length,1);assert.equal(h.calls.length,reads);h.controller.destroy();}assert.deepEqual(networkAttempts,[]);assert.deepEqual(persistenceAttempts,[]);assert.deepEqual(writeAttempts,[]);
 });
 const sampleDraft={id:'review-test-1',title:'Reader',model:'GY-R',category:'Optics',description:'',version:4,status:'draft'};
+await test('draft preview uses the unsaved form locally and restores focus and editing state',async()=>{
+ for(const lang of ['en','zh']){
+  const h=harness({lang,draftApi:()=>({data:sampleDraft,capabilities:{write:true,review:true}})});
+  await h.load('queue=draft&draft='+sampleDraft.id);
+  const field=h.find('[name=title]'),opener=h.find('[data-product-draft-preview]');
+  field.value='Unsent <lens>';await h.fire(field,'input');
+  const count=h.calls.length;
+  await h.fire(opener);
+  const dialog=document.querySelector('dialog.catalog-draft-preview');
+  assert.ok(dialog.open);assert.equal(dialog.querySelector('h3').textContent,field.value);
+  assert.equal(document.activeElement,dialog.querySelector('[data-product-preview-close]'));
+  assert.equal(dialog.querySelector('lens'),null);
+  await h.fire(dialog,'cancel');assert.equal(dialog.open,false);assert.equal(document.activeElement,opener);
+  assert.ok(h.controller.hasUnsavedChanges());assert.equal(field.value,'Unsent <lens>');
+  assert.equal(h.find('[data-product-transition=submit]').disabled,true);
+  await h.fire(opener);h.controller.destroy();assert.equal(document.querySelector('dialog.catalog-draft-preview'),null);
+  assert.equal(h.calls.length,count);
+ }
+});
+await test('a reviewer can preview the saved record without write permission or a new request',async()=>{
+ const h=harness({draftApi:()=>({data:{...sampleDraft,status:'in_review'},capabilities:{write:false,review:false}})});
+ await h.load('queue=in_review&draft='+sampleDraft.id);
+ const opener=h.find('[data-product-draft-preview]'),count=h.calls.length;
+ assert.equal(h.find('[data-product-save]'),null);
+ await h.fire(opener);
+ const dialog=document.querySelector('dialog.catalog-draft-preview');
+ assert.equal(dialog.querySelector('h3').textContent,sampleDraft.title);
+ assert.equal(dialog.querySelector('input'),null);
+ await h.fire(dialog.querySelector('[data-product-preview-close]'));
+ assert.equal(document.activeElement,opener);assert.equal(h.calls.length,count);h.controller.destroy();
+});
 await test('queue actions follow write and reviewer capabilities and never change approved records',async()=>{
  for(const lang of ['en','zh']){
   for(const [status,write,review] of [['draft',false,false],['draft',true,false],['in_review',true,false],['in_review',true,true],['approved',true,true]]){

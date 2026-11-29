@@ -326,6 +326,31 @@ await test('Traffic native UTM compound groups stay separate from imported metri
  const all=await adviser(h,{view:'traffic'});assert.equal(all.table.meta.total,4);assert.ok(all.table.rows.every(row=>Object.hasOwn(row,'utm_medium')&&!Object.hasOwn(row,'value_exact')));assert.equal(all.table.rows.reduce((sum,row)=>sum+row.count,0),4);
  }finally{h.close();}
 });
+await test('All orders queues use the imported source, independent payment and fulfillment fields and stable pagination',async()=>{
+ const h=harness();
+ try{
+  commerceFixture(h);
+  const list=async params=>ok(await h.api('records?'+query({entity:'orders',order_queue:'1',...params})));
+  const ids=rows=>rows.map(row=>row.id);
+  assert.equal((await list({})).length,4);
+  assert.deepEqual(ids(await list({country:'jp'})),['ORDER-B1']);
+  assert.equal((await list({q:'SYN-A2'}))[0].product_label,'Synthetic CAM-B');
+  assert.deepEqual(ids(await list({status:'pending'})),['ORDER-A3']);
+  assert.deepEqual(ids(await list({metric:'paid'})),['ORDER-A2','ORDER-B1','ORDER-A1']);
+  assert.deepEqual(ids(await list({queue_fulfillment:'open'})),['ORDER-A1']);
+  assert.deepEqual(ids(await list({queue_fulfillment:'fulfilled',currency:'JPY'})),['ORDER-B1']);
+  assert.deepEqual(ids(await list({fulfillment_status:'unfulfilled',source_id:'source-a'})),['ORDER-A3','ORDER-A1']);
+  assert.deepEqual(ids(await list({q:'syn-a',limit:'1',page:'2'})),['ORDER-A2']);
+  assert.deepEqual(ids(await list({from:'2026-11-02'})),['ORDER-A3','ORDER-A2']);
+  assert.deepEqual(ids(await list({to:'2026-11-01'})),['ORDER-B1','ORDER-A1']);
+  assert.deepEqual(ids(await list({from:'2020-01-01',to:'2020-01-02'})),[]);
+  assert.equal((await h.api('records?order_queue=1&fulfillment_status=unknown')).status,422);
+  const order=ok(await h.api('records/orders/ORDER-A2'));
+  assert.equal(order.total_minor_exact,'30003');assert.equal(order.currency,'USD');
+  assert.equal(order.items.length,2);assert.equal(order.items[0].unit_price_minor_exact,'10001');
+  assert.equal(order.payments.length,2);assert.equal(order.payments.find(r=>r.status==='refunded').amount_minor_exact,'10001');
+ }finally{h.close();}
+});
 // Never allow an accidentally empty suite to appear green.
 if(!results.length)failures.push({name:'adviser suite readiness',error:'Independent adviser API/DTO cases have not been attached yet.'});
 globalThis.fetch=priorFetch;

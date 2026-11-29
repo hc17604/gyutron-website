@@ -18,6 +18,17 @@
 
 - **Approved visual reference, November 29.** Use the [English seller overview at 1536 × 729](artifacts/admin-ui-benchmark-20261129/approved-overview-en-1536.png) for admin typography, white work surfaces, spacing, brand purple, and semantic status colors. It is the reference for the local candidate. Product, customer and analytical views retain their task-specific layouts. Compare subsequent changes against the overview and the corresponding seller page, including the narrow-screen interactions.
 
+- **Seller follow-up after the live 2026.11.29.5 release.** Production commit
+  `7430707b75e3952bcde36c5cc5c4957b3d0f3e94` passed both deployment checks and all 14
+  production checks. The separately reviewed follow-up adds an order queue with currency-safe
+  details and bilingual search, unsaved product previews, private-mode-safe navigation and a
+  customer row edit action that keeps the active filters and uses the record version.
+  Shop Analysis supports the store, peer average and peer leaders together when both source
+  observations match. A missing benchmark remains unreported. Shop drills keep their source
+  and date, and Test mode uses its own data. Desktop and 320px user journeys and comparisons
+  are in the workstation output folder `gyutron-followup-20261129`. Additional reference pages
+  and consequential actions still need verification. No overall similarity score is established.
+
 - **Seller workspace release 2026.11.29.5.** The owner authorized publishing the reviewed
   runtime from `12248172970262962dcaa9af7d17948327aa3d72` before the remaining Alibaba work.
   This release includes the seven shop indicators, mobile category and customer filters, and

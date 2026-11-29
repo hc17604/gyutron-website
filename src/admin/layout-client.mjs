@@ -37,7 +37,7 @@ export const LAYOUT_CLIENT='const WORKSPACE_LAYOUT_ICONS='+JSON.stringify(Object
   let selected=null,weight=-1;
   for(const link of links){
    const canonical=link.dataset.navigationHref,params=new URLSearchParams(canonical.split('?')[1]||'');
-   const scopedHref=scoped?.get(params.get('view'));
+   const scopedHref=params.has('queue')?null:scoped?.get(params.get('view'));
    let href=scopedHref?.startsWith('#analytics?')?scopedHref:canonical;
    if(catalogue){
     const target=new URLSearchParams(scope);
