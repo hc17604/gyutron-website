@@ -131,7 +131,10 @@ export function createAnalyticsController(deps){
  }
  function filters(){const peer=packet?.capabilities?.peer_comparison,{from,to}=appliedDates(),compare=appliedValue('compare')||'none',currency=appliedValue('currency'),activePeriod=params.get('period')||(!params.has('from')&&!params.has('to')?'30d':'custom');
   const map=view().key==='map';
-  const datePanel='<details class="analytics-filter-detail analytics-date-filter'+(map?' analytics-map-custom-date':'')+'" data-analytics-filter-panel="date"><summary'+(map?' data-active="'+(activePeriod==='custom')+'"':'')+'>'+(map?'<span>'+esc(text('Custom','自定义'))+'</span>':icon('calendar')+'<span>'+esc(from)+' — '+esc(to)+'</span>')+filterPanelMarker()+(map?'':icon('chevron-down'))+'</summary><div class="analytics-filter-popover">'+(map?'':'<div class="analytics-periods" role="group" aria-label="'+valueAttr(text('Date range presets','快捷日期范围'))+'">'+[['7d',text('7 days','近 7 天')],['30d',text('30 days','近 30 天')],['90d',text('90 days','近 90 天')],['custom',text('Custom','自定义')]].map(([period,title])=>action(title,'preset','data-period="'+period+'" aria-pressed="'+(activePeriod===period)+'"')).join('')+'</div>')+'<div class="analytics-date-fields">'+field(text('From','开始日期'),'from',from,{type:'date',required:true})+field(text('To','结束日期'),'to',to,{type:'date',required:true})+'</div><div class="analytics-filter-actions">'+action(text('Apply dates','应用日期'),'apply-panel','data-panel="date"',true)+'</div></div></details>';
+  const rangeLabel=view().key==='shop'
+   ?'<span class="analytics-shop-dates"><time datetime="'+valueAttr(from)+'">'+esc(from)+'</time><span> — <time datetime="'+valueAttr(to)+'">'+esc(to)+'</time></span></span>'
+   :'<span>'+esc(from)+' — '+esc(to)+'</span>';
+  const datePanel='<details class="analytics-filter-detail analytics-date-filter'+(map?' analytics-map-custom-date':'')+'" data-analytics-filter-panel="date"><summary'+(map?' data-active="'+(activePeriod==='custom')+'"':'')+'>'+(map?'<span>'+esc(text('Custom','自定义'))+'</span>':icon('calendar')+rangeLabel)+filterPanelMarker()+(map?'':icon('chevron-down'))+'</summary><div class="analytics-filter-popover">'+(map?'':'<div class="analytics-periods" role="group" aria-label="'+valueAttr(text('Date range presets','快捷日期范围'))+'">'+[['7d',text('7 days','近 7 天')],['30d',text('30 days','近 30 天')],['90d',text('90 days','近 90 天')],['custom',text('Custom','自定义')]].map(([period,title])=>action(title,'preset','data-period="'+period+'" aria-pressed="'+(activePeriod===period)+'"')).join('')+'</div>')+'<div class="analytics-date-fields">'+field(text('From','开始日期'),'from',from,{type:'date',required:true})+field(text('To','结束日期'),'to',to,{type:'date',required:true})+'</div><div class="analytics-filter-actions">'+action(text('Apply dates','应用日期'),'apply-panel','data-panel="date"',true)+'</div></div></details>';
   const controls=field(text('Data source','数据来源'),'source_id',appliedValue('source_id'),{select:[['',text('All connected sources','全部已连接来源')],...sources.map(item=>[String(item.id||item.public_id),item.name])]})+field(text('Currency','币种'),'currency',currency,{select:[['',text('Separate currencies','分币种')],...((packet?.currencies||catalog.currencies||state.currencyMinorUnits&&Object.keys(state.currencyMinorUnits)||['USD','EUR','CNY','JPY','GBP','SGD']).map(code=>[code,code]))]})+field(text('Comparison','对比'),'compare',compare,{select:[['none',text('No comparison','不对比')],['previous_period',text('Previous period','上一周期')],...(peer?.enabled?(peer.series||[]).map(key=>[key,key==='peer_average'?text('Peer average · matching scope','同行均值 · 同口径'):text('Peer leader · matching scope','同行领先值 · 同口径')]):compare.startsWith('peer_')?[[compare,text('Peer comparison unavailable','同行对比不可用')]]:[])]});
   if(map)return mapToolbar(datePanel,controls,activePeriod);
   if(view().key==='shop')return shopScopeToolbar(datePanel,controls,activePeriod);
@@ -153,7 +156,27 @@ export function createAnalyticsController(deps){
  function metricChart(metric,charts=packet?.charts||[]){const match=view().key==='map'?dashboardChartMatchesMetric:chartMatchesMetric;const matches=charts.filter(chart=>match(chart,metric));return matches.find(chart=>chart.kind==='line')||matches[0];}
  function metricHeading(metric){const chart=metricChart(metric),title=metricName(metric)+(metric.currency?' · '+metric.currency:'');return chart?action(metricName(metric),'select-metric','data-chart="'+valueAttr(chart.id)+'" title="'+valueAttr(text('Show chart: ','显示图表：')+title)+'" aria-label="'+valueAttr(text('Show chart: ','显示图表：')+title)+'" aria-pressed="'+(chart.id===selectedChart()?.id)+'"').replace('class="button"','class="analytics-kpi-selector"'):'<span class="analytics-kpi-label">'+esc(metricName(metric))+'</span>';}
  function metricDrill(metric){if(!metricAvailable(metric)||!metric.key)return '';const scope=drillParams({...metric.drill,metric:metric.key,...(metric.currency?{currency:metric.currency}:{})}),longLabel=text('View underlying data','查看数据明细'),short=['map','shop'].includes(view().key);return '<a href="'+valueAttr(href(scope))+'" data-analytics-action="drill" data-metric="'+valueAttr(metric.key)+'" data-currency="'+valueAttr(metric.currency||'')+'" title="'+valueAttr(longLabel+(metric.currency?' · '+metric.currency:''))+'"'+(short?' aria-label="'+valueAttr(longLabel+' · '+metricName(metric)+(metric.currency?' · '+metric.currency:''))+'"':'')+'>'+esc(short?text('Details','明细'):longLabel)+icon('arrow-right')+'</a>';}
- function metricComparison(metric){const compare=metric.comparison;if(!compare)return '';const prefix=comparisonName(compare.basis),available=compare.value_exact!==null&&compare.value_exact!==undefined,exact=compare.change_percent_exact,partial=metricPartial(metric);let reason='';if(compare.reason)reason=state.lang==='en'?compare.reason:/zero/i.test(compare.reason)?'对照值为零，变化百分比不可用。':partial?'对比仅覆盖口径一致的已报告日期。':'缺少同来源、币种、日期及维度的可比数据。';return '<div class="analytics-kpi-change" data-comparison-status="'+(available?'available':'unavailable')+'"'+(available&&exact!==null&&exact!==undefined?' data-direction="'+(String(exact).startsWith('-')?'down':'up')+'"':'')+'><span>'+esc(prefix)+': '+esc(available?format(compare.value_exact,metric.unit,metric.currency):text('No comparable data','无可比数据'))+'</span>'+(available&&exact!==null&&exact!==undefined?'<strong>'+esc((String(exact).startsWith('-')?'':'+')+decimal(exact,2)+'%')+'</strong>':'')+(reason?'<span class="analytics-comparison-reason">'+esc(reason)+'</span>':'')+'</div>';}
+ function metricComparison(metric){
+  const compare=metric.comparison;
+  if(!compare)return '';
+  const prefix=comparisonName(compare.basis),available=compare.value_exact!==null&&compare.value_exact!==undefined;
+  const exact=compare.change_percent_exact,hasChange=available&&exact!==null&&exact!==undefined;
+  let reason='';
+  if(compare.reason){
+   if(state.lang==='en')reason=compare.reason;
+   else if(/zero/i.test(compare.reason))reason='对照值为零，变化百分比不可用。';
+   else reason=metricPartial(metric)?'对比仅覆盖口径一致的已报告日期。':'缺少同来源、币种、日期及维度的可比数据。';
+  }
+  if(view().key==='shop'&&!available&&String(compare.basis).startsWith('peer_')){
+   const hint=reason||text('No comparable data','无可比数据');
+   return '<div class="analytics-kpi-change" data-comparison-status="unavailable" title="'+valueAttr(hint)+'"><span>'+esc(prefix)+' · —</span><span class="sr-only">'+esc(hint)+'</span></div>';
+  }
+  const negative=hasChange&&String(exact).startsWith('-');
+  const direction=hasChange?' data-direction="'+(negative?'down':'up')+'"':'';
+  const change=hasChange?'<strong>'+esc((negative?'':'+')+decimal(exact,2)+'%')+'</strong>':'';
+  const amount=available?format(compare.value_exact,metric.unit,metric.currency):text('No comparable data','无可比数据');
+  return '<div class="analytics-kpi-change" data-comparison-status="'+(available?'available':'unavailable')+'"'+direction+'><span>'+esc(prefix)+': '+esc(amount)+'</span>'+change+(reason?'<span class="analytics-comparison-reason">'+esc(reason)+'</span>':'')+'</div>';
+ }
  function metricState(metric){return (!metricAvailable(metric)?'<span class="analytics-metric-state" data-metric-status="'+valueAttr(metric.status||'not_collected')+'" title="'+valueAttr(reasonText(metric))+'">'+esc(text('Not available','暂不可用'))+'</span>':'')+(metricPartial(metric)?'<span class="analytics-metric-state" data-coverage-status="partial">'+esc(text('Reported dates only','仅已报告日期'))+'</span>':'');}
  function mapTone(metric){
   if(['minor','money'].includes(metric.unit))return 'value';
@@ -163,7 +186,7 @@ export function createAnalyticsController(deps){
  }
  function metricCard(metric,board=false,preview=false){
   const chart=metricChart(metric),spark=preview&&chart?.kind==='line'?mapSparkline(chart):'';
-  const shopIcon=view().key==='shop'?({product_views:'eye',visitors:'users',page_views:'file-text',inquiries:'mail',cart_additions:'inbox',quote_requests:'quotes',orders:'clipboard'})[metric.key]:'';
+  const shopIcon=view().key==='shop'?({product_views:'eye',visitors:'users',page_views:'file-text',inquiries:'mail',cart_additions:'inbox',quote_requests:'quotes',orders:'audit'})[metric.key]:'';
   const measure=(shopIcon?'<span class="analytics-shop-glyph" aria-hidden="true">'+icon(shopIcon)+'</span>':'')+metricHeading(metric)+'<strong class="analytics-kpi-value">'+esc(metricAvailable(metric)?format(metric.value_exact,metric.unit,metric.currency):'—')+'</strong>'+metricState(metric)+metricComparison(metric)+metricDrill(metric);
   return '<article class="analytics-kpi" data-metric-key="'+valueAttr(metric.key)+'" data-chart-active="'+Boolean(chart&&chart.id===selectedChart()?.id)+'" data-monetary="'+['minor','money'].includes(metric.unit)+'"'+(board?' data-map-tone="'+mapTone(metric)+'"':'')+'>'+(spark?'<div class="analytics-map-metric-data">'+measure+'</div>'+spark:measure)+'</article>';
  }

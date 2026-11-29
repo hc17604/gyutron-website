@@ -840,4 +840,10 @@ export const ANALYTICS_STYLES = String.raw`
  .analytics-shop-performance .analytics-shop-metric-strip>.analytics-kpi{padding:8px 10px 0}
  .analytics-shop-performance .analytics-shop-metric-strip .analytics-kpi a{min-height:44px}
 }
+.analytics-shop-dates time{white-space:nowrap}
+@container analytics-content (max-width:360px){
+ .analytics-shop-range .analytics-date-filter>summary{justify-content:flex-start}
+ .analytics-date-filter>summary .analytics-shop-dates{display:grid;min-width:0;gap:1px;white-space:normal;text-align:left;line-height:14px}
+ .analytics-shop-dates>span{white-space:nowrap}
+}
 `;

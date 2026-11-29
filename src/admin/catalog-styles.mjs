@@ -389,7 +389,10 @@ export const CATALOG_STYLES = String.raw`
  .catalog-workflow-tools .catalog-breakdown>summary{min-height:44px;flex-direction:row;align-items:center;gap:8px}.catalog-workflow-tools .catalog-breakdown>summary>.ui-icon{padding:6px;width:16px;height:16px}
  .catalog-tool-copy{display:flex;align-items:baseline;gap:8px}.catalog-tool-copy strong{font-size:13px}.catalog-tool-copy small{font-size:11px}
  .catalog-tool-actions{gap:14px;justify-content:flex-start;flex-wrap:wrap}.catalog-tool-actions .catalog-tool-entry>.button{min-height:44px;align-items:center;flex-direction:row;gap:5px;font-size:12px}
- .catalog-mix{gap:10px;width:100%}.catalog-mix-item{min-height:44px;font-size:11px;align-content:center;gap:4px}
+ .catalog-mix{display:grid;gap:0;width:100%}
+ .catalog-mix-item{grid-template-columns:minmax(0,1fr) auto clamp(42px,15vw,76px);min-height:32px;align-content:center;gap:10px;font-size:12px}
+ .catalog-mix-item>span{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+ .catalog-mix-item>strong{text-align:right}.catalog-mix-item meter{grid-column:3}
  .catalog-tool-actions .catalog-compare-tool>small{display:none}.catalog-result-controls{padding-block:10px}
  .catalog-queue-heading{align-items:flex-start;flex-direction:column;gap:10px}.catalog-queue-heading,.catalog-review-heading{padding:15px 12px}
  .catalog-queue-heading .catalog-review-search{width:100%}.catalog-queue-heading .catalog-review-search label{display:grid;grid-template-columns:1fr;gap:4px}
@@ -398,6 +401,7 @@ export const CATALOG_STYLES = String.raw`
  .catalog-record-time{font-size:11px}.catalog-editor-panel form{padding:15px 12px}.catalog-review-fields{gap:13px}
  .catalog-scope-tabs,.catalog-review-workspace .catalog-review-tabs{gap:9px;padding-inline:12px}
 }
+@media(max-width:767px) and (pointer:coarse){.catalog-mix-item{min-height:44px}}
 .catalog-extra-toggle{display:none}
 @media(max-width:767px){
  .catalog-extra-toggle{display:inline-flex;align-items:center;justify-self:start;gap:6px;min-height:44px;padding:0 6px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:12px}

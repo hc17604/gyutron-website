@@ -1693,6 +1693,14 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 .customer-account-text{min-width:0}
 .customer-mobile-meta{display:none}
 @media(max-width:767px){
+ .workspace-body[data-workspace-tab=customers] .filter-group{
+  display:grid;width:100%;grid-template-columns:min(35%,132px) minmax(0,1fr) 44px;gap:6px
+ }
+ .workspace-body[data-workspace-tab=customers] .filter-group>.search-field{grid-column:1/3;grid-row:1}
+ .workspace-body[data-workspace-tab=customers] .filter-group>.filter-submit{grid-column:3;grid-row:1}
+ .workspace-body[data-workspace-tab=customers] .filter-group>label:has([data-filter=status]){grid-column:1;grid-row:2}
+ .workspace-body[data-workspace-tab=customers] .filter-group>label:has([data-crm-country]){grid-column:2/4;grid-row:2}
+ .workspace-body[data-workspace-tab=customers] .filter-select{padding-inline:6px 0}
  .customer-directory-summary{display:block;padding:10px 12px;margin-bottom:10px}
  .customer-directory-total{gap:8px}
  .customer-total-icon{width:24px;height:24px}
@@ -1709,5 +1717,9 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
  .workspace-body[data-workspace-tab=customers] .record-list-scroll th.record-list-identity{width:clamp(144px,calc(100vw - 163px),235px);min-width:clamp(144px,calc(100vw - 163px),235px);max-width:clamp(144px,calc(100vw - 163px),235px)}
  .workspace-body[data-workspace-tab=customers] .customer-account .record-link{display:block;white-space:normal;line-height:1.35;overflow:visible}
  .customer-account-text>.cell-sub{display:none}
+}
+@media(max-width:380px){
+ .workspace-body[data-workspace-tab=customers] .filter-toolbar{padding-inline:3px}
+ .workspace-body[data-workspace-tab=customers] .filter-select{font-size:12.5px}
 }
 `;
