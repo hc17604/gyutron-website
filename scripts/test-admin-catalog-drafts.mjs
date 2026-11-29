@@ -140,5 +140,40 @@ try{
     await assert.rejects(demo.api('catalog-drafts',{method,headers,body:{...fields,category:'Other'}}),e=>e.code==='IDEMPOTENCY_CONFLICT');
     assert.equal(network,0);
   });
+  await test('trade terms validate, survive edits and approvals, and preserve V12 idempotency in SQLite and Test mode',async()=>{
+    const {createDemoWorkspace}=await import('data:text/javascript;base64,'+Buffer.from(DEMO_CLIENT).toString('base64'));
+    const demo=createDemoWorkspace();
+    const routes=[
+      async(path,method,body,headers={})=>request(path,method,body,'owner',headers),
+      async(path,method,body,headers={})=>{try{return {status:200,...await demo.api('catalog-drafts'+path,{method,body,headers})};}catch(e){return{status:e.status,error:{code:e.code}};}},
+    ];
+    for(const call of routes){
+      const legacy={'Idempotency-Key':'trade-legacy-request'};
+      const old=await call('','POST',fields,legacy);assert.ok(old.data.id);
+      const path='/'+old.data.id,empty={sales_unit:null,min_order_qty:null,lead_time_days:null};
+      const replay=await call('','POST',{...fields,...empty},legacy);
+      assert.equal(replay.data.id,old.data.id);assert.equal(replay.data.min_order_qty,null);
+      if(call===routes[0]){
+        const hash=(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({...fields,title:fields.title.trim()}))));
+        const expected=Buffer.from(hash).toString('hex');
+        assert.equal(sql.prepare('SELECT request_hash FROM catalog_drafts WHERE id=?').get(old.data.id).request_hash,expected);
+      }
+      assert.equal((await call('','POST',{...fields,sales_unit:'piece'},legacy)).error.code,'IDEMPOTENCY_CONFLICT');
+      for(const invalid of [{sales_unit:'custom'},{min_order_qty:2},{sales_unit:'set',min_order_qty:0},{sales_unit:'set',min_order_qty:1000001},{sales_unit:'set',min_order_qty:1.5},{sales_unit:'set',min_order_qty:'2'},{lead_time_days:-1},{lead_time_days:3651},{lead_time_days:0.25},{lead_time_days:'3'}]){
+        assert.equal((await call(path,'PATCH',{version:1,...invalid})).error.code,'VALIDATION_ERROR');
+      }
+      const upper={sales_unit:'kg',min_order_qty:1000000,lead_time_days:3650};
+      const max=await call(path,'PATCH',{version:1,...upper});assert.equal(max.data.min_order_qty,1000000);assert.equal(max.data.lead_time_days,3650);
+      assert.equal((await call(path,'PATCH',{version:2,sales_unit:null})).error.code,'VALIDATION_ERROR');
+      const cleared=await call(path,'PATCH',{version:2,...empty});assert.equal(cleared.data.min_order_qty,null);
+      const applied={sales_unit:'set',min_order_qty:1,lead_time_days:0};
+      await call(path,'PATCH',{version:3,...applied});await call(path,'PATCH',{version:4,description:'Edited'});
+      assert.equal((await call(path,'GET')).data.lead_time_days,0);
+      await call(path+'/submit','POST',{version:5});const done=await call(path+'/approve','POST',{version:6});
+      assert.equal(done.data.status,'approved');
+      for(const [k,v] of Object.entries(applied))assert.equal(done.data[k],v);
+      assert.equal((await call(path,'PATCH',{version:7,min_order_qty:2})).error.code,'INVALID_STATE');
+    }
+  });
   console.log(JSON.stringify({suite:'catalog-drafts',passed:n,failed:0,network,production:false}));
 }finally{globalThis.fetch=failFetch;sql.close();}

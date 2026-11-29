@@ -424,4 +424,13 @@ export const CATALOG_STYLES = String.raw`
 .catalog-draft-preview-body h4{margin:0 0 8px;font-size:14px}
 .catalog-draft-preview-body p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
 @media(max-width:480px){.catalog-draft-preview>header{padding-left:16px}.catalog-draft-preview-body dl{gap:10px}}
+
+.catalog-trade-section{padding:16px 0 12px;max-width:840px;border-top:1px solid #e7e4eb}
+.catalog-trade-section h3{font-size:16px;margin:0 0 13px}
+.catalog-trade-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:14px;margin:0}
+.catalog-trade-fields label{display:grid;gap:5px;min-width:0;color:var(--muted);font-size:13px}
+.catalog-trade-fields input,.catalog-trade-fields select{width:100%;min-width:0;box-sizing:border-box;border:1px solid #cbc8cf;border-radius:0;background:#fff;color:var(--text);font:inherit;padding:8px;min-height:38px}
+.catalog-trade-fields small,.catalog-trade-fields dt{font-size:12px;color:var(--muted)}.catalog-trade-fields dd{margin:5px 0}
+.catalog-draft-preview .catalog-trade-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:600px){.catalog-trade-fields,.catalog-draft-preview .catalog-trade-fields{grid-template-columns:1fr}}
 `;

@@ -5,6 +5,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {handleOperationsApi} from '../src/api/operations-api.mjs';
 import {DEMO_CLIENT} from '../src/admin/demo-client.mjs';
+import {ORDER_QUEUE_CLIENT} from '../src/admin/order-queue.mjs';
 import {previewObservations,commitObservations,aggregateObservations} from '../src/platform/operations/observations.mjs';
 import {ADVISER_METRICS} from '../src/platform/operations/adviser-contract.mjs';
 import {BACKUP_TABLES,BACKUP_SCHEMA_VERSION,createBackupSnapshot,backupToSql} from '../src/api/backup.mjs';
@@ -349,6 +350,27 @@ await test('All orders queues use the imported source, independent payment and f
   assert.equal(order.total_minor_exact,'30003');assert.equal(order.currency,'USD');
   assert.equal(order.items.length,2);assert.equal(order.items[0].unit_price_minor_exact,'10001');
   assert.equal(order.payments.length,2);assert.equal(order.payments.find(r=>r.status==='refunded').amount_minor_exact,'10001');
+ }finally{h.close();}
+});
+await test('Fulfillment queue stages and search use exact imported state, source and dates',async()=>{
+ const h=harness(),queue=Function(ORDER_QUEUE_CLIENT+';return createOrderQueue')()({text:en=>en});
+ try{
+  commerceFixture(h);
+  h.sqlite.prepare("UPDATE ops_commerce_orders SET fulfillment_status='partial',fulfilled_at=NULL WHERE id='ORDER-A2'").run();
+  const p=new URLSearchParams({view:'delivery',from:'2026-11-01',to:'2026-11-03'});
+  const ids=async(stage,scope={})=>{
+   const packet=ok(await h.api('records?'+queue.query(queue.scope(p,{stage,...scope}))));
+   return packet.map(r=>r.id);
+  };
+  assert.deepEqual(await ids('awaiting'),['ORDER-A1']);
+  assert.deepEqual(await ids('partial'),['ORDER-A2']);
+  assert.deepEqual(await ids('fulfilled'),['ORDER-B1']);
+  assert.deepEqual(await ids('all'),['ORDER-A3','ORDER-A2','ORDER-B1','ORDER-A1']);
+  assert.deepEqual(await ids('partial',{source_id:'source-a',q:'syn-A2',country:'de'}),['ORDER-A2']);
+  assert.deepEqual(await ids('partial',{source_id:'source-b'}),[]);
+  assert.deepEqual(await ids('partial',{to:'2026-11-01'}),[]);
+  assert.equal(ok(await h.api('records/orders/ORDER-A2')).items.length,2);
+  assert.equal(queue.scope(p,{stage:'partial',order_id:'ORDER-A2'}).get('queue'),'fulfillment');
  }finally{h.close();}
 });
 // Never allow an accidentally empty suite to appear green.

@@ -94,7 +94,7 @@ export async function createBackupSnapshot(db, { exportedAt = new Date().toISOSt
   const sequences = names.has('sqlite_sequence') ? (result[sequenceIndex].results || []).filter(row => tableNames.includes(row.name)) : [];
   const snapshot = {
     manifest: {
-      schema_version: BACKUP_SCHEMA_VERSION, application_schema_baseline: 'operations-workspace-0012',
+      schema_version: BACKUP_SCHEMA_VERSION, application_schema_baseline: ['sales_unit','min_order_qty','lead_time_days'].every(name=>columnInfo[tableNames.indexOf('catalog_drafts')].results.some(column=>column.name===name))?'operations-workspace-0013':'operations-workspace-0012',
       backup_id: backupId, exported_at: exportedAt, date: exportedAt.slice(0, 10), timezone: 'UTC',
       table_names: tableNames, excluded_tables: [...EXCLUDED_BACKUP_TABLES], counts,
       migration_tracking_table: names.has('d1_migrations') ? 'd1_migrations' : null,

@@ -1,6 +1,6 @@
 import { eventId } from '../ids.mjs';
 import { API_FIELDS, STATUS_VALUES, ACCESS_TYPES } from '../schemas.mjs';
-import { WorkspaceError, requirePermission, resourceSpec, validatePayload, STAGES, CURRENCIES } from './schema.mjs';
+import { WorkspaceError, requirePermission, resourceSpec, validatePayload, STAGES, CUSTOMER_STATUSES, CURRENCIES } from './schema.mjs';
 import { workspaceDate, workspaceDayStart } from './time.mjs';
 
 const INTAKE = Object.freeze({ leads: 'leads', rfqs: 'rfqs', support: 'support_requests', downloads: 'download_requests' });
@@ -87,7 +87,7 @@ export async function listWorkspaceRecords(db, resource, options = {}, principal
   if (!['id',...spec.columns].includes(sort) || !['asc','desc'].includes(direction)) throw new WorkspaceError(422,'INVALID_SORT','Select a supported column and sort order.');
   const contactColumns=resource==='customers'&&options.with_contacts==='true'?",(SELECT name FROM crm_contacts contact WHERE contact.customer_id=r.public_id AND contact.archived_at IS NULL ORDER BY is_primary DESC,id LIMIT 1) primary_contact_name,(SELECT email FROM crm_contacts contact WHERE contact.customer_id=r.public_id AND contact.archived_at IS NULL ORDER BY is_primary DESC,id LIMIT 1) primary_contact_email,(SELECT COUNT(*) FROM crm_contacts contact WHERE contact.customer_id=r.public_id AND contact.archived_at IS NULL) contacts_count":'';
   const pageStatement = db.prepare(`SELECT ${selectColumns(spec)}${extraColumns(resource)}${contactColumns} FROM ${spec.table} r${joinsFor(resource)}${whereSql} ORDER BY r.${sort} ${direction}${sort==='id'?'':', r.id DESC'} LIMIT ? OFFSET ?`).bind(...binds, limit, (page - 1) * limit);
-  let totalRow,result,stageCounts,countryOptions;
+  let totalRow,result,stageCounts,countryOptions,customerStatusCounts;
   if(resource==='opportunities'){
     // Counts and cards share one filtered snapshot, independent of the loaded page.
     const groupedStatement=db.prepare(`SELECT r.stage,COUNT(*) AS count FROM ${spec.table} r${whereSql} GROUP BY r.stage`).bind(...binds);
@@ -97,11 +97,15 @@ export async function listWorkspaceRecords(db, resource, options = {}, principal
   }else if(resource==='customers' && options.with_contacts==='true'){
     const available=buildFilters(resource,{...options,country:''});
     const countries=db.prepare(`SELECT DISTINCT r.country FROM crm_customers r${available.whereSql}${available.whereSql?' AND':' WHERE'} r.country != '' ORDER BY r.country`).bind(...available.binds);
-    const [count,records,regions]=await db.batch([countStatement,pageStatement,countries]);
+    const statusScope=buildFilters(resource,{...options,status:''});
+    const statuses=db.prepare(`SELECT r.status,COUNT(*) AS count FROM crm_customers r${statusScope.whereSql} GROUP BY r.status`).bind(...statusScope.binds);
+    const [count,records,regions,groups]=await db.batch([countStatement,pageStatement,countries,statuses]);
+    customerStatusCounts=Object.fromEntries(CUSTOMER_STATUSES.map(status=>[status,0]));
+    for(const row of groups.results||[])if(Object.hasOwn(customerStatusCounts,row.status))customerStatusCounts[row.status]=Number(row.count);
     totalRow=count.results?.[0];result=records;countryOptions=regions.results.map(row=>row.country);
   }else{totalRow=await countStatement.first();result=await pageStatement.all();}
   const total = Number(totalRow?.total || 0);
-  return { data: result.results || [], meta: { total, page, limit, pages: Math.ceil(total / limit),...(stageCounts?{stage_counts:stageCounts}:{}),...(countryOptions?{country_options:countryOptions}:{}) } };
+  return { data: result.results || [], meta: { total, page, limit, pages: Math.ceil(total / limit),...(stageCounts?{stage_counts:stageCounts}:{}),...(countryOptions?{country_options:countryOptions}:{}),...(customerStatusCounts?{status_counts:customerStatusCounts}:{}) } };
 }
 
 export async function getWorkspaceRecord(db, resource, id, principal) {

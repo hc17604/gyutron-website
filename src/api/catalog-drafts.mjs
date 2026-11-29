@@ -3,8 +3,10 @@ import { WorkspaceError, permissionsFor, requirePermission } from '../platform/c
 import { auditStatement } from '../platform/crm/repository.mjs';
 import { rateLimit } from '../platform/security/ratelimit.mjs';
 
+import { CATALOG_TRADE } from '../platform/catalog-trade.mjs';
+
 const prefix = '/admin/api/catalog-drafts';
-const columns = 'id,title,model,category,description,status,version,created_by,updated_by,created_at,updated_at';
+const columns = 'id,title,model,category,description,sales_unit,min_order_qty,lead_time_days,status,version,created_by,updated_by,created_at,updated_at';
 const lengths = { title: 200, model: 100, category: 100, description: 4000 };
 const states = ['draft','in_review','approved'];
 const transitions = { submit: ['draft','in_review'], return: ['in_review','draft'], approve: ['in_review','approved'] };
@@ -13,8 +15,8 @@ const fail = (status,code,message,fields) => { throw new WorkspaceError(status,c
 function validKeys(input, allowed) {
   for (const key of Object.keys(input)) if (!allowed.includes(key)) fail(422,'INVALID_FIELD','This field cannot be changed.',{[key]:'Unsupported field.'});
 }
-function draftFields(input, create) {
-  validKeys(input, [...Object.keys(lengths), ...(create ? [] : ['version'])]);
+function draftFields(input, create, current={}) {
+  validKeys(input, [...Object.keys(lengths), 'sales_unit', ...Object.keys(CATALOG_TRADE.bounds), ...(create ? [] : ['version'])]);
   const fields = {};
   for (const [key,max] of Object.entries(lengths)) {
     if (!Object.hasOwn(input,key) && !create) continue;
@@ -24,6 +26,18 @@ function draftFields(input, create) {
     }
     fields[key] = value.trim();
   }
+  for(const key of ['sales_unit', ...Object.keys(CATALOG_TRADE.bounds)]){
+    if(!Object.hasOwn(input,key)) continue;
+    const value=input[key], bounds=CATALOG_TRADE.bounds[key];
+    if(value!==null){
+      const valid=bounds?Number.isSafeInteger(value)&&value>=bounds[0]&&value<=bounds[1]:typeof value==='string'&&Object.hasOwn(CATALOG_TRADE.units,value);
+      if(!valid) fail(422,'VALIDATION_ERROR','Check the trade terms.',{[key]:bounds?'Enter a whole number from '+bounds.join(' to ')+'.':'Choose a supported sales unit.'});
+    }
+    // Null terms on creation carry the original four-field fingerprint for legacy request retries.
+    if(value!==null||!create) fields[key]=value;
+  }
+  const merged={...current,...fields};
+  if(merged.min_order_qty!=null&&!merged.sales_unit) fail(422,'VALIDATION_ERROR','Choose a sales unit for the minimum order quantity.',{sales_unit:'Select a unit.'});
   if (!Object.keys(fields).length) fail(422,'EMPTY_UPDATE','Change at least one product field.');
   return fields;
 }
@@ -88,14 +102,14 @@ export async function handleCatalogDrafts(request,env,principal,url=new URL(requ
     if(creating){
       fields=draftFields(input,true);
       requestHash=key?await fingerprint(fields):'';
-      change=db.prepare('INSERT INTO catalog_drafts (id,title,model,category,description,request_hash,created_by,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(recordId,fields.title,fields.model,fields.category,fields.description,requestHash,principal.id,principal.id,now,now);
+      change=db.prepare('INSERT INTO catalog_drafts (id,title,model,category,description,sales_unit,min_order_qty,lead_time_days,request_hash,created_by,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(recordId,fields.title,fields.model,fields.category,fields.description,fields.sales_unit??null,fields.min_order_qty??null,fields.lead_time_days??null,requestHash,principal.id,principal.id,now,now);
     }else{
       if(moving)validKeys(input,['version']);
       if(!Number.isSafeInteger(input.version)||input.version<1)fail(422,'INVALID_VERSION','Provide the current record version.');
       if(old.version!==input.version)fail(409,'VERSION_CONFLICT','This draft changed. Reload it before saving.');
       const [required,next]=moving?transitions[action]:['draft','draft'];
       if(old.status!==required)fail(409,'INVALID_STATE','This action is unavailable in the current review state.');
-      fields=moving?{status:next}:draftFields(input,false);
+      fields=moving?{status:next}:draftFields(input,false,old);
       const assignments=Object.keys(fields).map(key=>key+'=?').join(',');
       change=db.prepare('UPDATE catalog_drafts SET '+assignments+',updated_by=?,updated_at=?,version=version+1 WHERE id=? AND status=? AND version=?').bind(...Object.values(fields),principal.id,now,recordId,required,input.version);
     }

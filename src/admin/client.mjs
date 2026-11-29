@@ -522,15 +522,17 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   function customerDirectorySummary(rows,meta) {
     const archived=state.params.get('archived')==='true',label=archived?overviewCopy('Archived customers','已归档客户'):overviewCopy('Matching customers','匹配客户');
     const total='<div class="customer-directory-total"><span class="customer-total-icon" aria-hidden="true">'+icon('customers')+'</span><div><span>'+esc(label)+'</span><strong>'+esc(overviewNumber(meta.total))+'</strong></div></div>';
-    if(archived||!rows.length)return '<section class="customer-directory-summary">'+total+'</section>';
     const counts={active:0,prospect:0,inactive:0};
-    for(const row of rows)if(Object.hasOwn(counts,row.status))counts[row.status]++;
+    const allStatuses=Object.keys(counts).every(key=>Number.isSafeInteger(meta.status_counts?.[key])&&meta.status_counts[key]>=0);
+    if(allStatuses){for(const status of Object.keys(counts))counts[status]=meta.status_counts[status];}
+    else for(const row of rows)if(Object.hasOwn(counts,row.status))counts[row.status]++;
+    if(archived||!Object.values(counts).some(Boolean))return '<section class="customer-directory-summary">'+total+'</section>';
     const links=Object.entries(counts).map(([status,count])=>{
       const scope=new URLSearchParams(state.params);
       scope.set('status',status);for(const key of ['page','record','record_type','view_id'])scope.delete(key);
       return '<a class="customer-status-item" data-customer-status="'+status+'" href="'+attr(workspaceHash('customers',scope))+'"'+(state.params.get('status')===status?' aria-current="true"':'')+'><span>'+esc(human(status))+'</span><strong>'+esc(overviewNumber(count))+'</strong></a>';
     }).join('');
-    return '<section class="customer-directory-summary" aria-label="'+attr(t('nav.customers'))+'">'+total+'<div class="customer-directory-mix"><span>'+esc(overviewCopy('Status on this page','当前页客户状态'))+'</span><div class="customer-status-items">'+links+'</div></div></section>';
+    return '<section class="customer-directory-summary" aria-label="'+attr(t('nav.customers'))+'">'+total+'<div class="customer-directory-mix"><span>'+esc(allStatuses?overviewCopy('Customers by status','各状态客户数'):overviewCopy('Status on this page','当前页客户状态'))+'</span><div class="customer-status-items">'+links+'</div></div></section>';
   }
   function customerCells(row) {
     const name=String(row.name||recordId(row)||t('none')),status=badge(row.archived_at?'archived':row.status),country=countryLabel(row.country);

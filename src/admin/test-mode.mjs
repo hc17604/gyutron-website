@@ -34,7 +34,8 @@ export async function switchWorkspaceTestMode({enabled, href, activeWrites, isBu
   // Record IDs and saved views belong to the current data source.
   const [module, query] = target.hash.split('?'), route = new URLSearchParams(query);
   const orderQueue = module === '#analytics' && route.get('view') === 'trade' && route.get('queue') === 'orders';
-  target.hash = orderQueue ? '#analytics?view=trade&queue=orders' : module || '#overview';
+  const fulfillmentQueue = module === '#analytics' && route.get('view') === 'delivery' && route.get('queue') === 'fulfillment';
+  target.hash = orderQueue ? '#analytics?view=trade&queue=orders' : fulfillmentQueue ? '#analytics?view=delivery&queue=fulfillment' : module || '#overview';
   discard();
   try { persist(enabled); } catch { /* The explicit URL remains authoritative. */ }
   reload(target.pathname + target.search + target.hash);

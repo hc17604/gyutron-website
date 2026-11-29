@@ -11,7 +11,7 @@ import { quoteSnapshot } from '../src/platform/quotes/repository.mjs';
 import { renderQuoteDocument } from '../src/platform/quotes/document.mjs';
 import { handleAdminSystem } from '../src/api/admin-system.mjs';
 
-const migrations = ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql', '0006_operations_quotes.sql','0007_operations.sql','0008_intelligence.sql','0009_workspace_experience.sql','0010_workspace_notifications.sql','0011_analytics_observations.sql','0012_catalog_drafts.sql'];
+const migrations = ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql', '0006_operations_quotes.sql','0007_operations.sql','0008_intelligence.sql','0009_workspace_experience.sql','0010_workspace_notifications.sql','0011_analytics_observations.sql','0012_catalog_drafts.sql','0013_catalog_trade_terms.sql'];
 const stamp = '2026-11-03T05:00:00.000Z';
 const staffPassword = 'Recovery-test-password-only';
 const staffHash = await hashStaffPassword(staffPassword);
@@ -19,12 +19,12 @@ const trickyText = "Factory O'Reilly; DROP TABLE leads;\n中文\0end";
 let passed = 0; const failures = [];
 async function test(name, action) { try { await action(); passed++; } catch (error) { failures.push({ name, error: error.message }); } }
 
-function makeDatabase({ withTracking = true } = {}) {
+function makeDatabase({ withTracking = true, through = migrations.length } = {}) {
   const sqlite = new DatabaseSync(':memory:'); sqlite.exec('PRAGMA foreign_keys=ON');
-  for (const migration of migrations) sqlite.exec(readFileSync(new URL('../migrations/' + migration, import.meta.url), 'utf8'));
+  for (const migration of migrations.slice(0,through)) sqlite.exec(readFileSync(new URL('../migrations/' + migration, import.meta.url), 'utf8'));
   if (withTracking) {
     sqlite.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)');
-    for (const name of migrations) sqlite.prepare('INSERT INTO d1_migrations(name) VALUES(?)').run(name);
+    for (const name of migrations.slice(0,through)) sqlite.prepare('INSERT INTO d1_migrations(name) VALUES(?)').run(name);
   }
   sqlite.prepare('INSERT INTO leads(public_id,name,message) VALUES(?,?,?)').run('LEAD-recovery', 'Recovery buyer', trickyText);
   for (const table of ['rfqs', 'support_requests', 'download_requests']) sqlite.prepare(`INSERT INTO ${table}(public_id) VALUES(?)`).run(table + '-recovery');
@@ -102,8 +102,8 @@ await test('explicit snapshot covers all persistent tables, tracking and schema 
   const fixture = makeDatabase(); const snapshot = await createBackupSnapshot(fixture.db);
   assert.deepEqual(Object.keys(snapshot.tables), [...BACKUP_TABLES, 'd1_migrations']);
   for (const table of BACKUP_TABLES) assert.equal(snapshot.manifest.counts[table], fixture.sqlite.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n);
-  assert.equal(snapshot.manifest.migrations.length, 12); assert.equal(snapshot.manifest.schema_version, 6);
-  assert.equal(snapshot.manifest.migration_version, '0012_catalog_drafts.sql');
+  assert.equal(snapshot.manifest.migrations.length, 13); assert.equal(snapshot.manifest.schema_version, 6);
+  assert.equal(snapshot.manifest.migration_version, '0013_catalog_trade_terms.sql');
   for (const table of EXCLUDED_BACKUP_TABLES) { assert.equal(snapshot.tables[table], undefined); assert.ok(snapshot.schema.some(row => row.name === table)); }
   assert.equal(fixture.trace.batches.length, 2); assert.ok(fixture.trace.batches[0].every(sql => sql.startsWith('PRAGMA table_info'))); assert.ok(fixture.trace.batches[1][0].includes('sqlite_master'));
   assert.equal(fixture.trace.individualReads.length, 2);
@@ -288,8 +288,23 @@ await test('formats 3 through 5 restore their historical tables and migration re
     } finally { recovered.close(); sqlite.close(); }
   }
 });
+await test('pre-trade format 6 restores with its original schema and upgrades without inventing draft terms',async()=>{
+ const legacy=makeDatabase({through:12}),recovered=new DatabaseSync(':memory:');
+ try{
+  const snapshot=await createBackupSnapshot(legacy.db);
+  assert.equal(snapshot.manifest.application_schema_baseline,'operations-workspace-0012');
+  recovered.exec(await backupToSql(snapshot));
+  recovered.exec(readFileSync(new URL('../migrations/0013_catalog_trade_terms.sql',import.meta.url),'utf8'));
+  const row=recovered.prepare("SELECT * FROM catalog_drafts WHERE id='DRAFT-recovery'").get();
+  assert.equal(row.sales_unit,null);assert.equal(row.min_order_qty,null);assert.equal(row.lead_time_days,null);
+  assert.equal(row.request_hash,legacy.sqlite.prepare("SELECT request_hash FROM catalog_drafts WHERE id='DRAFT-recovery'").get().request_hash);
+ }finally{legacy.sqlite.close();recovered.close();}
+});
 await test('format 6 preserves reviewed draft identity, approval state, version and idempotency alongside analytics', async () => {
-  const {db,sqlite} = makeDatabase(), snapshot = await createBackupSnapshot(db);
+  const {db,sqlite} = makeDatabase();
+  sqlite.prepare("UPDATE catalog_drafts SET sales_unit='set',min_order_qty=20,lead_time_days=0 WHERE id='DRAFT-recovery'").run();
+  const snapshot=await createBackupSnapshot(db);
+  assert.equal(snapshot.manifest.application_schema_baseline,'operations-workspace-0013');
   assert.equal(snapshot.manifest.schema_version, 6);
   assert.equal(snapshot.manifest.counts.catalog_drafts, 1);
   const recovered = new DatabaseSync(':memory:');

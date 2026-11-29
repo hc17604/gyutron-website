@@ -18,6 +18,19 @@
 
 - **Approved visual reference, November 29.** Use the [English seller overview at 1536 × 729](artifacts/admin-ui-benchmark-20261129/approved-overview-en-1536.png) for admin typography, white work surfaces, spacing, brand purple, and semantic status colors. It is the reference for the local candidate. Product, customer and analytical views retain their task-specific layouts. Compare subsequent changes against the overview and the corresponding seller page, including the narrow-screen interactions.
 
+- **Seller operations review 2026.11.29.7.** The desktop review build includes an English and
+  Chinese fulfillment queue with source and status filters, actual order lines and exact amounts.
+  Test mode also contains partially fulfilled orders. Unpaid orders have their own state. Customer
+  status links count all matches for the active scope independent of the current page and keep the
+  market and owner when changing status. Older response packets retain the page-local count label.
+  Product drafts retain an optional sales unit, minimum order quantity and preparation time through
+  preview, edits and internal approval. Apply the additive `0013_catalog_trade_terms.sql` before
+  activating this build on a writable instance. Existing null terms are unknown and zero preparation
+  days means same day. Source tests cover old creation keys and restoration of a pre-0013 backup.
+  Compare the desktop and 320px browser evidence in the local `gyutron-followup-20261129` folder.
+  Production currently serves .5. For rollback use that deployed Worker version with its compatible
+  additive schema. Do not restore over current business records to roll back a UI change.
+
 - **Seller follow-up after the live 2026.11.29.5 release.** Production commit
   `7430707b75e3952bcde36c5cc5c4957b3d0f3e94` passed both deployment checks and all 14
   production checks. The separately reviewed follow-up adds an order queue with currency-safe

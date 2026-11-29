@@ -51,6 +51,22 @@ const quoteInput=(customer,overrides={})=>({customer_id:id(customer),title:'Inde
   items:[{sku:'QA-SCOPE',description:'Synthetic inspection scope',unit:'pcs',quantity:3,unit_price_minor:1999}],discount_minor:100,tax_minor:500,shipping_minor:175,
   terms:'Fictional test terms. No external delivery or payment.',notes:'Printed synthetic note',...overrides});
 
+await test('customer status counts cover all pages and preserve the selected market and owner',async()=>{
+  const w=fresh();
+  const base=await list(w,'customers?with_contacts=true&limit=100');
+  assert.ok(base.data.length>25);
+  const expected=rows=>Object.fromEntries(['active','prospect','inactive'].map(status=>[status,rows.filter(row=>row.status===status).length]));
+  const all=expected(base.data);
+  assert.deepEqual(plain(base.meta.status_counts),all);
+  const first=base.data.find(row=>row.country&&row.owner_id);
+  const scope=new URLSearchParams({with_contacts:'true',country:first.country,owner_id:first.owner_id,status:first.status,limit:'1'});
+  const filtered=await list(w,'customers?'+scope);
+  assert.deepEqual(plain(filtered.meta.status_counts),expected(base.data.filter(row=>row.country===first.country&&row.owner_id===first.owner_id)));
+  assert.equal(filtered.meta.total,filtered.meta.status_counts[first.status]);
+  const small=await list(w,'customers?with_contacts=true&page=2&limit=1');
+  assert.equal(small.data.length,1);assert.deepEqual(plain(small.meta.status_counts),all);
+});
+
 function liveDemoParityFixture(){
   const sqlite=new DatabaseSync(':memory:');
   for(const name of ['0001_init','0002_order_intents','0003_admin_workspace','0004_admin_identity','0005_crm_relation_guards','0006_operations_quotes','0007_operations','0009_workspace_experience'])sqlite.exec(readFileSync(new URL('../migrations/'+name+'.sql',import.meta.url),'utf8'));
@@ -162,11 +178,11 @@ await test('both mode transitions reload a clean route; denied storage still use
   }
 });
 
-await test('mode changes preserve the orders page but remove its source-specific records and filters',async()=>{
- for(const enabled of [true,false]){
+await test('mode changes preserve both queues but remove source-specific records and filters',async()=>{
+ for(const enabled of [true,false])for(const entry of ['view=trade&queue=orders','view=delivery&queue=fulfillment']){
   let route;
-  const {changed}=await switchWorkspaceTestMode({enabled,href:'https://workspace.example/admin?lang=en#analytics?view=trade&queue=orders&order_id=PRIVATE&q=buyer%40example.org&source_id=DEMO&page=2',activeWrites:()=>0,isBusy:()=>false,canLeave:async()=>true,discard:()=>{},persist:()=>{},reload:url=>{route=url;}});
-  assert.equal(changed,true);assert.equal(route,'/admin?lang=en&test='+(enabled?'1':'0')+'#analytics?view=trade&queue=orders');
+  const {changed}=await switchWorkspaceTestMode({enabled,href:'https://workspace.example/admin?lang=en#analytics?'+entry+'&order_id=PRIVATE&q=buyer%40example.org&source_id=DEMO&page=2',activeWrites:()=>0,isBusy:()=>false,canLeave:async()=>true,discard:()=>{},persist:()=>{},reload:url=>{route=url;}});
+  assert.equal(changed,true);assert.equal(route,'/admin?lang=en&test='+(enabled?'1':'0')+'#analytics?'+entry);
  }
 });
 

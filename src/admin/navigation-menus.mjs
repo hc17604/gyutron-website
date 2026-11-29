@@ -23,6 +23,7 @@ export const WORKSPACE_NAVIGATION_MENUS = Object.freeze({
     ]),
   )).concat(group('Order management','订单管理',[
     ['#analytics?view=trade&queue=orders','All orders','全部订单'],
+    ['#analytics?view=delivery&queue=fulfillment','Fulfillment queue','履约工作队列'],
   ]))),
   catalog: menu('Products', '商品管理', [group('Catalog views', '目录视图', [
     ['#catalog', 'Product list', '商品列表'],

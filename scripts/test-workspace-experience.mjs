@@ -34,13 +34,16 @@ await test('customer countries come from the complete filtered list and website 
  const first=await listWorkspaceRecords(db,'customers',filters,viewer);
  assert.equal(first.data.length,1);assert.equal(first.meta.total,3);
  assert.deepEqual(first.meta.country_options,['Japan','Singapore']);
+ assert.deepEqual(first.meta.status_counts,{prospect:0,active:3,inactive:1});
  const jp=await listWorkspaceRecords(db,'customers',{...filters,country:'Japan',page:'2'},viewer);
  assert.equal(jp.meta.total,2);assert.equal(jp.data[0].name,'Country filter 1');
  assert.deepEqual(jp.meta.country_options,first.meta.country_options);
+ assert.deepEqual(jp.meta.status_counts,{prospect:0,active:2,inactive:0});
  const website=await listWorkspaceRecords(db,'customers',{...filters,country:'Singapore',q:'region2.example'},viewer);
  assert.equal(website.meta.total,1);assert.equal(website.data[0].country,'Singapore');
  const empty=await listWorkspaceRecords(db,'customers',{...filters,country:'France'},viewer);
  assert.equal(empty.meta.total,0);assert.deepEqual(empty.meta.country_options,first.meta.country_options);
+ assert.deepEqual(empty.meta.status_counts,{prospect:0,active:0,inactive:1});
  const view=await api('views',{method:'POST',body:{name:'Japan region',resource:'customers',config:{filters:{country:'Japan',status:'active'}}}});
  assert.equal(view.data.config.filters.country,'Japan');
 });
