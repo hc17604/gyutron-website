@@ -90,10 +90,10 @@ export function createAnalyticsController(deps){
  }
  function chartView(){return params.get('chart_view')==='table'?'table':'chart';}
  function chartViewControls(){
-  const modes=[['chart',text('Graph','图形'),'analytics'],['table',text('History list','历史列表'),'table-2']];
+  const shop=view().key==='shop',modes=[['chart',text('Graph','图形'),'analytics'],['table',text('History list','历史列表'),'file-text']];
   return '<div class="analytics-chart-view-controls" role="group" aria-label="'+valueAttr(text('Primary chart view','主图视图'))+'">'+modes.map(([key,title,symbol])=>{
-   const label=view().key==='shop'?icon(symbol)+'<span>'+esc(title)+'</span>':esc(title);
-   return '<button type="button" class="button" data-analytics-action="chart-view" data-chart-view="'+key+'" title="'+valueAttr(title)+'" aria-pressed="'+String(chartView()===key)+'">'+label+'</button>';
+   const label=shop?icon(symbol)+'<span>'+esc(title)+'</span>':esc(title),tip=shop?' title="'+valueAttr(title)+'"':'';
+   return '<button type="button" class="button" data-analytics-action="chart-view" data-chart-view="'+key+'"'+tip+' aria-pressed="'+String(chartView()===key)+'">'+label+'</button>';
   }).join('')+'</div>';
  }
  function exportSelection(){const chart=selectedChart(),point=chart?.series?.flatMap(series=>series.points||[]).find(point=>point.drill?.metric),selected=(packet?.metrics||[]).find(metric=>metric.key===point?.drill?.metric&&(!chart.currency||metric.currency===chart.currency)&&metric.value_exact!==null)||(packet?.metrics||[]).find(metric=>metric.value_exact!==null&&metric.status==='available');if(!selected)return null;const scope=drillParams({...selected.drill,metric:selected.key,...(selected.currency?{currency:selected.currency}:{})});scope.delete('drill');scope.delete('chart');scope.delete('chart_view');scope.delete('shop_view');scope.delete('shop_peers');scope.delete('period');scope.delete('mode');scope.delete('bucket_from');scope.delete('bucket_to');return {metric:selected,scope};}

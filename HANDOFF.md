@@ -25,7 +25,9 @@
   customer row edit action that keeps the active filters and uses the record version.
   Shop Analysis supports the store, peer average and peer leaders together when both source
   observations match. A missing benchmark remains unreported. Shop drills keep their source
-  and date, and Test mode uses its own data. Desktop and 320px user journeys and comparisons
+  and date, and Test mode uses its own data. The latest layout comparison moves the chart
+  up 103px on desktop and 81px or more at 320px, retaining all seven metrics and keyboard tools.
+  Desktop and 320px user journeys and comparisons
   are in the workstation output folder `gyutron-followup-20261129`. Additional reference pages
   and consequential actions still need verification. No overall similarity score is established.
 
