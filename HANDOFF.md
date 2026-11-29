@@ -26,10 +26,10 @@
   language, role, data mode, principal and filter scope. Routes include embedded Overview,
   Business analytics, and channel trend details in English and Chinese.
 - The CRM overview, pipeline, tasks, activity and inbox have aligned distribution charts.
-  Report history and print use the counts from the saved report. Test-mode reports compute
+  Catalogue category rankings use the product index and preserve category links. Report history and print use the counts from the saved report. Test-mode reports compute
   the matching preceding period from synthetic records. Operations SVG trends and rankings
   use the same visual language. Source: `src/admin/{analytics-client,analytics-styles,
-  client,operations-client,saas-styles,demo-client}.mjs`. This release changes no schema
+  client,catalog-client,catalog-styles,operations-client,saas-styles,demo-client}.mjs`. This release changes no schema
   or public storefront assets. Roll back by reverting the chart release as a unit.
 - Verify with `check:admin-adviser`, `check:admin-demo`, `check:admin-polish`,
   `check:admin-startup`, `check:admin-charts`, the Astro checks and deployment checks.

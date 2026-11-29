@@ -90,6 +90,24 @@ function harness({lang='en',respond,draftApi,confirmAction=async()=>false,demo=f
  return{state,page,calls,navigations,controller,load,find,last,fire,dialog:()=>document.querySelector('dialog.catalog-preview')};
 }
 async function test(name,run){try{await run();results.push({name,passed:true});}catch(error){failures.push({name,message:error.message,location:error.stack?.split('\n').find(line=>line.includes('file:///')&&!line.includes('data:text/'))});results.push({name,passed:false});}}
+await test('category ranking uses catalogue totals, exposes count and share, and links into the existing scoped product list',async()=>{
+ for(const lang of ['en','zh']){
+  const h=harness({lang,real:true}),source=(await realApi('catalog/categories?locale='+lang)).data;
+  const total=source.reduce((sum,row)=>sum+row.product_count,0),top=source.slice().sort((a,b)=>b.product_count-a.product_count).slice(0,3);
+  await h.load('q=GY&sort=model_asc&mode=grid&limit=24');
+  const links=h.page.querySelectorAll('.catalog-mix-item');assert.equal(links.length,3);assert.equal(h.find('meter'),null);
+  for(const [index,link]of links.entries()){
+   const category=top[index],rank=String(index+1).padStart(2,'0'),width=Number(link.querySelector('.catalog-mix-fill').getAttribute('width'));
+   assert.equal(link.dataset.catalogMixCategory,category.id);assert.equal(link.querySelector('.catalog-mix-rank').textContent,rank);assert.equal(link.querySelector('strong').textContent,String(category.product_count));
+   assert.ok(Math.abs(width-category.product_count*100/total)<.0001);assert.ok(link.getAttribute('aria-label').includes(lang==='zh'?'目录共 '+total+' 件':'of '+total+' products'));assert.equal(link.querySelector('svg').getAttribute('aria-hidden'),'true');
+  }
+  const scope=new URLSearchParams(links[1].getAttribute('href').split('?')[1]);assert.equal(scope.get('q'),'GY');assert.equal(scope.get('sort'),'model_asc');assert.equal(scope.get('mode'),'grid');assert.equal(scope.get('category'),top[1].id);assert.ok(!scope.has('page')&&!scope.has('id'));
+  await h.load(scope);assert.equal(h.find('.catalog-mix-item[aria-current=true]').dataset.catalogMixCategory,top[1].id);h.controller.destroy();
+ }
+});
+await test('no category distribution is drawn when the catalogue denominator is zero or incomplete',async()=>{
+ for(const counts of [[0,0],[12,null],[12,-1]]){const h=harness({respond:path=>path.startsWith('catalog/categories')?{data:counts.map((product_count,i)=>({id:String(i),title:'Group '+i,product_count}))}:undefined});await h.load();assert.equal(h.find('.catalog-mix'),null);h.controller.destroy();}
+});
 await test('actual local catalogue list and categories render in both UI languages without invented stock or publication',async()=>{for(const lang of ['en','zh']){const h=harness({lang,real:true});await h.load();assert.equal(h.calls.length,2);assert.ok(h.page.textContent.includes(lang==='zh'?'商品管理':'Product management'));assert.ok(h.page.textContent.includes('93'));assert.equal(h.find('[data-catalog-preview]').dataset.catalogPreview.length>0,true);assert.ok(h.page.querySelectorAll('[data-catalog-image]').length>0);assert.ok(!h.page.textContent.includes('Published'));assert.ok(h.page.textContent.includes(lang==='zh'?'尚未接入库存':'Stock and publishing controls are not connected'));assert.ok(!h.calls.some(call=>call.options.method));h.controller.destroy();}});
 await test('actual Demo packet list and grid consume identical contract without business fetch or persistence',async()=>{for(const lang of ['en','zh']){const h=harness({lang,demo:true});await h.load();assert.ok(h.page.textContent.includes('36'));assert.ok(h.page.textContent.includes(lang==='zh'?'暂无图片':'No image'));const before=h.calls.length;await h.fire(h.find('[data-catalog-mode=grid]'));await h.load(h.last());assert.equal(h.calls.length,before);assert.ok(h.find('.catalog-product-grid'));h.controller.destroy();}});
 await test('cached list-grid toggles make no additional list or category reads and retain selection and search scope',async()=>{const h=harness();await h.load('q=GY&category=vision&page=1&limit=1');const choice=h.find('[data-catalog-select]');choice.checked=true;await h.fire(choice,'change');const before=h.calls.length;await h.fire(h.find('[data-catalog-mode=grid]'));const next=h.last();assert.equal(next.get('q'),'GY');assert.equal(next.get('category'),'vision');await h.load(next);assert.equal(h.calls.length,before);assert.equal(h.find('[data-catalog-select]').checked,true);await h.fire(h.find('[data-catalog-mode=list]'));await h.load(h.last());assert.equal(h.calls.length,before);assert.equal(h.find('[data-catalog-select]').checked,true);h.controller.destroy();});

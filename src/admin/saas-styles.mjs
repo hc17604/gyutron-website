@@ -1861,6 +1861,7 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 @media print{
  .wb-snapshot,.wb-observed-trend{break-inside:avoid;print-color-adjust:exact}
  .wb-point-readout,.wb-active-guide,.wb-active-point{display:none}
+ .wb-trend-interaction:focus-visible{outline:none}
  .workspace-body .wb-observed-trend .wb-trend{min-width:0;height:135px}
 }
 `;

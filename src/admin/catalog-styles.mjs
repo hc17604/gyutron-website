@@ -344,13 +344,14 @@ export const CATALOG_STYLES = String.raw`
 .catalog-workflow-tools .catalog-tool-entry>.button{width:auto;min-height:34px;gap:7px}.catalog-tool-actions .catalog-tool-entry>.button .ui-icon{width:16px;height:16px}
 .catalog-tool-actions .catalog-compare-tool>small{margin-left:23px;color:#645d70}
 .catalog-mix{display:flex;gap:18px;min-width:0;flex:1;max-width:550px}
-.catalog-mix-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 5px;min-width:0;flex:1;padding:5px 0;text-decoration:none;color:#524d60;font-size:12px;line-height:16px}
-.catalog-mix-item>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.catalog-mix-item>strong{font-variant-numeric:tabular-nums;font-weight:650;color:#282235}
-.catalog-mix-item meter{grid-column:1/-1;width:100%;height:4px;border:0;background:#e7e5ec;border-radius:0;appearance:none}
-.catalog-mix-item meter::-webkit-meter-bar{background:#e7e5ec;border:0;border-radius:0;height:4px}
-.catalog-mix-item{--mix-fill:#8053bf}.catalog-mix-item:nth-child(2){--mix-fill:#22847f}.catalog-mix-item:nth-child(3){--mix-fill:#b7792b}
-.catalog-mix-item meter::-webkit-meter-optimum-value{background:var(--mix-fill);border-radius:0}.catalog-mix-item meter::-moz-meter-bar{background:var(--mix-fill);border-radius:0}
-.catalog-mix-item:hover>span,.catalog-mix-item[aria-current=true]>span{color:#542d9b;text-decoration:underline;text-underline-offset:3px}
+.catalog-mix-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;align-content:center;gap:6px;min-width:0;min-height:40px;flex:1;text-decoration:none;color:#524d60;font-size:12px;line-height:16px;--mix-fill:#744bd4}
+.catalog-mix-item:nth-child(2){--mix-fill:#3c82a8}.catalog-mix-item:nth-child(3){--mix-fill:#2c9185}
+.catalog-mix-rank{align-self:baseline;color:#716b79;font-size:10px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.catalog-mix-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.catalog-mix-item>strong{font-variant-numeric:tabular-nums;font-weight:650;color:#282235}
+.catalog-mix-bar{display:block;grid-column:2/-1;width:100%;height:4px;overflow:hidden}.catalog-mix-track{fill:#e8e6ec}.catalog-mix-fill{fill:var(--mix-fill)}
+.catalog-mix-item:hover .catalog-mix-title,.catalog-mix-item[aria-current=true] .catalog-mix-title{color:#542d9b;text-decoration:underline;text-underline-offset:3px}
+.catalog-mix-item:focus-visible{outline:2px solid var(--button-purple-deep);outline-offset:3px}
+@media(forced-colors:active){.catalog-mix-track{fill:Canvas;stroke:GrayText}.catalog-mix-fill{fill:LinkText}}
 .catalog-filter-panel,.catalog-result-panel{border:0}.catalog-filter-panel{margin-bottom:12px}
 .catalog-scope-tabs{min-height:48px;gap:clamp(12px,1.8vw,26px);border-bottom-color:#eeedf1}.catalog-scope-tabs>a{min-height:48px;padding-block:12px 10px}
 .catalog-scope-tabs>a[aria-current=page]{border-bottom-color:#6a3ba8;color:#512688}
@@ -390,9 +391,9 @@ export const CATALOG_STYLES = String.raw`
  .catalog-tool-copy{display:flex;align-items:baseline;gap:8px}.catalog-tool-copy strong{font-size:13px}.catalog-tool-copy small{font-size:11px}
  .catalog-tool-actions{gap:14px;justify-content:flex-start;flex-wrap:wrap}.catalog-tool-actions .catalog-tool-entry>.button{min-height:44px;align-items:center;flex-direction:row;gap:5px;font-size:12px}
  .catalog-mix{display:grid;gap:0;width:100%}
- .catalog-mix-item{grid-template-columns:minmax(0,1fr) auto clamp(42px,15vw,76px);min-height:32px;align-content:center;gap:10px;font-size:12px}
- .catalog-mix-item>span{white-space:normal;overflow:visible;overflow-wrap:anywhere}
- .catalog-mix-item>strong{text-align:right}.catalog-mix-item meter{grid-column:3}
+ .catalog-mix-item{grid-template-columns:18px minmax(0,1fr) auto clamp(44px,16vw,76px);min-height:44px;align-content:center;gap:8px;font-size:12px}
+ .catalog-mix-title{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+ .catalog-mix-item>strong{text-align:right}.catalog-mix-item .catalog-mix-bar{grid-column:4}
  .catalog-tool-actions .catalog-compare-tool>small{display:none}.catalog-result-controls{padding-block:10px}
  .catalog-queue-heading{align-items:flex-start;flex-direction:column;gap:10px}.catalog-queue-heading,.catalog-review-heading{padding:15px 12px}
  .catalog-queue-heading .catalog-review-search{width:100%}.catalog-queue-heading .catalog-review-search label{display:grid;grid-template-columns:1fr;gap:4px}
