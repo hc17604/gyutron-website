@@ -16,6 +16,29 @@
 
 ## Fast takeover snapshot
 
+- **Workspace chart release 2026.11.29.9, November 29.** The shared chart renderer in
+  `src/admin/analytics-chart-adapter.mjs` now uses the Data Adviser reference across the
+  workspace. Trend lines preserve missing periods and isolated observations, use adaptive
+  date labels, and share their inspected day with the keyboard, zoom handles and history.
+  Comparative series have stable colors and line patterns. Analytical indicator bands,
+  including trade and fulfilment, use full-card selectors and separate record actions.
+  Switching between already-loaded charts reuses the current packet within its original
+  language, role, data mode, principal and filter scope. Routes include embedded Overview,
+  Business analytics, and channel trend details in English and Chinese.
+- The CRM overview, pipeline, tasks, activity and inbox have aligned distribution charts.
+  Report history and print use the counts from the saved report. Test-mode reports compute
+  the matching preceding period from synthetic records. Operations SVG trends and rankings
+  use the same visual language. Source: `src/admin/{analytics-client,analytics-styles,
+  client,operations-client,saas-styles,demo-client}.mjs`. This release changes no schema
+  or public storefront assets. Roll back by reverting the chart release as a unit.
+- Verify with `check:admin-adviser`, `check:admin-demo`, `check:admin-polish`,
+  `check:admin-startup`, `check:admin-charts`, the Astro checks and deployment checks.
+  Alibaba originals, baseline, candidate and production checks for this release are kept
+  locally in `outputs/gyutron-charts-20261129`. On deployment, compare the public
+  header and asset digests with the committed build and exercise a fresh Test-mode session.
+
+
+
 - **Production release 2026.11.29.8, November 29.** The owner selected the latest
   independent-store workspace for production. A first visit to the password-only sign-in
   and the authenticated workspace uses English, including browsers with a Chinese locale.

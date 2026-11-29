@@ -95,8 +95,8 @@ const readout=node=>node.querySelector('.adviser-chart-readout');
 async function test(name,fn){try{const details=await fn();passed++;results.push({name,passed:true,...(details||{})});}catch(error){failures.push({name,error:error.message,stack:String(error.stack||'').slice(0,1200)});results.push({name,passed:false,error:error.message});}finally{for(const controller of activeControllers)controller.destroy();activeControllers.clear();}}
 
 try{
-await test('real mounted adapter wires crosshair tooltip to exact multiseries inspection, not a native title',async()=>{
- const fake=runtime(),node=host(),charts=createAnalyticsCharts({loadRuntime:async()=>fake});const mounted=await charts.mount(node,seriesSpec());assert.equal(fake.charts.length,1);assert.equal(mounted.chart.option.tooltip.axisPointer.type,'cross');assert.equal(mounted.chart.option.tooltip.renderMode,'richText');
+await test('real mounted adapter wires a date cursor to exact multiseries inspection, not a native title',async()=>{
+ const fake=runtime(),node=host(),charts=createAnalyticsCharts({loadRuntime:async()=>fake});const mounted=await charts.mount(node,seriesSpec());assert.equal(fake.charts.length,1);assert.equal(mounted.chart.option.tooltip.axisPointer.type,'line');assert.equal(mounted.chart.option.tooltip.renderMode,'richText');
  mounted.chart.emit('updateAxisPointer',{axesInfo:[{axisDim:'x',value:4}]});assert.equal(node.dataset.chartActiveIndex,'4');assert.match(readout(node).textContent,/2026-11-05/);assert.match(readout(node).textContent,/Our observations 5/);assert.match(readout(node).textContent,/Reported peer average 15/);
  const tip=mounted.chart.option.tooltip.formatter([{seriesIndex:0,dataIndex:4,data:{pointIndex:4,seriesIndex:0}},{seriesIndex:1,dataIndex:4,data:{pointIndex:4,seriesIndex:1}}]);assert.ok(tip.includes('2026-11-05'));assert.ok(tip.includes('Our observations  5'));assert.ok(tip.includes('Reported peer average  15'));charts.destroy();
 });
@@ -107,7 +107,7 @@ await test('zoom controls change actual domain; only explicit Apply changes the 
  const fake=runtime(),node=host(),ranges=[],charts=createAnalyticsCharts({loadRuntime:async()=>fake,onRange:data=>ranges.push(data)});await charts.mount(node,seriesSpec());assert.equal(node.dataset.chartRange,'0:9');control(node,'zoom-in').click();assert.equal(node.dataset.chartRange,'1:8');assert.equal(ranges.length,0);control(node,'apply').click();assert.deepEqual(ranges[0],{from:'2026-11-02',to:'2026-11-09',start:1,end:8,chartId:'synthetic-chart'});control(node,'reset').click();assert.equal(node.dataset.chartRange,'0:9');assert.equal(control(node,'apply').disabled,true);charts.destroy();
 });
 await test('native brush/datazoom events constrain keyboard inspection and Reset restores the range',async()=>{
- const fake=runtime(),node=host(),charts=createAnalyticsCharts({loadRuntime:async()=>fake});const mounted=await charts.mount(node,seriesSpec());mounted.chart.emit('datazoom',{batch:[{start:20,end:60}]});assert.equal(node.dataset.chartRange,'1:6');const canvas=node.querySelector('canvas');canvas.dispatch('keydown',{key:'End'});assert.equal(node.dataset.chartActiveIndex,'6');canvas.dispatch('keydown',{key:'ArrowRight'});assert.equal(node.dataset.chartActiveIndex,'6');control(node,'reset').click();canvas.dispatch('keydown',{key:'Home'});assert.equal(node.dataset.chartActiveIndex,'0');charts.destroy();
+ const fake=runtime(),node=host(),charts=createAnalyticsCharts({loadRuntime:async()=>fake});const mounted=await charts.mount(node,seriesSpec());mounted.chart.emit('datazoom',{batch:[{start:20,end:60}]});assert.equal(node.dataset.chartRange,'2:5');const canvas=node.querySelector('canvas');canvas.dispatch('keydown',{key:'End'});assert.equal(node.dataset.chartActiveIndex,'5');canvas.dispatch('keydown',{key:'ArrowRight'});assert.equal(node.dataset.chartActiveIndex,'5');control(node,'reset').click();canvas.dispatch('keydown',{key:'Home'});assert.equal(node.dataset.chartActiveIndex,'0');charts.destroy();
 });
 await test('real series click and keyboard Enter preserve the exact drill payload and chart context',async()=>{
  const fake=runtime(),node=host(),drills=[],charts=createAnalyticsCharts({loadRuntime:async()=>fake,onDrill:(data,meta)=>drills.push({data,meta})});const mounted=await charts.mount(node,seriesSpec());mounted.chart.emit('click',{componentType:'series',seriesIndex:0,dataIndex:3,data:{pointIndex:3,seriesIndex:0}});assert.equal(drills[0].data.bucket_from,'2026-11-04');assert.equal(drills[0].data.source_id,'synthetic-source');assert.equal(drills[0].meta.chartId,'synthetic-chart');node.querySelector('canvas').dispatch('keydown',{key:'End'});node.querySelector('canvas').dispatch('keydown',{key:'Enter'});assert.equal(drills[1].data.bucket_to,'2026-11-10');const count=drills.length;mounted.chart.emit('click',{componentType:'legend',dataIndex:2});assert.equal(drills.length,count);charts.destroy();
@@ -117,6 +117,33 @@ await test('unsafe Number coordinates never replace exact BigInt tooltip or keyb
 });
 await test('zero remains an observed zero while null is unavailable and cannot drill',async()=>{
  const fake=runtime(),node=host(),drills=[],charts=createAnalyticsCharts({loadRuntime:async()=>fake,onDrill:data=>drills.push(data)});const spec=seriesSpec(2);spec.series=[{id:'self',name:'Observed',data:[{value_exact:'0'},{value_exact:null}]}];const mounted=await charts.mount(node,spec);assert.ok(readout(node).textContent.includes('Observed 0'));mounted.inspect(1);assert.ok(readout(node).textContent.includes('Not available'));assert.equal(control(node,'drill').disabled,true);node.querySelector('canvas').dispatch('keydown',{key:'Enter'});assert.equal(drills.length,0);charts.destroy();
+});
+await test('line interpolation preserves actual coordinates, missing buckets and isolated observations while connected runs show points on demand',async()=>{
+ const charts=createAnalyticsCharts({loadRuntime:async()=>runtime()}),node=host(),spec=seriesSpec(7);
+ spec.series=[
+  {id:'self',name:'Observed',data:['8','2',null,'0',null,'4','9'].map(value_exact=>({value_exact,value:99}))},
+  {id:'peer_average',name:'Mean',data:[1,2,3,4,5,6,7]},
+  {id:'peer_leader',name:'Leader',data:[8,7,6,5,4,3,2]},
+  {id:'previous_period',name:'Previous',data:[0,2,0,1,0,1,0]}
+ ];
+ const chart=(await charts.mount(node,spec)).chart,option=chart.option,[self,mean,leader,previous]=option.series;
+ assert.deepEqual(self.data.map(d=>d.value),[8,2,null,0,null,4,9]);assert.equal(self.smoothMonotone,'x');assert.ok(self.smooth>0&&self.smooth<=.5);assert.equal(self.connectNulls,false);
+ assert.equal(self.showSymbol,true);assert.equal(self.data[3].itemStyle?.opacity??1,1);assert.equal(self.data[0].itemStyle.opacity,0);assert.equal(self.data[0].emphasis.itemStyle.opacity,1);
+ assert.equal(mean.showSymbol,false);assert.deepEqual(mean.lineStyle.type,[9,3]);assert.deepEqual(leader.lineStyle.type,[12,3,2,3]);assert.deepEqual(previous.lineStyle.type,[3,4]);assert.equal(new Set(option.series.map(series=>series.itemStyle.color)).size,4);
+ const tooltip=()=>option.tooltip.formatter([{seriesIndex:1,dataIndex:2}]);assert.match(tooltip(),/Observed  Not available/);assert.match(tooltip(),/Mean  3/);
+ const tied=option.tooltip.formatter([{seriesIndex:0,dataIndex:1}]);assert.match(tied,/Observed  2/);assert.match(tied,/Mean  2/);assert.match(tied,/Previous  2/);
+ control(node,'legend').click();assert.doesNotMatch(tooltip(),/Observed/);
+ const zoom=option.dataZoom;assert.ok(zoom.every(z=>z.filterMode==='none'));assert.equal(zoom[0].zoomOnMouseWheel,'ctrl');assert.equal(zoom[1].borderRadius,0);
+ charts.destroy();
+});
+await test('bar lanes keep bounded columns, rectangular emphasis and shadow inspection',async()=>{
+ const charts=createAnalyticsCharts({loadRuntime:async()=>runtime()}),spec=seriesSpec(8);spec.type='bar';
+ for(const orientation of ['horizontal','vertical']){
+  const opt=(await charts.mount(host(),{...spec,orientation})).chart.option;assert.equal(opt.tooltip.axisPointer.type,'shadow');
+  assert.ok(opt.series.every(series=>series.barMaxWidth===(orientation==='horizontal'?18:32)&&series.itemStyle.borderRadius===0));
+  assert.equal(opt.tooltip.borderRadius,0);assert.equal(opt.tooltip.transitionDuration,0);
+ }
+ charts.destroy();
 });
 await test('dispose removes DOM handlers, ignores saved runtime callbacks and stops resize work',async()=>{
  const fake=runtime(),node=host(),drills=[],ranges=[],charts=createAnalyticsCharts({loadRuntime:async()=>fake,onDrill:data=>drills.push(data),onRange:data=>ranges.push(data)});const mounted=await charts.mount(node,seriesSpec());const oldClick=mounted.chart.handlers.get('click')[0],oldAxis=mounted.chart.handlers.get('updateAxisPointer')[0],next=control(node,'next'),before=node.dataset.chartActiveIndex;mounted.dispose();assert.equal(mounted.chart.disposed,true);oldClick({componentType:'series',seriesIndex:0,dataIndex:1});oldAxis({axesInfo:[{axisDim:'x',value:5}]});next.click();windowTarget.dispatch('resize');assert.equal(node.dataset.chartActiveIndex,before);assert.equal(drills.length,0);assert.equal(ranges.length,0);assert.equal(mounted.chart.resizes.length,0);charts.destroy();

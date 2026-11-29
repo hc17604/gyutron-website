@@ -521,9 +521,9 @@ export const ANALYTICS_STYLES = String.raw`
 .analytics-map-sparkline{display:block;width:100%;margin:3px 0 0;min-height:0}
 .analytics-map-spark-legend{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px 7px;margin:4px 0 0;color:#676767;font-size:10px;line-height:15px}
 .analytics-map-spark-legend>span{display:inline-flex;align-items:center;gap:4px}
-.analytics-map-spark-legend>span::before{content:'';width:12px;height:2px;background:#1474be}
-.analytics-map-spark-legend>[data-map-series=peer_average]::before{background:#16756a}
-.analytics-map-spark-legend>[data-map-series=peer_leader]::before{background:#a16315}
+.analytics-map-spark-legend>span::before{content:'';width:15px;height:0;border-top:2px solid #1c83da}
+.analytics-map-spark-legend>[data-map-series=peer_average]::before{border-top:2px dashed #24994f}
+.analytics-map-spark-legend>[data-map-series=peer_leader]::before{border:0;height:2px;background:repeating-linear-gradient(to right,#dfa809 0 7px,transparent 7px 9px,#dfa809 9px 11px,transparent 11px 13px)}
 .analytics-map-board{min-width:0;background:transparent;border:0;margin:14px 0 18px}
 .analytics-map-board-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px 14px;margin:0 0 11px}
 .analytics-map-board>header [data-analytics-action=choose-metrics]{
@@ -711,7 +711,7 @@ export const ANALYTICS_STYLES = String.raw`
 .analytics-content .analytics-kpi-change[data-direction=down]>strong{color:#925604}
 .analytics-content .analytics-chart-data{border-color:var(--analytics-divider)}
 .analytics-content .analytics-traffic-table tbody>tr[data-expanded=true]>:is(th,td){background:var(--analytics-surface-muted)}
-.analytics-map-spark-legend>[data-map-series=previous_period]::before{background:#4b729f}
+.analytics-map-spark-legend>[data-map-series=previous_period]::before{border-top:2px dashed #7356b1}
 
 .overview-adviser .analytics-map-toolbar{top:var(--workspace-header-height,60px);margin-bottom:19px}
 .overview-adviser .analytics-map-toolbar-inner{gap:8px 12px}
@@ -862,6 +862,63 @@ export const ANALYTICS_STYLES = String.raw`
  .analytics-shop-range .analytics-date-filter>summary{justify-content:flex-start}
  .analytics-date-filter>summary .analytics-shop-dates{display:grid;min-width:0;gap:1px;white-space:normal;text-align:left;line-height:14px}
  .analytics-shop-dates>span{white-space:nowrap}
+}
+/* Data Adviser metrics share a band with the graph. The selected measure opens
+   onto the white plot, while record and currency actions remain independent. */
+.analytics-content .analytics-indicator-band{
+ gap:2px;padding:0 clamp(10px,1.5cqi,22px);align-items:stretch;background:#fff
+}
+.analytics-content .analytics-indicator-band>.analytics-kpi{
+ position:relative;align-self:stretch;border:0;background:#f4f4f6;
+ padding:13px clamp(12px,1.3cqi,20px) 15px;min-width:0
+}
+.analytics-content .analytics-indicator-band>.analytics-kpi[data-chart-active=true]{
+ background:#fff;box-shadow:inset 0 2px var(--button-purple-deep)
+}
+.analytics-indicator-band .analytics-kpi-label,.analytics-indicator-band .analytics-kpi-selector{
+ display:block;color:#525563;min-height:0;font-size:13px;line-height:1.4;overflow-wrap:anywhere
+}
+.analytics-content .analytics-indicator-band .analytics-kpi-selector[aria-pressed=true]{color:#292431;font-weight:650}
+.analytics-indicator-band .analytics-kpi-selector::after{content:"";position:absolute;inset:0}
+.analytics-indicator-band .analytics-kpi-selector:focus-visible{outline:0}
+.analytics-indicator-band .analytics-kpi-selector:focus-visible::after{
+ outline:2px solid var(--button-purple-deep);outline-offset:-2px
+}
+.analytics-indicator-band .analytics-kpi-value{
+ display:block;margin:8px 0 1px;padding-inline-end:24px;color:#232329;
+ font-size:clamp(24px,2.4cqi,32px);line-height:1.12;letter-spacing:-.025em
+}
+.analytics-indicator-band .analytics-kpi[data-monetary=true] .analytics-kpi-value{font-size:clamp(18px,1.85cqi,24px)}
+.analytics-indicator-band .analytics-currency-details{z-index:1;margin-top:7px}
+.analytics-indicator-band .analytics-currency-details[open]{z-index:4}
+.analytics-indicator-band .analytics-currency-preview{gap:1px}
+.analytics-indicator-band .analytics-currency-expand{color:#5b5366;font-size:11px}
+.analytics-indicator-band .analytics-currency-expand:hover{color:var(--button-purple-deep)}
+.analytics-content .analytics-indicator-band a.analytics-metric-record-link{
+ display:grid;place-items:center;position:absolute;inset-inline-end:4px;bottom:3px;margin:0;
+ width:32px;height:32px;color:#65636e;text-decoration:none;z-index:1
+}
+.analytics-content .analytics-indicator-band a.analytics-metric-record-link:hover,
+.analytics-content .analytics-indicator-band a.analytics-metric-record-link:focus-visible{
+ background:var(--button-purple-light);color:var(--button-purple-deep)
+}
+.analytics-indicator-band .analytics-metric-record-link .ui-icon{width:15px;height:15px}
+.analytics-content .analytics-indicator-band .analytics-kpi:has(.analytics-map-metric-plot) .analytics-kpi-selector::after{content:none}
+.analytics-content .analytics-indicator-band .analytics-kpi:has(.analytics-map-metric-plot) .analytics-kpi-selector:focus-visible{outline:2px solid var(--button-purple-deep)}
+.analytics-indicator-band .analytics-map-metric-plot{position:relative;margin-inline-end:12px}
+@media(hover:hover){
+ .analytics-indicator-band .analytics-kpi:has(.analytics-kpi-selector:hover){background:#f0eef3}
+}
+@media(max-width:767px),(pointer:coarse){
+ .analytics-content .analytics-indicator-band a.analytics-metric-record-link{width:44px;height:44px;inset-inline-end:0;bottom:0}
+ .analytics-indicator-band .analytics-kpi-value{padding-inline-end:32px}
+}
+@container analytics-content (max-width:600px){
+ .analytics-content .analytics-kpis.analytics-indicator-band{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;padding:0 8px}
+ .analytics-content .analytics-indicator-band>.analytics-kpi{padding:11px 10px;min-height:76px}
+ .analytics-indicator-band .analytics-kpi-selector,.analytics-indicator-band .analytics-kpi-label{font-size:12px;line-height:1.4}
+ .analytics-indicator-band .analytics-currency-preview-row{grid-template-columns:auto minmax(0,1fr);gap:4px}
+ .analytics-indicator-band .analytics-money-family:has(details[open]){grid-column:1/-1}
 }
 /* Order management */
 .order-more{align-self:end}.order-more summary{cursor:pointer;min-height:36px;align-content:center;color:#554867;font-size:13px}

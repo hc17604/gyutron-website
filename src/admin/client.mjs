@@ -510,15 +510,18 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     const buckets=values.map((value,index)=>({value,index,count:totals?totals[value]:rows.filter(row=>row[dimension]===value).length})).filter(bucket=>bucket.count>0);
     if(buckets.length<2)return '';
     const title=dimension==='status'?overviewCopy('Status distribution','状态分布'):dimension==='stage'?overviewCopy('Stage distribution','阶段分布'):overviewCopy('Activity mix','活动构成');
+    const total=buckets.reduce((sum,bucket)=>sum+bucket.count,0);
+    const share=count=>new Intl.NumberFormat(localeCode(),{style:'percent',maximumFractionDigits:1}).format(count/total);
     const links=buckets.map(({value,index,count})=>{
       const scope=new URLSearchParams(state.params);
       scope.set(dimension,value);
       for(const key of ['page','record','record_type'])scope.delete(key);
-      return '<a href="'+attr(workspaceHash(state.tab,scope))+'" data-distribution-color="'+index+'"><span>'+esc(human(value))+'</span><strong>'+esc(overviewNumber(count))+'</strong></a>';
+      const label=human(value)+' · '+overviewNumber(count)+' ('+share(count)+')';
+      return '<a href="'+attr(workspaceHash(state.tab,scope))+'" data-distribution-color="'+index+'" data-distribution-key="'+attr(value)+'" title="'+attr(label)+'" aria-label="'+attr(label)+'"><span>'+esc(human(value))+'</span><strong>'+esc(overviewNumber(count))+'</strong></a>';
     });
     let offset=0;
-    const segments=buckets.map(({index,count})=>{
-      const shape='<rect class="record-distribution-segment" data-distribution-color="'+index+'" x="'+offset+'" width="'+count+'" height="7"></rect>';
+    const segments=buckets.map(({value,index,count})=>{
+      const shape='<rect class="record-distribution-segment" data-distribution-color="'+index+'" data-distribution-key="'+attr(value)+'" x="'+offset+'" width="'+count+'" height="7"><title>'+esc(human(value)+' · '+overviewNumber(count)+' ('+share(count)+')')+'</title></rect>';
       offset+=count;
       return shape;
     });
