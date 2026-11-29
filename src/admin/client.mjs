@@ -42,8 +42,8 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   Object.assign(zh,{"maxChars":"最多输入 {max} 个字符。","emailInvalid":"请输入有效邮箱地址。","urlInvalid":"请输入有效的 http 或 https 网站地址。","dateInvalid":"请输入有效日期。","discountExceedsSubtotal":"折扣金额不能超过小计。","passwordInvalid":"至少 12 个字符，且不超过 256 个 UTF-8 字节。","legacyEnglish":"英文界面","auditCreated":"已创建","auditUpdated":"已更新","auditArchived":"已归档","auditRestored":"已恢复","auditExported":"已导出","auditConverted":"已转入 CRM","auditIssued":"已签发","auditRevisionCreated":"已创建修订","auditAccepted":"已记录接受","auditDeclined":"已记录拒绝","auditPasswordReset":"已重置密码","auditLoginSucceeded":"已登录","auditLoginFailed":"登录失败","auditBackupCreated":"已创建备份","language":"语言","skipContent":"跳转到主要内容","signOut":"退出登录","openNavigation":"打开导航","navigationLabel":"工作区导航","brandCaption":"企业运营工作台","orderIntake":"采购请求","orderIntakeDescription":"查看官网商店提交的采购与形式发票请求。","openOrderIntake":"打开采购请求","discardPrompt":"放弃尚未保存的更改？","confirmAction":"确认操作","confirm":"确认","discardChanges":"放弃更改","savingInProgress":"正在保存，请稍候。","convertToCrm":"转入 CRM","viewQuotations":"查看报价","createQuotation":"创建报价","intakeLinked":"此请求已关联至 CRM。","accessType":"访问级别","publicAccess":"公开","gatedAccess":"登记后下载","manualReview":"人工审核","customerBeforeOpportunity":"先创建客户，再添加关联商机。","currencyDecimals":"所选币种不支持该金额的小数位数。","convertDescription":"创建新客户，或关联已有客户。重复转换不会产生重复记录。","createNewCustomer":"创建新客户","correctDecimals":"请使用此币种支持的小数位数。","amountTooLarge":"金额超出系统支持的上限。","serialNumber":"序列号","issueType":"问题类型","timeline":"计划时间","locale":"语言","sourcePage":"来源页面","utmSource":"活动来源","utmMedium":"活动媒介","utmCampaign":"推广活动","ipCountry":"请求来源国家","unexpectedResponse":"服务器返回了意外响应","requestFailed":"暂时无法完成请求。","validationFailed":"请检查标出的字段。","invalidField":"请检查此输入值。","actionForbidden":"你的角色不允许执行此操作。","activeDependencies":"请先完成或归档仍在进行的关联任务与商机。","invalidRelation":"请选择有效且未归档的关联记录。","relationMismatch":"该商机属于其他客户。","invalidOwner":"请选择有效的团队成员。","rateLimited":"请求过于频繁，请稍候重试。","notFoundError":"未找到请求的记录。","archivedError":"请先恢复记录，再进行编辑。","invalidRequest":"请求无效，请刷新页面后重试。","serviceUnavailable":"服务暂时不可用，请稍后重试。","reauthFailed":"管理员密码不正确。","emailExists":"该邮箱已存在团队账号。","exportLimit":"导出范围过大，请增加筛选条件。","backupFailed":"备份未能通过验证，系统没有将其报告为成功。","backupCapacity":"备份超出当前可用容量，请联系工作区所有者。","immutableQuotation":"已签发的报价内容不能修改，请创建新修订。","incompleteQuotation":"请先填写完整的报价方与报价对象信息。","snapshotIntegrity":"报价完整性校验未通过，请联系工作区所有者。","invalidStatusTransition":"当前状态不允许此变更。","revisionLimit":"报价修订数量已达上限。","quotationConflict":"报价已在其他会话中更新，请重新加载后继续。","teamLimit":"团队成员数量已达上限。","spamConversion":"垃圾询盘不能转入 CRM。","emptyUpdate":"请至少选择一项需要修改的字段。","status.contact_sales":"销售咨询","status.general":"一般咨询","status.partner":"合作伙伴","status.oem":"OEM","status.defect":"故障","status.how_to":"使用方法","status.rma":"RMA","status.integration":"系统集成","status.documentation":"文档","status.other":"其他","status.public":"公开","status.gated":"登记后下载","status.manual_review":"人工审核",'nav.quotes':'报价单','description.quotes':'连接客户与商机，创建金额准确、版本清晰的商业报价。',activeRecords:'查看未归档',system:'系统状态',systemDescription:'查看部署配置与数据保护的实际状态。',database:'数据库',privateFiles:'私有文件存储',requestThrottle:'请求限流',connected:'已配置',unavailable:'不可用',releaseVersion:'版本',schemaVersion:'数据库迁移',businessTimeZone:'业务时区',backup:'数据备份',backupDescription:'私有数据库快照与在线数据独立保存。',backupStatus:'验证状态',lastBackup:'最近备份',backupRows:'已保护记录',retention:'保留策略',retentionOk:'符合策略',needsAttention:'需要关注',backupNow:'创建并验证备份',backupPassword:'管理员密码',backupReauth:'输入部署管理员密码，重新验证身份后创建私有备份。',backupCreated:'已创建并验证备份。',ownerCredential:'管理员口令',credentialStrong:'符合强度要求',credentialWeak:'需要更新',credentialWeakNote:'请将部署管理员密码更新为足够长且唯一的口令。日常操作建议使用具名团队账号。',sessionDuration:'会话最长有效期',idleDuration:'空闲超时',sessionExpires:'当前会话到期',staffPasswordPolicy:'团队密码最短长度',hours:'小时',characters:'字符',notYetVerified:'尚未验证',noBackup:'暂无备份记录',verified:'已验证',stale:'已过期',current:'有效',storageStatus:'存储状态',backupRunning:'正在创建并验证备份…'});
   Object.assign(en,{'status.draft':'Draft','status.issued':'Issued','status.accepted':'Accepted','status.declined':'Declined','status.archived':'Archived'});
   Object.assign(zh,{'status.draft':'草稿','status.issued':'已签发','status.accepted':'已接受','status.declined':'已拒绝','status.archived':'已归档'});
-  Object.assign(en,{'nav.catalog':'Product catalog','description.catalog':'Browse and inspect the GYUTRON product catalog.'});
-  Object.assign(zh,{'nav.catalog':'商品目录','description.catalog':'查找并预览 GYUTRON 商品目录。'});
+  Object.assign(en,{'nav.catalog':'Product management','description.catalog':'Browse and inspect the GYUTRON product catalog.'});
+  Object.assign(zh,{'nav.catalog':'商品管理','description.catalog':'查找并预览 GYUTRON 商品目录。'});
   const SUPPORTED_LANGUAGES=['en','zh'];
   const localeData={core:{},quotes:{}};
   let localeModulePromise;
@@ -153,7 +153,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   const extensionControllers={};const extensionPromises={};
   let chartsRuntimePromise;
   async function loadChartsRuntime(){if(!chartsRuntimePromise)chartsRuntimePromise=import(${JSON.stringify(CHARTS_RUNTIME_ASSET)}).catch(error=>{chartsRuntimePromise=null;throw error;});return chartsRuntimePromise;}
-  const extensionDeps=()=>({state,page,api,esc,t,icon,countryLabel,toast,navigate,can,confirmAction,money,date,heading,pagination,showDialog,dialogHeader,dialog,showFormError,setFormBusy,openRecord,recordButton,localeData,loadPage,closeRecordDialog,reload:loadPage,openMemberForm,openPasswordForm,openBackupForm,loadChartsRuntime});
+  const extensionDeps=()=>({state,page,api,esc,t,icon,countryLabel,toast,navigate,workspaceHash,can,confirmAction,money,date,heading,pagination,showDialog,dialogHeader,dialog,showFormError,setFormBusy,openRecord,recordButton,localeData,loadPage,closeRecordDialog,reload:loadPage,openMemberForm,openPasswordForm,openBackupForm,loadChartsRuntime});
   const extensionFactories={
     analytics:'createAnalyticsController',
     catalog:'createCatalogController',
@@ -191,22 +191,44 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     }
     return quotesModulePromise;
   }
+  function readWorkspaceHash(hash) {
+    const raw=hash.slice(1),split=raw.indexOf('?');
+    return {tab:(split<0?raw:raw.slice(0,split))||'overview',params:new URLSearchParams(split<0?'':raw.slice(split+1))};
+  }
+  function workspaceHash(tab,parameters) {
+    const params=new URLSearchParams(parameters);
+    const map=tab==='analytics'&&params.get('view')==='map';
+    if(map&&!['drill','entity','import','bucket_from'].some(key=>params.has(key))){
+      tab='overview';
+      params.delete('view');
+      const indicators=params.get('metrics');
+      params.delete('metrics');
+      if(indicators)params.set('indicators',indicators);
+      if(state.tab==='overview')for(const key of ['work','metrics'])if(state.params.has(key))params.set(key,state.params.get(key));
+    }
+    return '#'+tab+(params.size?'?'+params:'');
+  }
   async function route() {
-    const request=++routeSequence;const destination=location.hash;
+    const request=++routeSequence;
     if(quotesController&&(quotesController.hasUnsavedChanges()||quotesController.isBusy())){const approved=await quotesController.canLeave();if(request!==routeSequence)return;if(!approved){history.replaceState(null,'',state.renderedHash || '#quotes');return;}quotesController.discardChanges();}
     for(const controller of Object.values(extensionControllers)){if(controller.hasUnsavedChanges?.()||controller.isBusy?.()){if(!await controller.canLeave()){history.replaceState(null,'',state.renderedHash||'#overview');return;}controller.discardChanges?.();}}
     if(crmController?.canLeave&&!await crmController.canLeave()){history.replaceState(null,'',state.renderedHash||'#overview');return;}
     if(dialog.open){if(dialog.dataset.busy==='true'){toast(busyMessage());history.replaceState(null,'',state.renderedHash||'#overview');return;}if(!await canDiscardDialog()){history.replaceState(null,'',state.renderedHash||'#overview');return;}dialog.dataset.routeClosing='true';dialog.close();state.modal=null;}
     if(request!==routeSequence)return;
-    const previousTab=state.tab;
+    const previousTab=state.tab,previousParams=state.params;
     for(const controller of Object.values(extensionControllers))controller.deactivate?.();
+    const requested=readWorkspaceHash(location.hash);
+    const destination=requested.tab==='analytics'&&requested.params.get('view')==='map'?workspaceHash(requested.tab,requested.params):location.hash;
+    const accepted=destination===location.hash?requested:readWorkspaceHash(destination);
+    if(destination!==location.hash)history.replaceState(null,'',destination);
     state.renderedHash=destination;
-    const raw=location.hash.slice(1) || 'overview'; const split=raw.indexOf('?'); const tab=split<0?raw:raw.slice(0,split);
-    state.tab=['overview','customers','pipeline','quotes','tasks','inbox','activity','audit','settings',...extensionTabs].includes(tab)?tab:'overview'; state.params=new URLSearchParams(split<0?'':raw.slice(split+1));
+    state.tab=['overview','customers','pipeline','quotes','tasks','inbox','activity','audit','settings',...extensionTabs].includes(accepted.tab)?accepted.tab:'overview';
+    state.params=accepted.params;
+    const updateIndicators=state.tab==='overview'&&previousTab==='overview'&&previousParams.toString()!==state.params.toString()&&['work','metrics','record','record_type'].every(key=>previousParams.get(key)===state.params.get(key));
     document.querySelectorAll('[data-nav]').forEach((el)=>{if(el.dataset.nav===state.tab)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-    document.body.dataset.workspaceTab=state.tab;document.body.dataset.workspaceRoute=destination||'#overview';document.getElementById('breadcrumb-current').textContent=t('nav.'+state.tab); document.title=t('nav.'+state.tab)+' · GYUTRON Workspace'; closeSidebar(); const record=state.params.get('record');const resource=state.params.get('record_type') || (state.tab==='inbox'?'intake/'+(state.params.get('resource') || 'leads'):schema[state.tab]?.resource);const routeHash=location.hash,routeFocus=document.activeElement,changedModule=previousTab!==state.tab;const pendingPage=loadPage();const expectedLoadId=state.loadId;pendingPage.then(()=>{if(state.loadId!==expectedLoadId||location.hash!==routeHash)return;if(changedModule&&request===routeSequence){const active=document.activeElement;if(!active||active===routeFocus||active===document.body||!active.isConnected){window.scrollTo?.({top:0,left:0,behavior:'instant'});document.getElementById('workspace-main')?.focus?.({preventScroll:true});}}if(record&&resource)openRecord(resource,record,true);});
+    document.body.dataset.workspaceTab=state.tab;document.body.dataset.workspaceRoute=destination||'#overview';document.getElementById('breadcrumb-current').textContent=t('nav.'+state.tab); document.title=t('nav.'+state.tab)+' · GYUTRON Workspace'; closeSidebar(); const record=state.params.get('record');const resource=state.params.get('record_type') || (state.tab==='inbox'?'intake/'+(state.params.get('resource') || 'leads'):schema[state.tab]?.resource);const routeHash=location.hash,routeFocus=document.activeElement,changedModule=previousTab!==state.tab;const pendingPage=updateIndicators&&page.getAttribute('aria-busy')==='false'&&page.querySelector('[data-overview-adviser]')?loadOverviewAdviser(state.loadId):loadPage();const expectedLoadId=state.loadId;pendingPage.then(()=>{if(state.loadId!==expectedLoadId||location.hash!==routeHash)return;if(changedModule&&request===routeSequence){const active=document.activeElement;if(!active||active===routeFocus||active===document.body||!active.isConnected){window.scrollTo?.({top:0,left:0,behavior:'instant'});document.getElementById('workspace-main')?.focus?.({preventScroll:true});}}if(record&&resource)openRecord(resource,record,true);});
   }
-  function navigate(tab,params) { const target='#'+tab+(params && params.toString()?'?'+params.toString():''); if(location.hash===target)route();else location.hash=target; }
+  function navigate(tab,params) { const target=workspaceHash(tab,params); if(location.hash===target)route();else location.hash=target; }
   function inboxActionParams() {
     const hash=location.hash;
     if(hash==='#inbox')return new URLSearchParams();
@@ -232,7 +254,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(state.tab==='inbox')prepareIntake();
     else if(!((state.tab==='analytics'&&page.querySelector('.analytics-workspace'))||(state.tab==='catalog'&&page.querySelector('.catalog-workspace'))))page.innerHTML=heading(t('nav.'+state.tab),t('description.'+state.tab))+'<div class="loading-state"><span class="loading-bar" aria-label="'+attr(t('loading'))+'"></span></div>';
     try {
-      if(state.tab==='overview'){const result=await api('dashboard',{signal:state.controller.signal});if(id!==state.loadId)return;state.pageData=unwrap(result);renderOverview(state.pageData);}
+      if(state.tab==='overview'){const result=await api('dashboard',{signal:state.controller.signal});if(id!==state.loadId)return;state.pageData=unwrap(result);renderOverview(state.pageData);loadOverviewAdviser(id);}
       else if(state.tab==='settings'){await loadSettings(id);}
       else if(state.tab==='quotes'){const controller=await getQuotesController();if(id!==state.loadId)return;await controller.loadPage(new URLSearchParams(state.params),state.controller.signal);if(id!==state.loadId)return;}
       else if(extensionTabs.includes(state.tab)){const kind=['analytics','catalog'].includes(state.tab)?state.tab:['sources','reports','automations','rules'].includes(state.tab)?'operations':'intelligence';const controller=await getExtensionController(kind);if(id!==state.loadId)return;await controller.loadPage(new URLSearchParams(state.params),state.controller.signal);if(id!==state.loadId)return;}
@@ -240,9 +262,26 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
       if(id===state.loadId){page.setAttribute('aria-busy','false');document.getElementById('workspace-sync').textContent=t('lastSynced')+' '+new Intl.DateTimeFormat(localeCode(),{hour:'2-digit',minute:'2-digit'}).format(new Date());}
     }catch(error){if(error.name==='AbortError'||id!==state.loadId)return;page.setAttribute('aria-busy','false');const message=emptyState('errorTitle','', '<div class="error-banner" role="alert">'+esc(error.message)+'</div>'+(error.status===401?'<a class="button button-primary" href="/admin">'+esc(t('signIn'))+'</a>':'<button class="button" data-refresh type="button">'+esc(t('retry'))+'</button>')+(state.params.size>0&&(error.status===422||(error.status===404&&state.params.has('view_id')))?'<button class="button" type="button" data-clear-filters>'+esc(t(error.status===404?'resetView':'clearFilters'))+'</button>':''));const inboxResults=state.tab==='inbox'&&page.querySelector('[data-intake-results]');if(inboxResults){inboxResults.innerHTML=message;inboxResults.inert=false;inboxResults.setAttribute('aria-busy','false');}else page.innerHTML=heading(t('nav.'+state.tab),t('description.'+state.tab))+'<div class="data-panel">'+message+'</div>';}
   }
+  async function loadOverviewAdviser(id){
+    const host=page.querySelector('[data-overview-adviser]'),hash=location.hash;
+    const current=()=>id===state.loadId&&state.tab==='overview'&&hash===location.hash&&page.querySelector('[data-overview-adviser]')===host;
+    if(!host)return;
+    host.setAttribute('aria-busy','true');
+    try{
+      const controller=await getExtensionController('analytics');
+      if(!current())return;
+      const params=new URLSearchParams(state.params);
+      for(const key of ['work','metrics','indicators','record','record_type'])params.delete(key);
+      if(state.params.has('indicators'))params.set('metrics',state.params.get('indicators'));
+      params.set('view','map');
+      await controller.loadPage(params,state.controller.signal,host);
+    }catch(error){
+      if(current()&&error.name!=='AbortError')host.innerHTML='<p class="error-banner" role="alert">'+esc(overviewCopy('Operating trends could not be loaded.','经营趋势暂时无法加载。'))+'</p><button class="button" data-refresh type="button">'+esc(t('retry'))+'</button>';
+    }finally{if(current())host.setAttribute('aria-busy','false');}
+  }
   const overviewCopy=(en,zh)=>state.lang==='zh'?zh:en;
   const overviewNumber=value=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(localeCode()).format(value):'—';
-  const overviewWork=()=>['rfqs','leads','pipeline','tasks','quotes'].includes(state.params.get('work'))?state.params.get('work'):'rfqs';
+  const overviewWork=(params=state.params)=>['rfqs','leads','pipeline','tasks','quotes'].includes(params.get('work'))?params.get('work'):'rfqs';
   const overviewMetricGroup=()=>['business','pipeline','intake'].includes(state.params.get('metrics'))?state.params.get('metrics'):'business';
   const overviewHash=(key,value)=>{const params=new URLSearchParams(state.params);params.delete('page');params.set(key,value);return '#overview?'+params;};
   const overviewWorkLabel=work=>work==='pipeline'?overviewCopy('Opportunities','商机'):work==='quotes'?t('nav.quotes'):t(work==='tasks'?'nav.tasks':work);
@@ -265,13 +304,14 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     const cards=group==='pipeline'?stages.map(stage=>[human(stage),stageCount(stage),stage,'#pipeline?stage='+stage,'viewAll']):group==='intake'?['rfqs','leads','support','downloads'].map(resource=>{const row=overviewIntake(data,resource);return[t(resource),row?overviewNumber(row.fresh)+' / '+overviewNumber(row.total):'—',resource,'#inbox?resource='+resource,'openInbox'];}):business;
     page.innerHTML=heading(t('nav.overview'),'','<button class="button" type="button" data-refresh>'+icon('refresh-cw')+' '+esc(t('refresh'))+'</button>'+createButton('customers'))+
       '<section class="overview-metrics" aria-label="'+attr(overviewCopy('Business metrics','业务指标'))+'"><nav class="overview-metric-tabs" aria-label="'+attr(overviewCopy('Metric categories','指标分类'))+'">'+[['business',overviewCopy('Business','业务概览')],['pipeline',overviewCopy('Pipeline','商机阶段')],['intake',overviewCopy('Website requests','网站请求')]].map(([key,label])=>'<a href="'+attr(overviewHash('metrics',key))+'" aria-current="'+(group===key?'true':'false')+'">'+esc(label)+'</a>').join('')+'</nav><div class="metric-grid overview-metric-grid" data-metric-group="'+group+'">'+cards.map(([label,value,key,href,action])=>'<a href="'+attr(href)+'" class="metric-card overview-metric-card '+(key==='overdue'&&Number(value)>0?'metric-alert':'')+'" data-kpi="'+attr(key)+'"><div class="metric-label">'+esc(group==='business'?t(label):label)+'</div><span class="metric-icon" aria-hidden="true">'+icon(key==='overdue'?'clock':group==='pipeline'?'pipeline':key==='rfqs'?'file-text':key)+'</span><div class="metric-value">'+esc(typeof value==='string'?value:overviewNumber(value))+'</div>'+(group==='intake'?'<span class="overview-metric-caption">'+esc(overviewCopy('New / total','待处理 / 总计'))+'</span>':'')+'<div class="metric-detail sr-only">'+esc(t(action))+icon('arrow-right')+'</div></a>').join('')+'</div></section>'+
+      '<section class="overview-adviser" data-overview-adviser aria-label="'+attr(overviewCopy('Performance','经营表现'))+'" aria-busy="true"><div class="loading-state"><span class="loading-bar" aria-label="'+attr(t('loading'))+'"></span></div></section>'+
       '<section class="panel overview-workbench"><div class="overview-workbench-head"><h2>'+esc(overviewCopy('Business workbench','业务工作台'))+'</h2><a class="text-link" href="'+attr(overviewWorkHref(work))+'">'+esc(work==='tasks'?t('allTaskRecords'):t('viewAll'))+icon('arrow-right')+'</a></div><nav class="overview-workbench-tabs" aria-label="'+attr(overviewCopy('Business worklists','业务清单'))+'">'+['rfqs','leads','pipeline','tasks','quotes'].map(key=>'<a href="'+attr(overviewHash('work',key))+'" data-overview-work="'+key+'" aria-current="'+(key===work?'true':'false')+'"'+(key===work?' aria-controls="overview-workbench-panel"':'')+'>'+icon(({rfqs:'file-text',leads:'inbox',pipeline:'pipeline',tasks:'tasks',quotes:'file-text'})[key])+'<span>'+esc(overviewWorkLabel(key))+'</span><strong class="overview-tab-count" data-overview-count="'+key+'">'+overviewNumber(overviewWorkCount(data,key))+'</strong></a>').join('')+'</nav><div id="overview-workbench-panel" data-work="'+work+'" aria-busy="'+(work!=='tasks')+'">'+(work==='tasks'?overviewWorkbenchContent((data.upcomingTasks||[]).slice(0,6),counts.open_tasks,work):'<div class="loading-state overview-workbench-state" role="status"><span class="loading-bar"></span><p>'+esc(t('loading'))+'</p></div>')+'</div></section>'+
       '<section class="panel overview-pipeline-detail"><div class="panel-heading"><h2>'+esc(t('pipelineOverview'))+'</h2>'+viewLink('pipeline')+'</div><div class="stage-summary">'+stages.map(stage=>{const count=stageCount(stage);return '<div data-stage="'+stage+'"><a class="overview-stage-link" href="#pipeline?stage='+attr(stage)+'" aria-label="'+attr(human(stage)+' · '+overviewNumber(count))+'"><div class="stage-label">'+esc(human(stage))+'</div><div class="stage-bar"></div><div class="stage-count">'+count+'</div></a></div>';}).join('')+'</div><div class="pipeline-totals">'+(Object.keys(totals).length?Object.entries(totals).map(([currency,total])=>'<div>'+esc(currency)+'<strong>'+esc(money(total,currency))+'</strong></div>').join(''):'<span class="muted">'+esc(t('noStageRecords'))+'</span>')+'<span class="muted">'+esc(t('currencyNote'))+'</span></div></section>'+
       '<section class="panel"><div class="panel-heading"><h2>'+esc(t('recentActivity'))+'</h2>'+viewLink('activity')+'</div><div class="list-stack">'+(latest.length?latest.slice(0,6).map(activityItem).join(''):'<div class="empty-state empty-state-compact"><p>'+esc(t('noRecentActivity'))+'</p>'+createButton('activity')+'</div>')+'</div></section>'+(Number(counts.customers||0)===0?'<div class="notice-strip"><div><h3>'+esc(t('getStarted'))+'</h3><p>'+esc(t('getStartedDescription'))+'</p></div>'+createButton('customers')+'</div>':'');
     page.insertAdjacentHTML('beforeend','<div id="overview-operations" class="wb-grid"><section class="panel"><div class="loading-state"><span class="loading-bar"></span></div></section><section class="panel"><div class="loading-state"><span class="loading-bar"></span></div></section></div>');loadOverviewOperations(state.loadId);if(work!=='tasks')loadOverviewWorkbench(data,state.loadId,work);
     const inboxCount=document.getElementById('inbox-count');inboxCount.textContent=String(counts.unread_intake||0);inboxCount.hidden=!Number(counts.unread_intake);
   }
-  async function loadOverviewWorkbench(data,loadId,work){const target=document.getElementById('overview-workbench-panel'),hash=location.hash,current=()=>loadId===state.loadId&&state.tab==='overview'&&overviewWork()===work&&location.hash===hash&&target?.isConnected&&document.getElementById('overview-workbench-panel')===target;if(!target)return;try{let rows,total;if(work==='tasks'){rows=(data.upcomingTasks||[]).slice(0,6);total=data.counts?.open_tasks;}else{const path=work==='rfqs'||work==='leads'?'intake?resource='+work+'&status=new&limit=6':work==='pipeline'?'opportunities?closed=false&limit=6':'quotes?limit=6',result=await api(path);if(!current())return;rows=Array.isArray(result.data)?result.data:[];total=result.meta?.total;}
+  async function loadOverviewWorkbench(data,loadId,work){const target=document.getElementById('overview-workbench-panel'),current=()=>{const destination=readWorkspaceHash(location.hash);return loadId===state.loadId&&state.tab==='overview'&&overviewWork()===work&&destination.tab==='overview'&&overviewWork(destination.params)===work&&target?.isConnected&&document.getElementById('overview-workbench-panel')===target;};if(!target)return;try{let rows,total;if(work==='tasks'){rows=(data.upcomingTasks||[]).slice(0,6);total=data.counts?.open_tasks;}else{const path=work==='rfqs'||work==='leads'?'intake?resource='+work+'&status=new&limit=6':work==='pipeline'?'opportunities?closed=false&limit=6':'quotes?limit=6',result=await api(path);if(!current())return;rows=Array.isArray(result.data)?result.data:[];total=result.meta?.total;}
     if(!current())return;const numericTotal=Number.isSafeInteger(total)&&total>=rows.length?total:undefined,count=page.querySelector('[data-overview-count="'+work+'"]');if(count)count.textContent=overviewNumber(numericTotal);target.setAttribute('aria-busy','false');target.innerHTML=overviewWorkbenchContent(rows,numericTotal,work);
     }catch(error){if(!current())return;target.setAttribute('aria-busy','false');target.innerHTML='<div class="overview-workbench-state"><div class="error-banner" role="alert">'+esc(error.message)+'</div><button class="button" type="button" data-refresh>'+esc(t('retry'))+'</button></div>';}}
   async function loadOverviewOperations(loadId){const results=await Promise.allSettled([api('operations/reports?limit=3'),api('operations/runs?limit=5')]);if(loadId!==state.loadId||state.tab!=='overview')return;const target=document.getElementById('overview-operations');if(!target)return;target.innerHTML=results.map((result,index)=>{const tab=index?'automations':'reports';const rows=result.status==='fulfilled'?result.value.data||[]:[];return '<section class="panel"><div class="panel-heading"><h2>'+esc(t('nav.'+tab))+'</h2>'+viewLink(tab)+'</div><div class="list-stack">'+(result.status==='rejected'?'<p class="section-note">'+esc(result.reason.message)+'</p>':rows.length?rows.map(row=>'<div class="stack-item"><div class="stack-main"><a class="record-link" href="#'+tab+'?id='+attr(row.id)+'">'+esc(row.title||human(row.kind)||row.id)+'</a><div class="stack-meta">'+esc(date(row.created_at,true))+'</div></div>'+badge(row.status)+'</div>').join(''):'<div class="empty-state empty-state-compact"><p>'+esc(t('noResults'))+'</p>'+viewLink(tab)+'</div>')+'</div></section>';}).join('');}
@@ -286,9 +326,30 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     let content='';
     if(rows.length){if(tab==='pipeline'&&state.pipelineMode==='board')content=renderKanban(rows,meta)+pagination(meta);else content='<div class="data-panel">'+renderTable(tab,rows)+pagination(meta)+'</div>';}
     else {const filtered=Boolean(state.params.get('q')||state.params.get('status')||state.params.get('stage')||state.params.get('priority')||state.params.get('type')||state.params.get('archived'));content='<div class="data-panel">'+emptyState(filtered?'noResults':schema[tab].empty,filtered?'noResultsDescription':schema[tab].description,filtered?'<button class="button" type="button" data-clear-filters>'+esc(t('clearFilters'))+'</button>':createButton(tab))+'</div>';}
-    page.innerHTML=heading(t('nav.'+tab),t('description.'+tab),exportButton(resource)+createButton(tab))+filterToolbar(tab,boardToggle)+(state.params.get('archived')==='true'?'<div class="info-banner">'+esc(t('archivedHint'))+'</div>':'')+(tab==='pipeline'?pipelineScopeSummary(rows,meta):'')+content;
+    const distributions={customers:['status',['prospect','active','inactive']],pipeline:['stage',stages],tasks:['status',['open','in_progress','done']],activity:['type',['note','call','email','meeting']]};
+    const [dimension,values]=distributions[tab]||[];
+    const totals=tab==='pipeline'&&hasStageTotals(rows,meta)?meta.stage_counts:null;
+    page.innerHTML=heading(t('nav.'+tab),t('description.'+tab),exportButton(resource)+createButton(tab))+filterToolbar(tab,boardToggle)+(state.params.get('archived')==='true'?'<div class="info-banner">'+esc(t('archivedHint'))+'</div>':'')+(tab==='pipeline'?pipelineScopeSummary(rows,meta):'')+(dimension&&state.params.get('archived')!=='true'?recordDistribution(rows,dimension,values,totals):'')+content;
     if(can('archive')&&['customers','pipeline','tasks'].includes(tab)){const actions=document.querySelector('.heading-actions');actions.insertAdjacentHTML('afterbegin','<button class="button button-subtle" type="button" data-toggle-archived>'+esc(state.params.get('archived')==='true'?t('activeRecords'):t('archivedRecords'))+'</button>');}
     if(['customers','pipeline','tasks'].includes(tab)){const loadId=state.loadId;getCrmController().then(controller=>{if(loadId===state.loadId)controller.decorateList({tab,resource,result,page});}).catch(error=>toast(error.message,true));}
+  }
+  function recordDistribution(rows,dimension,values,totals=null){
+    const buckets=values.map((value,index)=>({value,index,count:totals?totals[value]:rows.filter(row=>row[dimension]===value).length})).filter(bucket=>bucket.count>0);
+    if(buckets.length<2)return '';
+    const title=dimension==='status'?overviewCopy('Status distribution','状态分布'):dimension==='stage'?overviewCopy('Stage distribution','阶段分布'):overviewCopy('Activity mix','活动构成');
+    const links=buckets.map(({value,index,count})=>{
+      const scope=new URLSearchParams(state.params);
+      scope.set(dimension,value);
+      for(const key of ['page','record','record_type'])scope.delete(key);
+      return '<a href="'+attr(workspaceHash(state.tab,scope))+'" data-distribution-color="'+index+'"><span>'+esc(human(value))+'</span><strong>'+esc(overviewNumber(count))+'</strong></a>';
+    });
+    let offset=0;
+    const segments=buckets.map(({index,count})=>{
+      const shape='<rect class="record-distribution-segment" data-distribution-color="'+index+'" x="'+offset+'" width="'+count+'" height="7"></rect>';
+      offset+=count;
+      return shape;
+    });
+    return '<section class="record-distribution" aria-label="'+attr(title)+'"><div class="record-distribution-title">'+icon('analytics')+'<h2>'+esc(title)+'</h2><span>'+esc(totals?overviewCopy('All matching records','全部匹配记录'):overviewCopy('This page','当前页'))+'</span></div><svg class="record-distribution-track" viewBox="0 0 '+offset+' 7" preserveAspectRatio="none" aria-hidden="true" focusable="false">'+segments.join('')+'</svg><div class="record-distribution-legend">'+links.join('')+'</div></section>';
   }
   function renderTable(tab,rows) {
     const columns=tab==='customers'?['customer','contactName','status','country','owner','createdAt']:tab==='pipeline'?['opportunity','customer','stage','amount','expectedClose','owner']:tab==='tasks'?['title','status','priority','customer','dueDate','owner']:['subject','type','customer','actor','occurredAt'];
@@ -333,7 +394,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   }
   function renderIntake(result) {
     const resource=inboxResource(),rows=Array.isArray(result.data)?result.data:[],meta=result.meta||{total:rows.length},results=page.querySelector('[data-intake-results]');
-    results.innerHTML=rows.length?'<div class="overview-record-list intake-record-list" role="region" aria-label="'+attr(t(resource))+'">'+rows.map(row=>intakeRecord(row,resource)).join('')+'</div>'+pagination(meta):emptyState('noIntake','noIntakeDescription',state.params.has('status')||state.params.has('q')?'<button class="button" type="button" data-intake-reset>'+esc(t('clearFilters'))+'</button>':'');
+    results.innerHTML=rows.length?recordDistribution(rows,'status',intakeStatuses[resource])+'<div class="overview-record-list intake-record-list" role="region" aria-label="'+attr(t(resource))+'">'+rows.map(row=>intakeRecord(row,resource)).join('')+'</div>'+pagination(meta):emptyState('noIntake','noIntakeDescription',state.params.has('status')||state.params.has('q')?'<button class="button" type="button" data-intake-reset>'+esc(t('clearFilters'))+'</button>':'');
     results.setAttribute('aria-busy','false');
     results.inert=false;
   }

@@ -16,7 +16,17 @@
 
 ## Fast takeover snapshot
 
-- **Data Map 2026.11.29.1.** The Map route uses the measured seller reference layout with a
+- **Unified workspace 2026.11.29.2.** The signed-in modules share the seller-center chrome,
+  Arial/CJK sans-serif type, blue actions and neutral panels. Home includes Performance with the
+  existing date, source, currency, peer, ordered indicators, export, table and drill workflow.
+  Old `#analytics?view=map` dashboard URLs resolve to `#overview` with equivalent scope;
+  import and drill utility links still open independently. Opportunity, customer, task, activity
+  and intake distributions use validated response counts and label their scope. Product management
+  follows the captured Manage Products layout and uses the existing read-only catalog. Search,
+  filtering, list/grid, current-page order, page size, display fields, preview and comparison share
+  the same implementation in English, Chinese and Test mode. No database schema change.
+
+- **Historical Data Map 2026.11.29.1.** The Map route introduced the measured seller reference layout with a
   60px header, two navigation lanes, a sticky date/view/comparison toolbar, two overview groups,
   a horizontally scrollable date table, and a native 620px indicator configuration dialog. The
   GYUTRON wordmark and data contracts are retained. Overview and custom indicators have independent

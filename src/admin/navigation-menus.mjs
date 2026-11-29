@@ -1,5 +1,5 @@
 /** Authored navigation data only. Links open existing read views; no actions run here. */
-import { ANALYTICS_GROUPS, ANALYTICS_VIEWS } from './analytics-views.mjs';
+import { ANALYTICS_GROUPS, ANALYTICS_NAVIGATION_VIEWS } from './analytics-views.mjs';
 
 const group = (en, zh, entries) => Object.freeze({
   en,
@@ -18,11 +18,11 @@ export const WORKSPACE_NAVIGATION_MENUS = Object.freeze({
   analytics: menu('Data Adviser', '数据参谋', ANALYTICS_GROUPS.map(section => group(
     section.en,
     section.zh,
-    ANALYTICS_VIEWS.filter(view => view.group === section.id).map(view => [
+    ANALYTICS_NAVIGATION_VIEWS.filter(view => view.group === section.id).map(view => [
       '#analytics?view=' + encodeURIComponent(view.key), view.en, view.zh,
     ]),
   ))),
-  catalog: menu('Product catalog', '商品目录', [group('Catalog views', '目录视图', [
+  catalog: menu('Products', '商品管理', [group('Catalog views', '目录视图', [
     ['#catalog', 'Product list', '商品列表'],
     ['#catalog?mode=grid', 'Product grid', '商品网格'],
   ])]),
