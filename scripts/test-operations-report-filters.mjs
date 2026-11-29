@@ -75,4 +75,23 @@ await test('actual emitted filter submit keeps inverted dates editable without n
   inputs.from.value='';for(const handler of listeners.input)await handler({target:inputs.from});for(const handler of listeners.submit)await handler(event);assert.equal(navigations.length,2);assert.equal(navigations[1].params.has('from'),false);assert.equal(message.hidden,true);
  }}finally{for(const[key,value]of Object.entries(previous)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
 });
+await test('date shortcuts use inclusive workspace dates and retain editable custom and open-ended ranges',async()=>{
+  const {createWorkbench}=await import(moduleUrl(WORKBENCH_CLIENT));
+  const ui=createWorkbench({state:{lang:'en',timezone:'Asia/Singapore'},esc:String});
+  const end=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Singapore',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  let focused=false,submits=0;
+  const from={name:'from',focus(){focused=true;}},to={name:'to'};
+  const select={matches:s=>s==='[data-date-shortcut]'};
+  const form={elements:{namedItem:k=>({from,to})[k]},requestSubmit(){submits++;},querySelector:()=>select};
+  from.form=to.form=select.form=form;
+  for(const days of [7,30,180,360]){
+    select.value=String(days);assert.equal(ui.applyDateShortcut(select),true);
+    assert.equal(to.value,end);
+    assert.equal((Date.parse(to.value)-Date.parse(from.value))/86400000+1,days);
+    assert.match(ui.dateShortcuts(new URLSearchParams({from:from.value,to:to.value})),new RegExp('value="'+days+'" selected'));
+  }
+  select.value='custom';ui.applyDateShortcut(select);assert.ok(focused);assert.equal(submits,4);
+  from.value='';ui.applyDateShortcut(from);assert.equal(to.value,end);
+  select.value='all';ui.applyDateShortcut(select);assert.equal(from.value,'');assert.equal(to.value,'');assert.equal(submits,5);
+});
 sql.close();console.log(JSON.stringify({passed,failed:failures.length,failures,synthetic:true,network:false},null,2));if(failures.length)process.exitCode=1;

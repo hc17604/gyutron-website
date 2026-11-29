@@ -16,6 +16,20 @@
 
 ## Fast takeover snapshot
 
+- **Merchant workspace date controls 2026.11.29.11, November 29.** Analytics charts,
+  tabular history and exported results use the applied business dates. Presets cover
+  the latest 7, 30, 180 or 360 calendar days through today in the workspace time zone.
+  Custom dates include both endpoints. Date-based order queues and saved report filters
+  offer the same shortcuts and retain their open-ended and all-date options.
+  The chart renderer supports point inspection, tooltips, legend controls and record
+  drill-down after choosing the period. Embedded Overview and traffic-channel details
+  use the same date scope. The aggregate reader accepts the full retained observation set
+  and Test mode supplies a year of deterministic dated records. Previous hashed chart
+  bundles stay available to older sessions.
+  Run the Adviser, chart, Test-mode and startup checks along with the repository gates.
+  Browser examples are in the project outputs folder `gyutron-date-range-20261129`.
+  Revert the release commit and redeploy to roll back. No database migration is required.
+
 - **Merchant workspace surfaces 2026.11.29.10, November 29.** The Alibaba seller Team,
   Manage Products, assortment editor and Homepage screenshots are the references for
   panel grouping, input boundaries and data rows. Workspace lists, product cards, reports,

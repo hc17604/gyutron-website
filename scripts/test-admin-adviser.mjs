@@ -181,6 +181,30 @@ await test('native, commerce and event dimensions never silently collapse to a f
  const h=harness();try{commerceFixture(h);const selected=await adviser(h,{country:'DE',currency:'USD'});assert.equal(measured(selected,'orders').value_exact,'1');assert.equal(measured(selected,'inquiries').value_exact,'1');assert.equal(measured(selected,'paid_order_value','USD').value_exact,'30003');const missing=await adviser(h,{device:'mobile'});assert.equal(measured(missing,'orders').value_exact,null);assert.equal(measured(missing,'inquiries').value_exact,null);assert.ok(missing.coverage.missing.length>=2);const sourceOnly=await adviser(h,{source_id:'source-a'});assert.equal(measured(sourceOnly,'inquiries').value_exact,null);assert.equal(measured(sourceOnly,'orders').value_exact,'3');
  }finally{h.close();}
 });
+await test('year-scale presets read complete retained daily observations including both boundary dates',async()=>{
+ const h=harness();
+ try{
+  commerceFixture(h);
+  const from='2025-12-05',dateAt=n=>new Date(Date.parse(from+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
+  const keys=['impressions','clicks','sessions','page_views','search_impressions'],series=['self','peer_average','peer_leader'];
+  // Seed 5,400 numeric observations through the normal import path in bounded batches.
+  for(const key of keys)for(const peer of series){
+   const rows=Array.from({length:360},(_,i)=>({date:dateAt(i),metric:key,value_exact:String(i+1),series:peer,unit:'count'}));
+   const csv=metricCsv(rows);
+   await commitObservations(h.db,{source_id:'source-a',csv,sha256:sha256(csv)},owner);
+  }
+  for(const length of [7,30,180,360]){
+   const filters={view:'map',source_id:'source-a',metrics:keys.join(','),from:dateAt(360-length),to:dateAt(359)};
+   const packet=await adviser(h,filters);
+   assert.equal(packet.coverage.domains.observations.rows,length*keys.length*series.length);
+   const points=packet.charts.find(row=>row.id==='impressions-observations').series[0].points;
+   assert.equal(points.length,length);assert.equal(points[0].x,filters.from);assert.equal(points.at(-1).x,filters.to);
+   assert.equal(points.reduce((sum,row)=>sum+BigInt(row.value_exact),0n).toString(),measured(packet,'impressions').value_exact);
+   const csv=await h.api('adviser/export.csv?'+query({...filters,metric:'impressions'}));
+   assert.equal(csv.status,200);assert.equal(csv.value.trim().split(/\r?\n/).length-1,length);
+  }
+ }finally{h.close();}
+});
 await test('money drills, page counts and export rows reconstruct the exact selected metric scope',async()=>{
  const h=harness();try{commerceFixture(h);const filters={view:'trade',from:'2026-11-01',to:'2026-11-03',source_id:'source-a',currency:'USD',metric:'paid_order_value'};const summary=await adviser(h,filters),first=ok(await h.api('adviser/drill?'+query({...filters,page:1,limit:1}))),second=ok(await h.api('adviser/drill?'+query({...filters,page:2,limit:1})));assert.equal(first.meta.total,2);assert.equal(first.rows.length,1);assert.equal(second.rows.length,1);assert.notEqual(first.rows[0].id,second.rows[0].id);const exact=[...first.rows,...second.rows].reduce((n,row)=>n+BigInt(row.total_minor_exact),0n);assert.equal(exact.toString(),measured(summary,'paid_order_value','USD').value_exact);const oneCountry=ok(await h.api('adviser/drill?'+query({...filters,country:'DE'})));assert.equal(oneCountry.meta.total,1);assert.equal(oneCountry.rows[0].external_id,'A2');const exported=await h.api('adviser/export.csv?'+query({...filters,country:'DE'}));assert.equal(exported.status,200);assert.ok(exported.value.includes('A2'));assert.ok(!exported.value.includes('A1'));assert.ok(!exported.value.includes('B1'));assert.equal(exported.response.headers.get('cache-control'),'no-store, private');
  }finally{h.close();}

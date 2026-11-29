@@ -20,12 +20,69 @@ export function createWorkbench(deps){
     else control='<input'+attrs+' type="'+(options.type||'text')+'" value="'+esc(value)+'"'+(options.min!==undefined?' min="'+options.min+'"':'')+(options.max!==undefined?' max="'+options.max+'"':'')+(options.step?' step="'+options.step+'"':'')+' autocomplete="'+(options.autocomplete||'off')+'">';
     return '<div class="form-field'+(options.wide?' form-field-wide':'')+'"><label for="'+esc(id)+'">'+esc(label)+(options.required?' <span class="required" aria-hidden="true">*</span>':'')+'</label>'+control+(options.help?'<small class="form-help">'+esc(options.help)+'</small>':'')+'</div>';
   }
+  const recentDays = [7, 30, 180, 360];
+  function todayInWorkspace() {
+    const now = new Date();
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: state.timezone || 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(now);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      return now.toISOString().slice(0, 10);
+    }
+  }
+  function rangeStart(to, days) {
+    return new Date(Date.parse(to + 'T00:00:00Z') - (days - 1) * 86400000).toISOString().slice(0, 10);
+  }
+  function recentDateRange(days) {
+    const to = todayInWorkspace();
+    return {from: rangeStart(to, days), to};
+  }
+  function dateShortcuts(params) {
+    const from = params.get('from'), to = params.get('to'), today = todayInWorkspace();
+    const recent = to === today && recentDays.find(days => from === rangeStart(today, days));
+    const selected = recent || (from || to ? 'custom' : 'all');
+    const options = [
+      ['all', text('All dates','全部日期')],
+      ...recentDays.map(days => [days, text('Last ' + days + ' days','近 ' + days + ' 天')]),
+      ['custom', text('Custom range','自定义区间')]
+    ];
+    return '<label class="form-field"><span>' + esc(text('Date range','日期范围')) + '</span><select data-date-shortcut>' +
+      options.map(([value, name]) => '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + esc(name) + '</option>').join('') +
+      '</select></label>';
+  }
+  function applyDateShortcut(input) {
+    const form = input.form;
+    if (!form) return false;
+    if (input.name === 'from' || input.name === 'to') {
+      const select = form.querySelector('[data-date-shortcut]');
+      if (select) select.value = 'custom';
+      return false;
+    }
+    if (!input.matches?.('[data-date-shortcut]')) return false;
+    const from = form.elements.namedItem('from'), to = form.elements.namedItem('to');
+    if (input.value === 'custom') {
+      from.focus();
+      return true;
+    }
+    if (input.value === 'all') {
+      from.value = ''; to.value = '';
+    } else {
+      const days = Number(input.value);
+      if (!recentDays.includes(days)) return false;
+      const bounds = recentDateRange(days);
+      from.value = bounds.from; to.value = bounds.to;
+    }
+    form.requestSubmit();
+    return true;
+  }
   function table(columns,rows,render,emptyText){if(!rows.length)return empty(emptyText||l('empty'));return '<div class="table-wrap wb-record-scroll" tabindex="0" role="region" aria-label="'+esc(text('Records','记录'))+'"><table class="wb-record-table" data-record-count="'+rows.length+'"><thead><tr>'+columns.map(c=>'<th scope="col">'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((row,index)=>'<tr class="wb-record-row">'+render(row,index).map(cell=>'<td>'+((String(cell).match(/<button\b/g)||[]).length>1||/<button\b/.test(cell)&&/<a\b/.test(cell)?'<div class="table-action-group">'+cell+'</div>':cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
   const pairs=(entries)=>'<dl class="wb-properties">'+entries.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value??'—')+'</dd></div>').join('')+'</dl>';
   const message=(error)=>'<div class="error-banner" role="alert">'+esc(error?.message||error)+'</div>';
   function reportText(value){return String(value||'').split(/\r?\n/).map(line=>{if(line.startsWith('### '))return '<h3>'+esc(line.slice(4))+'</h3>';if(line.startsWith('## '))return '<h2>'+esc(line.slice(3))+'</h2>';if(line.startsWith('# '))return '<h1>'+esc(line.slice(2))+'</h1>';if(line.startsWith('- '))return '<p class="wb-report-bullet">'+esc(line.slice(2))+'</p>';return line.trim()?'<p>'+esc(line)+'</p>':'';}).join('');}
   const routeLink=(route,title)=>'<a class="text-link" href="'+esc(route.startsWith('#')?route:'#'+route)+'"><span>'+esc(title)+'</span>'+icon('arrow-up-right')+'</a>';
-  return {l,text,num,button,badge,panel,empty,field,table,pairs,message,reportText,routeLink,locale,icon};
+  return {l,text,num,button,badge,panel,empty,field,table,pairs,message,reportText,routeLink,locale,icon,dateShortcuts,applyDateShortcut,recentDays,recentDateRange};
 }
 `;
 

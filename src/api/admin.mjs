@@ -18,7 +18,7 @@ import {
 import { timingSafeEqual } from '../platform/security/hash.mjs';
 import { normalizeWorkspaceLanguage, workspaceEntryQuery } from '../admin/locale-policy.mjs';
 
-const BUILD = '2026.11.29.10';
+const BUILD = '2026.11.29.11';
 const LOGIN_COOKIE = 'gy_workspace_login';
 const READ = new Set(['GET', 'HEAD']);
 const SECURITY_HEADERS = {

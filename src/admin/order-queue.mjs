@@ -1,6 +1,6 @@
 // Browser source is emitted verbatim, including when the Worker bundle is minified.
 export const ORDER_QUEUE_CLIENT = String.raw`
-function createOrderQueue({text, esc, icon, money, date, href}) {
+function createOrderQueue({text, esc, icon, money, date, href, dateShortcuts}) {
   const filters = ['q', 'source_id', 'currency', 'country', 'from', 'to', 'fulfillment_status'];
   const stages = [
     ['all','All orders','全部订单'],
@@ -77,7 +77,7 @@ function createOrderQueue({text, esc, icon, money, date, href}) {
       '<details class="order-more" '+(['from','to','currency','fulfillment_status'].some(k=>p.has(k))?'open':'')+'><summary>'+esc(text('More filters','更多筛选'))+'</summary><div class="order-advanced">'+
       select('currency',text('Currency','币种'),text('All currencies','全部币种'),currencies.map(c=>[c,c]))+
       (!delivery(p)||active==='all'?select('fulfillment_status',text('Fulfillment','履约状态'),text('Any status','全部状态'),['unfulfilled','partial','fulfilled'].map(k=>[k,word(k)])):'')+
-      input('from','date',text('From','开始日期'))+input('to','date',text('To','结束日期'))+'</div></details>'+
+      dateShortcuts(p)+input('from','date',text('From','开始日期'))+input('to','date',text('To','结束日期'))+'</div></details>'+
       '<div class="order-filter-actions"><button class="button button-primary" type="submit">'+icon('search')+esc(text('Search','搜索'))+'</button>'+reset+'</div></form>';
   }
   function table(headers, rows) {

@@ -258,7 +258,6 @@ export const ANALYTICS_STYLES = String.raw`
 .analytics-traffic-loading{display:flex;align-items:center;gap:12px;min-height:100px;font-size:12px;color:var(--muted)}
 .analytics-traffic-chart{height:auto;min-height:320px;max-width:100%}
 .analytics-traffic-chart[data-chart-presentation=period-snapshot]{min-height:0}
-.analytics-traffic-trend [data-chart-action=apply]{display:none!important}
 .analytics-traffic-scope-state{font-size:11px;line-height:18px;color:#725b24;margin:5px 0}
 .analytics-traffic-unavailable{font-size:12px;line-height:20px;color:var(--muted);padding:16px 0;margin:0}
 .analytics-traffic-period-value{display:flex;align-items:baseline;gap:8px 14px;flex-wrap:wrap;padding:15px 0;font-size:12px}
@@ -415,23 +414,22 @@ export const ANALYTICS_STYLES = String.raw`
  border:0;background:var(--map-panel);border-radius:var(--map-radius)!important
 }
 .analytics-map-toolbar-inner{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:64px;padding:12px var(--map-gutter);min-width:0}
-.analytics-map-stat-time{display:grid;align-content:center;flex:0 0 auto;max-width:100%;color:var(--map-muted);font-size:12px;line-height:16px}
-.analytics-map-stat-time strong,.analytics-map-stat-time time{color:var(--map-text);font-weight:450;overflow-wrap:anywhere}
-.analytics-map-periods,.analytics-map-view-switch{display:inline-flex;align-items:stretch;flex-wrap:wrap;gap:0;max-width:100%;min-width:0}
-.analytics-map-periods>.button,.analytics-map-view-switch>.button,.analytics-map-periods .analytics-date-filter>summary{
+
+
+.analytics-map-view-switch{display:inline-flex;align-items:stretch;flex-wrap:wrap;gap:0;max-width:100%;min-width:0}
+.analytics-map-view-switch>.button{
  display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:32px;padding:5px 7px;
  margin:0;border:1px solid var(--map-line);background:#fff;box-shadow:none;color:var(--map-text);font-size:12px;line-height:20px;
  font-weight:450;white-space:nowrap
 }
-.analytics-map-periods>.button+.button,.analytics-map-periods>.analytics-date-filter,.analytics-map-view-switch>.button+.button{margin-inline-start:-1px}
-.analytics-map-periods>.button[aria-pressed=true],.analytics-map-view-switch>.button[aria-pressed=true],
-.analytics-map-periods .analytics-date-filter[open]>summary,.analytics-map-periods .analytics-date-filter>summary[data-active=true]{
+.analytics-map-view-switch>.button+.button{margin-inline-start:-1px}
+.analytics-map-view-switch>.button[aria-pressed=true]{
  position:relative;z-index:1;background:var(--map-wash);border-color:var(--map-accent);color:#4e15b7
 }
-.analytics-map-periods>.button:hover,.analytics-map-view-switch>.button:hover,.analytics-map-periods .analytics-date-filter>summary:hover{background:#f7f2ff}
-.analytics-map-periods .analytics-date-filter{flex:none;min-width:0}
-.analytics-map-periods .analytics-date-filter>summary{height:100%}
-.analytics-map-periods .analytics-filter-popover{inset-inline-start:auto;inset-inline-end:0;width:min(480px,calc(100vw - 32px));z-index:4;border-radius:0!important;box-shadow:0 4px 18px #25164218}
+.analytics-map-view-switch>.button:hover{background:#f7f2ff}
+
+
+
 .analytics-map-view-switch>.button .ui-icon,.analytics-map-download .ui-icon{height:13px;width:13px}
 .analytics-map-toolbar [data-analytics-action=map-peer]{
  position:relative;min-height:32px;margin:0;padding:5px 36px 5px 0;background:transparent;border:0;box-shadow:none;
@@ -661,20 +659,20 @@ export const ANALYTICS_STYLES = String.raw`
  .analytics-map-notice{margin-bottom:12px}
  .analytics-map-toolbar{position:relative;top:auto}
  .analytics-map-toolbar-inner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 8px}
- .analytics-map-stat-time{grid-area:1/1;min-width:0}
- .analytics-map-download{grid-area:1/2;justify-self:end}
- .analytics-map-periods,.analytics-map-scope{grid-column:1/-1}
- .analytics-map-periods{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
- .analytics-map-periods:has(.analytics-date-filter[open]){grid-template-columns:repeat(4,minmax(0,1fr))}
- .analytics-map-periods .analytics-date-filter{width:auto;min-width:0}
- .analytics-map-periods .analytics-date-filter[open]{grid-column:1/-1}
- .analytics-map-periods>.button,.analytics-map-periods .analytics-date-filter>summary{font-size:11px;line-height:15px;text-align:center;white-space:normal;padding-inline:3px}
+
+ .analytics-map-download{grid-column:2;justify-self:end}
+ .analytics-map-scope{grid-column:1/-1}
+
+
+
+
+
  .analytics-map-view-switch{grid-column:1;flex-wrap:nowrap}
  .analytics-map-view-switch>.button{flex:1;padding-inline:5px}
  .analytics-map-toolbar [data-analytics-action=map-peer]{grid-column:2;text-align:start;white-space:normal;font-size:11px}
- .analytics-map-periods,.analytics-map-view-switch{gap:4px}
- .analytics-map-periods>.button+.button,.analytics-map-periods>.analytics-date-filter,.analytics-map-view-switch>.button+.button{margin-inline-start:0}
- .analytics-map-periods .analytics-filter-popover,.analytics-map-scope-popover{position:static;width:100%;margin-top:5px;box-shadow:none}
+ .analytics-map-view-switch{gap:4px}
+ .analytics-map-view-switch>.button+.button{margin-inline-start:0}
+ .analytics-map-scope-popover{position:static;width:100%;margin-top:5px;box-shadow:none}
  .analytics-map-scope>summary{flex:1;max-width:none}
  .analytics-map-scope[open]{flex-wrap:wrap}
  .analytics-map-scope-popover{max-width:100%}
@@ -715,8 +713,6 @@ export const ANALYTICS_STYLES = String.raw`
 
 .overview-adviser .analytics-map-toolbar{top:var(--workspace-header-height,60px);margin-bottom:19px}
 .overview-adviser .analytics-map-toolbar-inner{gap:8px 12px}
-.overview-adviser .analytics-map-stat-time{margin-inline-end:4px}
-.overview-adviser .analytics-map-stat-time>time{font-variant-numeric:tabular-nums;font-weight:600}
 .overview-adviser .analytics-map-board .analytics-map-indicator-grid{
  grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;background:transparent
 }
@@ -997,14 +993,11 @@ export const ANALYTICS_STYLES = String.raw`
 .analytics-map-board .analytics-map-indicator-group>.analytics-kpi[data-chart-active=true]::before{
  content:"";position:absolute;inset-block-start:0;inset-inline-start:16px;width:22px;height:2px;background:var(--button-purple-deep);pointer-events:none
 }
-.analytics-content .analytics-map-periods>.button,.analytics-content .analytics-map-view-switch>.button,
-.analytics-content .analytics-map-periods .analytics-date-filter>summary{border-color:transparent;background:#f5f5f7}
-.analytics-content .analytics-map-periods>.button[aria-pressed=true],.analytics-content .analytics-map-view-switch>.button[aria-pressed=true],
-.analytics-content .analytics-map-periods .analytics-date-filter>summary[data-active=true],.analytics-content .analytics-map-periods .analytics-date-filter[open]>summary{
+.analytics-content .analytics-map-toolbar-inner>.analytics-date-filter>summary,.analytics-content .analytics-map-view-switch>.button{border-color:transparent;background:#f5f5f7}
+.analytics-content .analytics-map-view-switch>.button[aria-pressed=true],.analytics-content .analytics-map-toolbar-inner>.analytics-date-filter[open]>summary{
  border-color:#d4cae6;background:#ece7f8;color:#522ea2
 }
-.analytics-content .analytics-map-periods>.button:hover,.analytics-content .analytics-map-view-switch>.button:hover,
-.analytics-content .analytics-map-periods .analytics-date-filter>summary:hover{background:#eeedf1}
+.analytics-content .analytics-map-view-switch>.button:hover,.analytics-content .analytics-map-toolbar-inner>.analytics-date-filter>summary:hover{background:#eeedf1}
 .dialog-body>.analytics-panel:has(>.analytics-table-wrap){border:0}
 .dialog-body>.analytics-panel:has(>.analytics-table-wrap)>.analytics-panel-header{padding-inline:0;border:0}
 .analytics-export-short{display:none}
@@ -1034,8 +1027,7 @@ export const ANALYTICS_STYLES = String.raw`
  .analytics-content[data-analytics-page-view=map] dialog.analytics-indicator-config,
  .analytics-content .analytics-filter-popover,.analytics-content .analytics-currency-list{border:1px solid CanvasText}
  .analytics-content .analytics-filters-compact .analytics-filter-main>:is(.form-field,.analytics-filter-detail)>:is(select,summary),
- .analytics-content .analytics-map-periods>.button,.analytics-content .analytics-map-view-switch>.button,
- .analytics-content .analytics-map-periods .analytics-date-filter>summary{border-color:ButtonText}
+ .analytics-content .analytics-map-view-switch>.button,.analytics-content .analytics-map-toolbar-inner>.analytics-date-filter>summary{border-color:ButtonText}
  .analytics-content .analytics-indicator-band>.analytics-kpi[data-chart-active=true]::before,
  .analytics-shop-performance .analytics-kpis>.analytics-kpi[data-chart-active=true]::before,
  .analytics-map-board .analytics-map-indicator-group>.analytics-kpi[data-chart-active=true]::before{background:Highlight;forced-color-adjust:none}
@@ -1084,5 +1076,52 @@ export const ANALYTICS_STYLES = String.raw`
  .order-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:13px 0;border-top:1px solid #e8e7ec}
  .order-queue .order-table td{padding:0;border:0;min-width:0;height:auto;min-height:0;white-space:normal}.order-table td:before{display:block;content:attr(data-col);font-size:11px;color:#625e6d;margin:0 0 3px}
  .order-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.order-filters label:first-child,.order-filter-actions{grid-column:1/-1}
+}
+
+/* One range applies to the chart, history and exports. Keep the calendar local to its trigger. */
+.analytics-date-filter .analytics-range-popover{width:408px;max-width:calc(100vw - 32px);text-align:start;color:var(--ink)}
+.analytics-range-body{display:grid;grid-template-columns:104px minmax(0,1fr)}
+.analytics-range-body>.analytics-periods{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:8px 6px;background:#f7f7f9}
+.analytics-range-body>.analytics-periods>.button{min-width:0;min-height:31px;padding:4px 8px;justify-content:flex-start;border:0;background:transparent;box-shadow:none;color:var(--ink);font-weight:400;white-space:normal;text-align:start}
+.analytics-range-body>.analytics-periods>.button[aria-pressed=true]{background:var(--button-purple-light);color:var(--button-purple-deep);font-weight:600}
+.analytics-range-body>.analytics-periods>.button:hover,.analytics-calendar-day:hover{background:#f1edf9;color:var(--button-purple-deep)}
+.analytics-calendar{min-width:0;padding:0 6px 5px}
+.analytics-calendar-month{display:flex;justify-content:space-between;align-items:center;padding:0 2px;color:#fff;background:var(--button-purple-deep);margin:0 -6px 3px}
+.analytics-calendar-month strong{font-size:13px;font-weight:600}
+.analytics-month-arrow,.analytics-calendar-day{display:grid;place-items:center;min-width:0;margin:0;padding:0;box-shadow:none;border:0;background:transparent;color:inherit}
+.analytics-month-arrow{width:34px;height:34px}
+.analytics-month-arrow:hover{background:rgb(255 255 255 / .16)}
+.analytics-month-arrow .ui-icon{width:16px;height:16px}
+.analytics-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:2px;text-align:center;font-variant-numeric:tabular-nums}
+.analytics-calendar-grid>span{color:var(--muted);font-size:11px;line-height:24px}
+.analytics-calendar-day{min-height:30px;font-size:12px;line-height:1.1}
+.analytics-calendar-day[aria-pressed=true]{background:#f2eefb}
+.analytics-calendar-day[data-endpoint=true]{background:var(--button-purple-deep);color:#fff;font-weight:600}
+.analytics-calendar-day:focus-visible{outline:2px solid var(--button-purple-deep);outline-offset:-2px;box-shadow:inset 0 0 0 4px #fff}
+.analytics-month-arrow:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+.analytics-range-popover .analytics-date-fields{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px;gap:8px;border-top:1px solid var(--row-rule,#eee)}
+.analytics-date-error{color:var(--danger);padding:0 12px 8px;font-size:12px}
+.analytics-date-instruction{font-size:11px;line-height:15px;color:var(--muted);margin-inline-end:auto}
+.analytics-range-popover .analytics-filter-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.analytics-map-toolbar-inner>.analytics-date-filter{flex:0 0 auto;min-width:210px}
+.analytics-map-toolbar-inner>.analytics-date-filter>summary{font-size:12px}
+.analytics-inline-range{margin:0;min-width:0;max-width:100%}
+.analytics-traffic-trend .analytics-inline-range .analytics-date-filter{position:static;min-width:0}
+.analytics-traffic-trend .analytics-inline-range .analytics-range-popover{position:static;margin-top:4px;max-width:100%}
+@media(max-width:767px){
+ .analytics-map-toolbar-inner>.analytics-date-filter{grid-column:1/-1;min-width:0}
+ .analytics-date-filter .analytics-range-popover{position:static;max-width:100%;width:100%;margin:4px 0 0}
+ .analytics-range-body{grid-template-columns:minmax(0,1fr)}
+ .analytics-range-body>.analytics-periods{display:flex;flex-direction:row;align-items:stretch;flex-wrap:wrap;gap:2px;padding:4px}
+ .analytics-range-body>.analytics-periods>.button{min-height:40px;flex:1 0 auto;justify-content:center;padding:3px 6px}
+ .analytics-calendar-day{min-height:36px}
+ .analytics-month-arrow,.analytics-filter-popover .analytics-filter-actions .button{min-height:44px}
+ .analytics-range-popover .analytics-date-fields{padding:8px;gap:6px}
+ .analytics-range-popover input[type=date]{min-width:0;max-width:100%;padding-inline:3px}
+ .analytics-traffic-trend-heading .analytics-inline-range{width:100%;order:3}
+}
+@media(forced-colors:active){
+ .analytics-calendar-day[aria-pressed=true],.analytics-range-body .button[aria-pressed=true]{outline:1px solid Highlight;outline-offset:-1px}
+ .analytics-calendar-day[data-endpoint=true]{background:Highlight;color:HighlightText;forced-color-adjust:none}
 }
 `;
