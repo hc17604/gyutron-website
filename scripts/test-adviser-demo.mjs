@@ -27,6 +27,18 @@ const metric=(packet,key)=>packet.metrics.find(item=>item.key===key);
 const cases=[],test=(name,run)=>cases.push({name,run});
 let csv,preview;
 
+test('Shop product rows reconcile to event metrics and drill within the applied source, date, language and product',async()=>{
+ const scope={view:'shop',from:'2026-11-01',to:'2026-11-04',source_id:'native-website',locale:'en'};
+ const packet=await read(scope),rows=packet.table.rows,events={'product.viewed':'product_views','cart.added':'cart_additions','quote.requested':'quote_requests'};
+ for(const [type,key] of Object.entries(events)){
+  const subset=rows.filter(row=>row.event_type===type);assert.ok(subset.length);
+  assert.equal(subset.reduce((sum,row)=>sum+BigInt(row.count),0n).toString(),metric(packet,key).value_exact);
+  const row=subset[0],detail=await inspect({...scope,metric:key,product:row.product});assert.equal(detail.rows.reduce((sum,item)=>sum+BigInt(item.value_exact),0n).toString(),row.count);
+ }
+ assert.deepEqual((await read({...scope,device:'mobile'})).table.rows,[]);
+ assert.deepEqual((await read({...scope,source_id:'DEMO-SRC-APAC'})).table.rows,[]);
+ assert.ok((await read({...scope,event_type:'cart.added'})).table.rows.every(row=>row.event_type==='cart.added'));
+});
 test('all sixteen real view contracts are available',async()=>{for(const view of ADVISER_VIEWS){const packet=await read({view:view.key});assert.equal(packet.view,view.key);for(const key of ['filters','coverage','metrics','charts','table','definitions','capabilities'])assert.ok(key in packet,view.key+' has '+key);assert.equal(packet.capabilities.publishing,false);}});
 test('catalog retains twenty-seven custom metrics and actual derived definitions',async()=>{const catalog=plain((await workspace.api('operations/adviser/catalog')).data);assert.equal(catalog.metrics.length,27);assert.deepEqual(catalog.metrics.map(item=>item.key),ADVISER_METRICS.map(item=>item.key));assert.equal(catalog.views.length,16);assert.ok(catalog.derived_metrics.length>0);});
 test('rich default measures are calculated, not unexplained constants',async()=>{const overview=await read({view:'overview'}),drill=await inspect({view:'overview',metric:'orders'});assert.equal(metric(overview,'orders').value_exact,String(drill.meta.total));assert.ok(drill.meta.total>0);assert.ok(overview.charts.some(chart=>chart.kind==='line'&&chart.series[0].points.length===30));});

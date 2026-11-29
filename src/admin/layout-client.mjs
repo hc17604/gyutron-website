@@ -62,7 +62,7 @@ export const LAYOUT_CLIENT='const WORKSPACE_LAYOUT_ICONS='+JSON.stringify(Object
  }
  function syncRail(tab){
   if(!frame)return;
-  const compact=desktop.matches&&!railOpen,key=railOpen?previewKey:tab,menu=navigationMenu(key),docked=desktop.matches&&hasSecondary(navigationMenu(tab));
+  const compact=desktop.matches&&!railOpen&&tab!=='overview',key=railOpen?previewKey:tab,menu=navigationMenu(key),docked=desktop.matches&&hasSecondary(navigationMenu(tab));
   frame.dataset.navigationDocked=String(docked);
   frame.dataset.secondaryNavigation=String(tab==='analytics');frame.dataset.primaryCompact=String(compact);
   for(const link of sidebar?.querySelectorAll('[data-nav]')||[]){const label=link.querySelector('.nav-link-label')?.textContent?.trim();if(label){link.title=label;const count=link.querySelector('.nav-count');link.setAttribute('aria-label',label+(count&&!count.hidden&&count.textContent.trim()?' · '+count.textContent.trim():''));}const hasChildren=!link.hidden&&hasSecondary(WORKSPACE_NAVIGATION_MENUS[link.dataset.nav]);link.dataset.navPreview=String(desktop.matches&&railOpen&&key===link.dataset.nav);link.dataset.navHasChildren=String(hasChildren);if(hasChildren&&desktop.matches){link.setAttribute('aria-controls','navigation-preview');link.setAttribute('aria-expanded',String(key===link.dataset.nav));}else{link.removeAttribute('aria-controls');link.removeAttribute('aria-expanded');}}

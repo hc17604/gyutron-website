@@ -101,6 +101,79 @@ function moneyPacket(view='trade'){
 
 // Phase-three cases below execute shipped modules with eventful synthetic DOM and D1 fixtures.
 try{
+await test('delivery refund buckets reconcile across fulfilment states, table pagination and scoped order drills',async()=>{
+ const repo=sqlFixture(),demo=demoFixture();
+ try{
+  const source=(await repo.api('sources',{method:'POST',body:{name:'Refund orders',kind:'csv_generic'}})).data;
+  const insert=repo.sqlite.prepare("INSERT INTO ops_commerce_orders(id,source_id,external_id,status,fulfillment_status,country,currency,total_minor,source_created_at,created_at,updated_at) VALUES(?,?,?,?,?,?,'USD',2500,'2026-11-02T00:00:00Z','2026-11-02T00:00:00Z','2026-11-02T00:00:00Z')");
+  for(const [id,status,fulfil,country] of [['a','refunded','fulfilled','DE'],['b','refunded','partial','DE'],['c','partially_refunded','fulfilled','DE'],['d','refunded','fulfilled','NL'],['e','paid','fulfilled','DE']])insert.run(id,source.id,id,status,fulfil,country);
+  for(const [read,scope,mode] of [
+   [path=>repo.api(path),{view:'delivery',from:'2026-11-01',to:'2026-11-03',country:'DE',source_id:source.id,currency:'USD'},'live'],
+   [path=>demo.api('operations/'+path),{view:'delivery',from:'2026-07-01',to:'2026-11-04'},'demo']
+  ]){
+   const query=new URLSearchParams({...scope,page:'2',limit:'1'}),packet=(await read('adviser?'+query)).data;
+   assert.equal(packet.table.rows.length,1);
+   assert.deepEqual(packet.table.columns.map(column=>column.key),['status','fulfillment_status','count']);
+   const h=controllerHarness({answer:packet});await h.load(query);
+   for(const status of ['refunded','partially_refunded']){
+    const exact=(await read('adviser/drill?'+new URLSearchParams({...scope,metric:'orders',status}))).data;
+    if(mode==='live')assert.equal(exact.meta.total,status==='refunded'?2:1);
+    const counter=h.find('[data-refund-status='+status+'] dd'),link=h.find('[data-refund-orders='+status+']');
+    assert.ok(counter);assert.equal(counter.textContent.match(/^\d+/)[0],String(exact.meta.total));
+    if(!exact.meta.total){assert.equal(link,null);continue;}
+    const url=new URLSearchParams(link.getAttribute('href').split('?')[1]);
+    for(const [key,value] of Object.entries({...scope,status,metric:'orders',drill:'1'}))assert.equal(url.get(key),value);
+    assert.equal(url.has('page'),false);assert.equal(url.has('fulfillment_status'),false);
+    assert.ok(exact.rows.every(row=>row.status===status));
+   }
+   for(const [extra,available] of [[{source_id:'native-website'},false],[{country:'unknown-mask'},true]]){
+    const scoped=new URLSearchParams({...scope,...extra}),response=(await read('adviser?'+scoped)).data;
+    const h=controllerHarness({answer:response,lang:'zh'});await h.load(scoped);
+    assert.equal(h.find('[data-refund-orders=refunded]'),null);
+    if(available){assert.equal(h.find('[data-refund-status=refunded] dd').textContent,'0');}
+    else {assert.equal(h.find('[data-refund-status=refunded]'),null);assert.ok(h.page.textContent.includes('当前范围没有可用的订单状态数据。'));}
+   }
+  }
+ }finally{repo.close();}
+});
+await test('Shop product activity from the production SQL router reconciles per SKU and event with the exact drill rows',async()=>{
+ const repo=sqlFixture();
+ try{
+  const insert=repo.sqlite.prepare("INSERT INTO events(event_id,event_type,entity_type,entity_id,source,payload_json,created_at) VALUES(?,?,'shop_event',?,'gyutron-shop',?,'2026-11-02T05:00:00Z')");
+  for(const [id,event,sku,locale] of [['1','product.viewed','CAM-A','en'],['2','product.viewed','CAM-A','en'],['3','cart.added','CAM-A','en'],['4','quote.requested','CAM-B','zh']])insert.run(id,event,sku,JSON.stringify({locale}));
+  const scope={view:'shop',from:'2026-11-01',to:'2026-11-03',source_id:'native-website',locale:'en'};
+  const packet=(await repo.api('adviser?'+new URLSearchParams(scope))).data,rows=packet.table.rows;
+  assert.equal(rows.length,2);
+  for(const row of rows){
+   const key=row.event_type==='product.viewed'?'product_views':'cart_additions';
+   assert.equal(String(row.count),packet.metrics.find(metric=>metric.key===key).value_exact);
+   const exact=(await repo.api('adviser/drill?'+new URLSearchParams({...scope,product:row.product,metric:key}))).data;
+   assert.equal(String(exact.meta.total),String(row.count));
+  }
+  assert.equal((await repo.api('adviser?'+new URLSearchParams({...scope,device:'mobile'}))).data.table.rows.length,0);
+ }finally{repo.close();}
+});
+
+await test('Shop data links retain the applied scope and chart mode, switch to exact product events without another read and deep-link to records',async()=>{
+ for(const lang of ['en','zh']){
+  const response=viewPacket();
+  response.table={columns:[{key:'product'},{key:'event_type'},{key:'count'}],rows:[{product:'CAM A/B',event_type:'cart.added',count:'13'}],meta:{total:1}};
+  const h=controllerHarness({lang,answer:response});
+  await h.load('view=shop&from=2026-11-01&to=2026-11-03&source_id=source-a&chart_view=table');
+  const link=h.find('[data-shop-view=products]'),target=new URLSearchParams(link.getAttribute('href').split('?')[1]);
+  assert.equal(target.get('source_id'),'source-a');assert.equal(target.get('chart_view'),'table');assert.equal(target.get('shop_view'),'products');
+  const reads=h.requests.length;link.focus();await h.load(target);
+  assert.equal(h.requests.length,reads);assert.equal(h.find('[data-shop-view=products]').getAttribute('aria-current'),'page');assert.equal(document.activeElement,h.find('[data-shop-view=products]'));
+  assert.equal(h.find('.analytics-shop-performance .analytics-main-chart-panel'),null);assert.ok(h.find('.analytics-shop-performance').textContent.includes('CAM A/B'));
+  await fire(h.find('.analytics-shop-performance [data-analytics-action=table-drill]'));const drill=h.navigations.at(-1).params;
+  assert.equal(drill.get('metric'),'cart_additions');assert.equal(drill.get('product'),'CAM A/B');assert.equal(drill.get('source_id'),'source-a');
+  const back=new URLSearchParams(h.find('[data-shop-view=store]').getAttribute('href').split('?')[1]);await h.load(back);
+  assert.equal(h.requests.length,reads);assert.ok(h.find('[data-analytics-history]'));
+  h.controller.destroy();
+  const fresh=controllerHarness({lang,answer:response});await fresh.load(target);assert.ok(fresh.find('[data-shop-view=products][aria-current=page]'));assert.ok(fresh.requests.every(r=>!r.path.includes('shop_view')));fresh.controller.destroy();
+ }
+});
+
 await test('Test-mode exact-period visitors and peer observations share one complete bucket, precise totals and distinct source drill',async()=>{
  const demo=demoFixture(),query=new URLSearchParams({view:'visitors',source_id:'DEMO-SRC-APAC',from:'2026-10-06',to:'2026-11-04',compare:'peer_average'}),packet=(await demo.api('operations/adviser?'+query)).data,metric=packet.metrics.find(metric=>metric.key==='visitors'),chart=packet.charts.find(chart=>chart.id==='visitors');assert.equal(metric.value_exact,'4110');assert.equal(metric.comparison.value_exact,'3630');assert.ok(chart);assert.deepEqual(chart.series.map(series=>series.key),['self','peer_average']);for(const[series,value]of chart.series.map((series,index)=>[series,index?'3630':'4110'])){assert.equal(series.points.length,1);const point=series.points[0];assert.equal(point.x,'2026-10-06 – 2026-11-04');assert.equal(point.value_exact,value);assert.equal(point.drill.series||'self',series.key);assert.equal(point.drill.bucket_from,'2026-10-06');assert.equal(point.drill.bucket_to,'2026-11-04');const drilled=(await demo.api('operations/adviser/drill?'+new URLSearchParams(point.drill))).data;assert.equal(drilled.rows.length,1);assert.equal(drilled.rows[0].value_exact,value);assert.equal(drilled.rows[0].series,series.key);}for(const lang of ['en','zh']){const h=controllerHarness({lang,answer:packet});await h.load(query.toString());const snapshot=h.page.querySelector('[data-chart-slot=visitors]');assert.equal(snapshot.querySelector('canvas'),null);assert.equal(snapshot.querySelectorAll('.adviser-snapshot-value').length,2);const values=snapshot.querySelectorAll('.adviser-snapshot-value');assert.deepEqual(values.map(row=>row.querySelector('strong').textContent),['4,110','3,630']);await fire(values[1].querySelector('[data-chart-action=drill]'));assert.equal(h.navigations.at(-1).params.get('series'),'peer_average');assert.equal(h.navigations.at(-1).params.get('bucket_to'),'2026-11-04');h.controller.destroy();}
 });

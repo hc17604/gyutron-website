@@ -26,4 +26,22 @@ await test('sort and amount/date filters use allowlisted SQL',async()=>{assert.e
 await test('contact changes produce before/after audit records',async()=>{const rows=sqlite.prepare("SELECT metadata_json FROM crm_audit WHERE entity_type='contacts'").all();assert.ok(rows.length>=4);assert.ok(rows.some(r=>JSON.parse(r.metadata_json).before?.name==='Bob'));assert.equal(sqlite.prepare('PRAGMA foreign_key_check').all().length,0);});
 await test('primary contacts appear and are searchable in the real customer list',async()=>{const result=await listWorkspaceRecords(db,'customers',{q:'Alice',with_contacts:'true'},owner);assert.equal(result.data[0].public_id,customer.public_id);assert.equal(result.data[0].primary_contact_name,'Alice');assert.equal(result.data[0].contacts_count,2);});
 await test('created date filters respect the workspace business timezone',async()=>{const boundary=await createWorkspaceRecord(db,'customers',{name:'Timezone boundary fixture'},owner);sqlite.prepare('UPDATE crm_customers SET created_at=? WHERE public_id=?').run('2026-11-02T16:30:00.000Z',boundary.public_id);const filters={q:'Timezone boundary',created_from:'2026-11-03',created_to:'2026-11-03'};assert.equal((await listWorkspaceRecords(db,'customers',{...filters,_timeZone:'Asia/Singapore'},owner)).data.length,1);assert.equal((await listWorkspaceRecords(db,'customers',{...filters,_timeZone:'UTC'},owner)).data.length,0);});
+await test('customer countries come from the complete filtered list and website search composes with the country',async()=>{
+ for(const [index,country,status] of [[0,'Japan','active'],[1,'Japan','active'],[2,'Singapore','active'],[3,'France','inactive']]){
+  await createWorkspaceRecord(db,'customers',{name:'Country filter '+index,website:'https://region'+index+'.example',country,status},owner);
+ }
+ const filters={with_contacts:'true',q:'Country filter',status:'active',limit:1,sort:'name',dir:'asc'};
+ const first=await listWorkspaceRecords(db,'customers',filters,viewer);
+ assert.equal(first.data.length,1);assert.equal(first.meta.total,3);
+ assert.deepEqual(first.meta.country_options,['Japan','Singapore']);
+ const jp=await listWorkspaceRecords(db,'customers',{...filters,country:'Japan',page:'2'},viewer);
+ assert.equal(jp.meta.total,2);assert.equal(jp.data[0].name,'Country filter 1');
+ assert.deepEqual(jp.meta.country_options,first.meta.country_options);
+ const website=await listWorkspaceRecords(db,'customers',{...filters,country:'Singapore',q:'region2.example'},viewer);
+ assert.equal(website.meta.total,1);assert.equal(website.data[0].country,'Singapore');
+ const empty=await listWorkspaceRecords(db,'customers',{...filters,country:'France'},viewer);
+ assert.equal(empty.meta.total,0);assert.deepEqual(empty.meta.country_options,first.meta.country_options);
+ const view=await api('views',{method:'POST',body:{name:'Japan region',resource:'customers',config:{filters:{country:'Japan',status:'active'}}}});
+ assert.equal(view.data.config.filters.country,'Japan');
+});
 process.stdout.write(JSON.stringify({passed,failed:0})+'\n');

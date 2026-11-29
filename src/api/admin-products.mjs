@@ -6,6 +6,7 @@ import { rateLimit } from '../platform/security/ratelimit.mjs';
 
 const PREFIX = '/admin/api/catalog';
 const CAPABILITIES = Object.freeze({ read: true, write: false, publish: false, inventory: false });
+const SEARCH_COLUMNS = { name: 'title', product_id: 'id', model: 'model' };
 const fail = (code, message, fields, status = 422) => { throw new WorkspaceError(status, code, message, fields); };
 function json(request, value, status = 200, headers = {}) {
   const response = workspaceJson(value, status, headers);
@@ -31,7 +32,7 @@ export async function handleAdminProducts(request, env, principal, url = new URL
     if (!throttle.ok) return json(request, { error: { code: 'RATE_LIMITED', message: 'Please wait before trying again.' } }, 429, { 'retry-after': String(throttle.retryAfter || 60) });
     const path = url.pathname.slice(PREFIX.length).split('/').filter(Boolean).map(decodeURIComponent);
     if (path.length > 1) fail('NOT_FOUND', 'This catalogue route could not be found.', null, 404);
-    const allowed = path.length ? ['locale'] : ['q', 'category', 'page', 'limit', 'locale'];
+    const allowed = path.length ? ['locale'] : ['q', 'category', 'page', 'limit', 'locale', ...Object.keys(SEARCH_COLUMNS)];
     for (const key of url.searchParams.keys()) if (!allowed.includes(key) || url.searchParams.getAll(key).length !== 1) {
       fail('INVALID_FILTER', 'Use supported catalogue filters.', { [key]: 'This query option is not supported.' });
     }
@@ -50,12 +51,22 @@ export async function handleAdminProducts(request, env, principal, url = new URL
     }
     const q = (url.searchParams.get('q') || '').trim();
     if (q.length > 200) fail('INVALID_SEARCH', 'Use at most 200 characters for the search.', { q: 'Use at most 200 characters.' });
+    const fields = {};
+    for (const key of Object.keys(SEARCH_COLUMNS)) {
+      const value = (url.searchParams.get(key) || '').trim();
+      if (value.length > 200) fail('INVALID_SEARCH', 'Use at most 200 characters per search field.', { [key]: 'Use at most 200 characters.' });
+      if (value) fields[key] = value;
+    }
+    const filters = Object.entries(fields).map(([key, value]) => [SEARCH_COLUMNS[key], value.toLowerCase()]);
     const category = url.searchParams.get('category') || '';
     if (category && !catalogue.categories.some(row => row.id === category)) fail('INVALID_CATEGORY', 'Choose a category in the current catalogue.', { category: 'This category is unavailable.' });
     const page = integer(url.searchParams, 'page', 1, 100000), limit = integer(url.searchParams, 'limit', 25, 100), needle = q.toLowerCase();
-    const products = catalogueProducts.filter(row => (!category || row.category === category) && (!needle || [row.model, row.title, row.short_description, row.category, row.category_title, ...row.tags].some(value => String(value || '').toLowerCase().includes(needle))));
+    const contains = (value, part) => String(value || '').toLowerCase().includes(part);
+    const products = catalogueProducts.filter(row => (!category || row.category === category)
+      && filters.every(([column, part]) => contains(row[column], part))
+      && (!needle || [row.id, row.model, row.title, row.short_description, row.category, row.category_title, ...row.tags, ...Object.entries(row.specs || {}).flat()].some(value => contains(value, needle))));
     const total = products.length;
-    return json(request, { data: products.slice((page - 1) * limit, page * limit), meta: { ...source, total, page, limit, pages: Math.ceil(total / limit), q, category }, capabilities: CAPABILITIES });
+    return json(request, { data: products.slice((page - 1) * limit, page * limit), meta: { ...source, total, page, limit, pages: Math.ceil(total / limit), q, category, ...fields }, capabilities: CAPABILITIES });
   } catch (error) {
     if (error instanceof WorkspaceError) return json(request, { error: { code: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) } }, error.status);
     if (error instanceof URIError) return json(request, { error: { code: 'INVALID_PATH', message: 'Use a valid product address.' } }, 400);

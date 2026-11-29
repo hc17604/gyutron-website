@@ -59,6 +59,49 @@ try {
     assert.equal((await api('?page=100000')).packet.data.length, 0);
     assert.equal((await api('?q=' + encodeURIComponent('客户'.repeat(100)))).response.status, 200);
   });
+  await test('dedicated product filters use the right fields and compose before pagination in Live and Test mode', async () => {
+    const { createDemoWorkspace } = await import('data:text/javascript;base64,' + Buffer.from(DEMO_CLIENT).toString('base64'));
+    const demo = createDemoWorkspace();
+    const readLive = async params => (await api('?' + params)).packet;
+    const readDemo = async params => demo.api('catalog?' + params);
+    for (const read of [readLive, readDemo]) {
+      const { data: rows } = await read('limit=100');
+      const row = rows[0];
+      const productQuery = new URLSearchParams({
+        name: ' ' + row.title.toUpperCase() + ' ',
+        product_id: row.id.toUpperCase(),
+        model: row.model.toLowerCase(),
+        category: row.category,
+        limit: '1'
+      });
+      const found = await read(productQuery);
+      assert.equal(found.meta.total, 1);
+      assert.equal(found.data[0].id, row.id);
+      productQuery.set('page', '2');
+      assert.equal((await read(productQuery)).data.length, 0);
+      productQuery.set('model', 'no-matching-model');
+      assert.equal((await read(productQuery)).meta.total, 0);
+      assert.equal((await read(new URLSearchParams({ product_id: 'no-matching-product-id' }))).meta.total, 0);
+    }
+    for (const key of ['name', 'product_id', 'model']) {
+      assert.equal((await api('?' + key + '=' + 'a'.repeat(201))).packet.error.code, 'INVALID_SEARCH');
+      await assert.rejects(() => demo.api('catalog?' + key + '=' + 'a'.repeat(201)), error => error.status === 422);
+    }
+  });
+  await test('broad search matches visible IDs and specification labels and values in both modes', async () => {
+    const { createDemoWorkspace } = await import('data:text/javascript;base64,' + Buffer.from(DEMO_CLIENT).toString('base64'));
+    const demo = createDemoWorkspace();
+    for (const read of [async q => (await api('?' + q)).packet, async q => demo.api('catalog?' + q)]) {
+      const { data: rows } = await read('limit=100');
+      const row = rows.find(product => product.id !== product.model.toLowerCase()) || rows[0];
+      const entries = Object.entries(row.specs);
+      const [label, value] = entries.find(([key]) => key === 'Display' || key === 'Demo signal');
+      for (const term of [row.id, label, value]) {
+        const result = await read(new URLSearchParams({ q: term.toUpperCase(), product_id: row.id, limit: '100' }));
+        assert.ok(result.data.some(product => product.id === row.id), term);
+      }
+    }
+  });
   await test('details return the same source row and do not invent a public product, price or inventory link', async () => {
     const row = (await api('?limit=1')).packet.data[0], detail = (await api('/' + encodeURIComponent(row.id))).packet;
     assert.deepEqual(detail.data, row); assert.equal(detail.data.shop_url, null); assert.equal(detail.data.shop_sku, null);

@@ -12,8 +12,8 @@ export const RESOURCES = Object.freeze({
   customers: {
     table: 'crm_customers', prefix: 'CUS', mutable: true,
     columns: ['public_id', 'name', 'contact_name', 'email', 'phone', 'country', 'industry', 'website', 'status', 'owner_id', 'notes', 'version', 'archived_at', 'created_at', 'updated_at'],
-    search: ['name', 'contact_name', 'email', 'country', 'industry'],
-    filters: ['status', 'owner_id'],
+    search: ['name', 'website', 'contact_name', 'email', 'country', 'industry'],
+    filters: ['status', 'owner_id', 'country'],
     fields: {
       name: text(200, { required: true }), contact_name: text(200), email: text(320, { email: true }),
       phone: text(80), country: text(100), industry: text(150), website: text(500, { url: true }),

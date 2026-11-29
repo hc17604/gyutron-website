@@ -16,6 +16,33 @@
 
 ## Fast takeover snapshot
 
+- **Seller workspace candidate 2026.11.29.5, held for page acceptance.** The reference snapshot on
+  `origin/main` and the production response on November 29 both identify the .4 release. The local
+  candidate is available in isolated Test mode at `http://127.0.0.1:8815/admin?test=1` on the
+  review workstation. No schema migration. Keep production promotion separate from local QA.
+- **Home, Catalog and CRM.** Home preserves focus and the existing Performance chart on worklist
+  switches, links each metric to matching records, gives local read failures a retry, and defers
+  catalogue thumbnails until visible. Catalog composes product name, ID, model, full-text and
+  category before pagination. Search includes IDs and displayed specifications. Customer country
+  facets cover the filtered dataset independent of pagination, saved views and CSV retain the
+  selected scope, and company website is searchable. Live and synthetic data paths are paired.
+- **Data Adviser.** Seven table-oriented views bring details ahead of the chart. Shop switches
+  between store performance and product events within the same view, with scoped SKU drill and
+  return. Delivery now separates fully and partly refunded order counts and opens the exact order
+  population for each status. A source lacking order coverage stays unavailable. Coherent brand,
+  information, success and warning colors are shared across the workspace.
+  Outside market benchmarks, seller dispute and arbitration measures, listing publication, and
+  advertising execution still have coverage gaps.
+- **Screenshot and interaction evidence.** Under the workspace outputs directory,
+  `gyutron-seller-review-20261129/复审图库.html` pairs reachable references with the new visuals.
+  There are 37 independent default routes, 37 full-page images, 37 internal scroll captures
+  and 61 first-viewport images. The 30 side-by-side pairs include partial analogues.
+  The customer-list reference was captured from Customers / Customer List; Alibaba Deliver
+  Analysis concerns disputes and refunds and is only a partial analogue of GYUTRON fulfilment.
+  The 90 percent per-page acceptance and full feature parity are unverified. Continue with the
+  source-side inventory, then validate permissions, equivalent actions and local/production
+  parity before promoting. For a future deployed regression, revert this candidate's changes.
+
 - **Workspace text selection 2026.11.29.4.** The admin selection highlight now uses the same
   purple hue across the main workspace, login and the legacy order/event screens.
 

@@ -216,17 +216,20 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(dialog.open){if(dialog.dataset.busy==='true'){toast(busyMessage());history.replaceState(null,'',state.renderedHash||'#overview');return;}if(!await canDiscardDialog()){history.replaceState(null,'',state.renderedHash||'#overview');return;}dialog.dataset.routeClosing='true';dialog.close();state.modal=null;}
     if(request!==routeSequence)return;
     const previousTab=state.tab,previousParams=state.params;
-    for(const controller of Object.values(extensionControllers))controller.deactivate?.();
     const requested=readWorkspaceHash(location.hash);
     const destination=requested.tab==='analytics'&&requested.params.get('view')==='map'?workspaceHash(requested.tab,requested.params):location.hash;
     const accepted=destination===location.hash?requested:readWorkspaceHash(destination);
+    const overviewReady=previousTab==='overview'&&accepted.tab==='overview'&&state.pageData&&page.getAttribute('aria-busy')==='false'&&page.querySelector('[data-overview-adviser]');
+    const localOverviewChange=overviewReady&&previousParams.toString()!==accepted.params.toString()&&overviewAdviserScope(previousParams)===overviewAdviserScope(accepted.params);
+    if(!localOverviewChange)for(const controller of Object.values(extensionControllers))controller.deactivate?.();
     if(destination!==location.hash)history.replaceState(null,'',destination);
     state.renderedHash=destination;
     state.tab=['overview','customers','pipeline','quotes','tasks','inbox','activity','audit','settings',...extensionTabs].includes(accepted.tab)?accepted.tab:'overview';
     state.params=accepted.params;
     const updateIndicators=state.tab==='overview'&&previousTab==='overview'&&previousParams.toString()!==state.params.toString()&&['work','metrics','record','record_type'].every(key=>previousParams.get(key)===state.params.get(key));
     document.querySelectorAll('[data-nav]').forEach((el)=>{if(el.dataset.nav===state.tab)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-    document.body.dataset.workspaceTab=state.tab;document.body.dataset.workspaceRoute=destination||'#overview';document.getElementById('breadcrumb-current').textContent=t('nav.'+state.tab); document.title=t('nav.'+state.tab)+' · GYUTRON Workspace'; closeSidebar(); const record=state.params.get('record');const resource=state.params.get('record_type') || (state.tab==='inbox'?'intake/'+(state.params.get('resource') || 'leads'):schema[state.tab]?.resource);const routeHash=location.hash,routeFocus=document.activeElement,changedModule=previousTab!==state.tab;const pendingPage=updateIndicators&&page.getAttribute('aria-busy')==='false'&&page.querySelector('[data-overview-adviser]')?loadOverviewAdviser(state.loadId):loadPage();const expectedLoadId=state.loadId;pendingPage.then(()=>{if(state.loadId!==expectedLoadId||location.hash!==routeHash)return;if(changedModule&&request===routeSequence){const active=document.activeElement;if(!active||active===routeFocus||active===document.body||!active.isConnected){window.scrollTo?.({top:0,left:0,behavior:'instant'});document.getElementById('workspace-main')?.focus?.({preventScroll:true});}}if(record&&resource)openRecord(resource,record,true);});
+    document.body.dataset.workspaceTab=state.tab;document.body.dataset.workspaceRoute=destination||'#overview';document.getElementById('breadcrumb-current').textContent=t('nav.'+state.tab); document.title=t('nav.'+state.tab)+' · GYUTRON Workspace'; closeSidebar(); const record=state.params.get('record');const resource=state.params.get('record_type') || (state.tab==='inbox'?'intake/'+(state.params.get('resource') || 'leads'):schema[state.tab]?.resource);const routeHash=location.hash,routeFocus=document.activeElement,changedModule=previousTab!==state.tab;if(overviewReady&&(localOverviewChange||updateIndicators))syncOverviewLinks();
+    const pendingPage=localOverviewChange?updateOverviewSections(previousParams):updateIndicators&&overviewReady?loadOverviewAdviser(state.loadId):loadPage();const expectedLoadId=state.loadId;pendingPage.then(()=>{if(state.loadId!==expectedLoadId||location.hash!==routeHash)return;if(changedModule&&request===routeSequence){const active=document.activeElement;if(!active||active===routeFocus||active===document.body||!active.isConnected){window.scrollTo?.({top:0,left:0,behavior:'instant'});document.getElementById('workspace-main')?.focus?.({preventScroll:true});}}if(record&&resource)openRecord(resource,record,true);});
   }
   function navigate(tab,params) { const target=workspaceHash(tab,params); if(location.hash===target)route();else location.hash=target; }
   function inboxActionParams() {
@@ -263,8 +266,8 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     }catch(error){if(error.name==='AbortError'||id!==state.loadId)return;page.setAttribute('aria-busy','false');const message=emptyState('errorTitle','', '<div class="error-banner" role="alert">'+esc(error.message)+'</div>'+(error.status===401?'<a class="button button-primary" href="/admin">'+esc(t('signIn'))+'</a>':'<button class="button" data-refresh type="button">'+esc(t('retry'))+'</button>')+(state.params.size>0&&(error.status===422||(error.status===404&&state.params.has('view_id')))?'<button class="button" type="button" data-clear-filters>'+esc(t(error.status===404?'resetView':'clearFilters'))+'</button>':''));const inboxResults=state.tab==='inbox'&&page.querySelector('[data-intake-results]');if(inboxResults){inboxResults.innerHTML=message;inboxResults.inert=false;inboxResults.setAttribute('aria-busy','false');}else page.innerHTML=heading(t('nav.'+state.tab),t('description.'+state.tab))+'<div class="data-panel">'+message+'</div>';}
   }
   async function loadOverviewAdviser(id){
-    const host=page.querySelector('[data-overview-adviser]'),hash=location.hash;
-    const current=()=>id===state.loadId&&state.tab==='overview'&&hash===location.hash&&page.querySelector('[data-overview-adviser]')===host;
+    const host=page.querySelector('[data-overview-adviser]'),scope=overviewAdviserScope(state.params);
+    const current=()=>{const route=readWorkspaceHash(location.hash);return id===state.loadId&&state.tab==='overview'&&route.tab==='overview'&&scope===overviewAdviserScope(route.params)&&page.querySelector('[data-overview-adviser]')===host;};
     if(!host)return;
     host.setAttribute('aria-busy','true');
     try{
@@ -278,6 +281,38 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     }catch(error){
       if(current()&&error.name!=='AbortError')host.innerHTML='<p class="error-banner" role="alert">'+esc(overviewCopy('Operating trends could not be loaded.','经营趋势暂时无法加载。'))+'</p><button class="button" data-refresh type="button">'+esc(t('retry'))+'</button>';
     }finally{if(current())host.setAttribute('aria-busy','false');}
+  }
+  function overviewAdviserScope(params){
+    const scope=new URLSearchParams(params);
+    scope.delete('work');scope.delete('metrics');scope.sort();
+    return scope.toString();
+  }
+  function syncOverviewLinks(){
+    for(const tab of page.querySelectorAll('[data-overview-work]'))tab.setAttribute('href',overviewHash('work',tab.dataset.overviewWork));
+    for(const tab of page.querySelectorAll('[data-overview-metrics]'))tab.setAttribute('href',overviewHash('metrics',tab.dataset.overviewMetrics));
+    for(const link of page.querySelectorAll('[data-overview-adviser] a[href^="#overview?"]')){
+      const target=readWorkspaceHash(link.getAttribute('href')).params;
+      for(const key of ['work','metrics']){if(state.params.has(key))target.set(key,state.params.get(key));else target.delete(key);}
+      link.setAttribute('href','#overview?'+target);
+    }
+  }
+  async function updateOverviewSections(previous){
+    if(previous.get('metrics')!==state.params.get('metrics')){
+      const group=overviewMetricGroup(),grid=page.querySelector('.overview-metric-grid');
+      grid.dataset.metricGroup=group;
+      grid.innerHTML=overviewMetricCards(state.pageData,group);
+      for(const tab of page.querySelectorAll('[data-overview-metrics]'))tab.setAttribute('aria-current',String(tab.dataset.overviewMetrics===group));
+    }
+    if(previous.get('work')===state.params.get('work'))return;
+    const work=overviewWork(),all=page.querySelector('.overview-workbench-head .text-link');
+    all.setAttribute('href',overviewWorkHref(work));
+    all.innerHTML=esc(work==='tasks'?t('allTaskRecords'):t('viewAll'))+icon('arrow-right');
+    for(const tab of page.querySelectorAll('[data-overview-work]')){
+      const selected=tab.dataset.overviewWork===work;
+      tab.setAttribute('aria-current',String(selected));
+      if(selected)tab.setAttribute('aria-controls','overview-workbench-panel');else tab.removeAttribute('aria-controls');
+    }
+    await loadOverviewWorkbench(state.pageData,state.loadId,work);
   }
   const overviewCopy=(en,zh)=>state.lang==='zh'?zh:en;
   const overviewNumber=value=>Number.isSafeInteger(value)&&value>=0?new Intl.NumberFormat(localeCode()).format(value):'—';
@@ -297,27 +332,154 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     return '<article class="overview-record" data-record-kind="'+attr(work)+'"><div class="overview-record-main"><div class="overview-record-title">'+title+'</div><div class="overview-record-summary">'+summary+'</div></div><div class="overview-record-meta">'+meta+'</div><div class="overview-record-date">'+when+'</div><div class="overview-record-actions">'+actions+'</div></article>';
   }
   function overviewWorkbenchContent(rows,total,work){const numericTotal=Number.isSafeInteger(total)&&total>=rows.length?total:undefined;return '<div class="overview-workbench-scope" role="status">'+esc(overviewCopy('Showing ','显示 '))+overviewNumber(rows.length)+(numericTotal!==undefined?' / '+overviewNumber(numericTotal):'')+' '+esc(work==='tasks'?overviewCopy('open tasks · earliest due first','条未完成任务 · 按截止日期排序'):work==='rfqs'||work==='leads'?overviewCopy('new requests','条待处理请求'):t('results'))+'</div>'+(rows.length?'<div class="overview-record-list">'+rows.map(row=>overviewRecord(row,work)).join('')+'</div>':'<div class="empty-state empty-state-compact overview-workbench-state"><p>'+esc(work==='tasks'?overviewCopy('No open tasks','暂无未完成任务'):overviewCopy('No records in this worklist','此清单暂无记录'))+'</p><a class="text-link" href="'+attr(overviewWorkHref(work))+'">'+esc(t('viewAll'))+'</a></div>');}
+  const overviewMetricTones={customers:'brand',pipeline:'work',tasks:'attention',inbox:'incoming',rfqs:'incoming',leads:'incoming',support:'attention',won:'success'};
+
+  function overviewInsights(data){
+    const counts=data.counts||{},requests=overviewIntake(data,'rfqs');
+    const oldestDue=(Array.isArray(data.upcomingTasks)?data.upcomingTasks:[]).filter(isOverdue).map(row=>row.due_date).sort()[0];
+    const daysLate=oldestDue?(Date.parse(localToday())-Date.parse(oldestDue))/86400000:0;
+    const overdueDetail=daysLate>0?overviewCopy(daysLate+' '+(daysLate===1?'day':'days')+' overdue','已逾期 '+daysLate+' 天'):overviewCopy('Needs attention','需要跟进');
+    const intakeDetail=requests?.total?overviewCopy('Of '+overviewNumber(requests.total)+' requests','共 '+overviewNumber(requests.total)+' 条请求'):overviewCopy('Awaiting review','待查看');
+    const stageCounts=Array.isArray(data.pipeline)?stages.filter(stage=>stage!=='won'&&stage!=='lost').map(stage=>({stage,count:overviewStageCount(data.pipeline,stage)})):[];
+    const topStage=stageCounts.reduce((best,item)=>item.count>(best?.count||0)?item:best,null);
+    const pipelineDetail=topStage?human(topStage.stage)+' · '+overviewNumber(topStage.count):overviewCopy('In progress','跟进中');
+    const priorities=[
+      {name:t('overdueTasks'),value:counts.overdue_tasks,icon:'clock',tone:'attention',status:overdueDetail,quiet:overviewCopy('None overdue','无逾期'),href:'#tasks?overdue=true',action:overviewCopy('Review overdue tasks','查看逾期任务')},
+      {name:overviewCopy('New quote requests','新报价请求'),value:requests?.fresh,icon:'file-text',tone:'incoming',status:intakeDetail,quiet:overviewCopy('No new requests','暂无新请求'),href:overviewWorkHref('rfqs'),action:overviewCopy('Open quote requests','进入报价请求')},
+      {name:t('openOpportunities'),value:counts.open_opportunities,icon:'pipeline',tone:'work',status:pipelineDetail,quiet:overviewCopy('No open deals','暂无开放商机'),href:overviewWorkHref('pipeline'),action:overviewCopy('Review pipeline','查看销售管道')},
+    ];
+    const cards=priorities.map(item=>{
+      const known=Number.isSafeInteger(item.value)&&item.value>=0;
+      const tone=known&&item.value>0?item.tone:'quiet';
+      const status=known?(item.value>0?item.status:item.quiet):overviewCopy('Unavailable','暂不可用');
+      return '<a class="overview-insight-card" data-overview-tone="'+tone+'" href="'+attr(item.href)+'"><span class="overview-insight-icon" aria-hidden="true">'+icon(item.icon)+'</span><h3>'+esc(item.name)+'</h3><strong class="overview-insight-value">'+overviewNumber(item.value)+'</strong><span class="overview-insight-status">'+esc(status)+'</span><span class="overview-insight-action">'+esc(item.action)+icon('arrow-right')+'</span></a>';
+    }).join('');
+    return '<section class="panel overview-insights" aria-labelledby="overview-insights-title"><div class="overview-side-heading"><h2 id="overview-insights-title">'+esc(overviewCopy('Operational priorities','经营待办'))+'</h2><button type="button" class="text-link" data-overview-jump aria-controls="overview-adviser">'+esc(overviewCopy('Performance','经营表现'))+icon('chevron-down')+'</button></div><div class="overview-insight-grid">'+cards+'</div></section>';
+  }
+
+  function overviewProfile(){
+    const principal=state.principal||{},name=principal.name||principal.email||overviewCopy('Workspace user','工作区用户');
+    const initials=[...name].slice(0,2).join('').toLocaleUpperCase(localeCode());
+    return '<section class="panel overview-profile" aria-label="'+attr(overviewCopy('Workspace profile','工作区身份'))+'"><div class="overview-profile-identity"><span class="overview-profile-avatar" aria-hidden="true">'+esc(initials)+'</span><div><h2 class="overview-profile-name">'+esc(name)+'</h2>'+(principal.role?'<span class="overview-profile-role">'+esc(t('role.'+principal.role))+'</span>':'')+'</div></div><div class="overview-profile-links"><a class="text-link" href="#settings">'+esc(t('nav.settings'))+icon('arrow-right')+'</a></div></section>';
+  }
+
+  function overviewPriorities(data){
+    const available=Array.isArray(data.upcomingTasks),tasks=available?data.upcomingTasks.slice(0,3):[];
+    const list=tasks.length?'<ul class="overview-priority-list">'+tasks.map(row=>'<li class="overview-priority-row">'+recordButton('tasks',row,row.title)+'<div class="overview-priority-meta'+(isOverdue(row)?' due-overdue':'')+'">'+(row.due_date?overviewTime(row.due_date,isOverdue(row)?t('overdue'):t('dueDate')):'<span>'+esc(overviewCopy('No due date','未设截止日期'))+'</span>')+badge(row.priority)+'</div></li>').join('')+'</ul>':'<p class="section-note">'+esc(available?overviewCopy('No open tasks','暂无未完成任务'):overviewCopy('Task records unavailable','任务记录暂不可用'))+'</p>';
+    return '<section class="panel overview-priorities" aria-labelledby="overview-priorities-title"><div class="overview-side-heading"><h2 id="overview-priorities-title">'+esc(overviewCopy('Task queue','待办任务'))+'</h2>'+viewLink('tasks')+'</div>'+list+'</section>';
+  }
+
+  async function loadOverviewCatalogue(loadId,signal){
+    const target=page.querySelector('[data-overview-catalogue]');
+    if(!target||!signal||signal.aborted)return;
+    const current=()=>loadId===state.loadId&&state.tab==='overview'&&!signal.aborted&&target.isConnected;
+    try{
+      if(typeof IntersectionObserver==='function')await new Promise(resolve=>{
+        const watcher=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))finish();},{rootMargin:'240px'});
+        function finish(){watcher.disconnect();signal.removeEventListener('abort',finish);resolve();}
+        signal.addEventListener('abort',finish,{once:true});
+        watcher.observe(target);
+      });
+      if(!current())return;
+      const result=await api('catalog?page=1&limit=6&locale='+state.lang,{signal});
+      if(!current())return;
+      if(!Array.isArray(result.data))throw new Error('Invalid catalogue response');
+      const products=result.data.filter(row=>row?.id&&(row.title||row.model)).slice(0,6);
+      if(!products.length){
+        target.innerHTML='<p class="section-note">'+esc(overviewCopy('No products in the catalogue','目录暂无商品'))+'</p>';
+        return;
+      }
+      const items=products.map(row=>{
+        const name=row.title||row.model,detail=[row.model!==name?row.model:'',row.category_title].filter(Boolean).join(' · ');
+        let source='';
+        if(typeof row.image==='string'&&/^\/(?![\/\\])/.test(row.image)){
+          const url=new URL(row.image,location.origin);
+          if(url.origin===location.origin&&!url.pathname.startsWith('//'))source=url.pathname+url.search;
+        }
+        return '<li><a class="overview-catalogue-item" href="#catalog?id='+attr(encodeURIComponent(row.id))+'"><span class="overview-catalogue-image" aria-hidden="true"><span'+(source?' hidden':'')+'>'+icon('archive')+'</span>'+(source?'<img src="'+attr(source)+'" alt="" loading="lazy" decoding="async">':'')+'</span><strong class="overview-catalogue-name">'+esc(name)+'</strong><span class="overview-catalogue-meta">'+esc(detail)+'</span></a></li>';
+      }).join('');
+      const provenance=result.meta?.source==='demo_catalogue'?overviewCopy('Test catalogue','演示商品目录'):overviewCopy('GYUTRON product catalogue','GYUTRON 商品目录');
+      target.innerHTML='<ul class="overview-catalogue-grid">'+items+'</ul><p class="section-note">'+esc(provenance)+'</p>';
+      for(const image of target.querySelectorAll('img')){
+        const fallback=()=>{image.previousElementSibling.hidden=false;image.remove();};
+        image.addEventListener('error',fallback,{once:true});
+        if(image.complete&&!image.naturalWidth)fallback();
+      }
+    }catch(error){
+      if(current()&&error.name!=='AbortError')target.innerHTML='<p class="section-note" role="alert">'+esc(overviewCopy('The product catalogue could not be loaded.','暂时无法读取商品目录。'))+'</p><button class="button" type="button" data-catalogue-retry>'+esc(t('retry'))+'</button>';
+    }finally{
+      if(current())target.setAttribute('aria-busy','false');
+    }
+  }
+
+  function overviewStageCount(pipeline,stage){return pipeline.filter(row=>row.stage===stage).reduce((sum,row)=>sum+Number(row.count||0),0);}
+  function overviewMetricCards(data,group){
+    const counts=data.counts||{},business=[['customers',counts.customers,'customers','#customers','viewAll'],['openOpportunities',counts.open_opportunities,'pipeline','#pipeline?closed=false','viewAll'],['openTasks',counts.open_tasks,'tasks','#tasks','allTaskRecords'],['overdueTasks',counts.overdue_tasks,'overdue','#tasks?overdue=true','viewAll'],['unreadIntake',overviewIntake(data,'leads')?.fresh,'inbox','#inbox?resource=leads&status=new','openInbox'],['rfqs',overviewIntake(data,'rfqs')?.fresh,'rfqs','#inbox?resource=rfqs&status=new','openInbox']];
+    const cards=group==='pipeline'?stages.map(stage=>[human(stage),overviewStageCount(data.pipeline||[],stage),stage,'#pipeline?stage='+stage,'viewAll']):group==='intake'?['rfqs','leads','support','downloads'].map(resource=>{const row=overviewIntake(data,resource);return[t(resource),row?overviewNumber(row.fresh)+' / '+overviewNumber(row.total):'—',resource,'#inbox?resource='+resource,'openInbox'];}):business;
+    return cards.map(([label,value,key,href,action])=>{
+       const urgent=key==='overdue'&&Number(value)>0,tone=urgent?'danger':overviewMetricTones[key]||'quiet';
+       return '<a href="'+attr(href)+'" class="metric-card overview-metric-card'+(urgent?' metric-alert':'')+'" data-kpi="'+attr(key)+'" data-kpi-tone="'+tone+'"><div class="metric-label">'+esc(group==='business'?t(label):label)+'</div><span class="metric-icon" aria-hidden="true">'+icon(key==='overdue'?'clock':group==='pipeline'?'pipeline':key==='rfqs'?'file-text':key)+'</span><div class="metric-value">'+esc(typeof value==='string'?value:overviewNumber(value))+'</div>'+(group==='intake'?'<span class="overview-metric-caption">'+esc(overviewCopy('New / total','待处理 / 总计'))+'</span>':'')+'<div class="metric-detail sr-only">'+esc(t(action))+icon('arrow-right')+'</div></a>';
+      }).join('');
+  }
+
   function renderOverview(data) {
     const counts=data.counts||{},work=overviewWork(),group=overviewMetricGroup(),pipeline=data.pipeline||[],totals={},latest=data.recentActivities||[];
     pipeline.forEach(row=>{if(!['won','lost'].includes(row.stage)){const currency=row.currency||'USD';totals[currency]=(totals[currency]||0n)+minorInteger(row.amount_minor_exact??row.amount_minor??0);}});
-    const stageCount=stage=>pipeline.filter(row=>row.stage===stage).reduce((sum,row)=>sum+Number(row.count||0),0),business=[['customers',counts.customers,'customers','#customers','viewAll'],['openOpportunities',counts.open_opportunities,'pipeline','#pipeline?closed=false','viewAll'],['openTasks',counts.open_tasks,'tasks','#tasks','allTaskRecords'],['overdueTasks',counts.overdue_tasks,'overdue','#tasks?overdue=true','viewAll'],['unreadIntake',counts.unread_intake,'inbox','#inbox','openInbox'],['rfqs',overviewIntake(data,'rfqs')?.fresh,'rfqs','#inbox?resource=rfqs&status=new','openInbox']];
-    const cards=group==='pipeline'?stages.map(stage=>[human(stage),stageCount(stage),stage,'#pipeline?stage='+stage,'viewAll']):group==='intake'?['rfqs','leads','support','downloads'].map(resource=>{const row=overviewIntake(data,resource);return[t(resource),row?overviewNumber(row.fresh)+' / '+overviewNumber(row.total):'—',resource,'#inbox?resource='+resource,'openInbox'];}):business;
-    page.innerHTML=heading(t('nav.overview'),'','<button class="button" type="button" data-refresh>'+icon('refresh-cw')+' '+esc(t('refresh'))+'</button>'+createButton('customers'))+
-      '<section class="overview-metrics" aria-label="'+attr(overviewCopy('Business metrics','业务指标'))+'"><nav class="overview-metric-tabs" aria-label="'+attr(overviewCopy('Metric categories','指标分类'))+'">'+[['business',overviewCopy('Business','业务概览')],['pipeline',overviewCopy('Pipeline','商机阶段')],['intake',overviewCopy('Website requests','网站请求')]].map(([key,label])=>'<a href="'+attr(overviewHash('metrics',key))+'" aria-current="'+(group===key?'true':'false')+'">'+esc(label)+'</a>').join('')+'</nav><div class="metric-grid overview-metric-grid" data-metric-group="'+group+'">'+cards.map(([label,value,key,href,action])=>'<a href="'+attr(href)+'" class="metric-card overview-metric-card '+(key==='overdue'&&Number(value)>0?'metric-alert':'')+'" data-kpi="'+attr(key)+'"><div class="metric-label">'+esc(group==='business'?t(label):label)+'</div><span class="metric-icon" aria-hidden="true">'+icon(key==='overdue'?'clock':group==='pipeline'?'pipeline':key==='rfqs'?'file-text':key)+'</span><div class="metric-value">'+esc(typeof value==='string'?value:overviewNumber(value))+'</div>'+(group==='intake'?'<span class="overview-metric-caption">'+esc(overviewCopy('New / total','待处理 / 总计'))+'</span>':'')+'<div class="metric-detail sr-only">'+esc(t(action))+icon('arrow-right')+'</div></a>').join('')+'</div></section>'+
-      '<section class="overview-adviser" data-overview-adviser aria-label="'+attr(overviewCopy('Performance','经营表现'))+'" aria-busy="true"><div class="loading-state"><span class="loading-bar" aria-label="'+attr(t('loading'))+'"></span></div></section>'+
+    const metricActions='<div class="overview-metric-actions"><button class="button" type="button" data-refresh>'+icon('refresh-cw')+' '+esc(t('refresh'))+'</button>'+createButton('customers')+'</div>';
+    page.innerHTML=heading(t('nav.overview'),'','')+'<div class="overview-home"><div class="overview-home-main">'+overviewInsights(data)+
+      '<section class="overview-metrics" aria-label="'+attr(overviewCopy('Business metrics','业务指标'))+'"><div class="overview-metrics-header"><nav class="overview-metric-tabs" aria-label="'+attr(overviewCopy('Metric categories','指标分类'))+'">'+[['business',overviewCopy('Business','业务概览')],['pipeline',overviewCopy('Pipeline','商机阶段')],['intake',overviewCopy('Website requests','网站请求')]].map(([key,label])=>'<a href="'+attr(overviewHash('metrics',key))+'" data-overview-metrics="'+key+'" aria-current="'+(group===key?'true':'false')+'">'+esc(label)+'</a>').join('')+'</nav>'+metricActions+'</div><div class="metric-grid overview-metric-grid" data-metric-group="'+group+'">'+overviewMetricCards(data,group)+'</div></section>'+
       '<section class="panel overview-workbench"><div class="overview-workbench-head"><h2>'+esc(overviewCopy('Business workbench','业务工作台'))+'</h2><a class="text-link" href="'+attr(overviewWorkHref(work))+'">'+esc(work==='tasks'?t('allTaskRecords'):t('viewAll'))+icon('arrow-right')+'</a></div><nav class="overview-workbench-tabs" aria-label="'+attr(overviewCopy('Business worklists','业务清单'))+'">'+['rfqs','leads','pipeline','tasks','quotes'].map(key=>'<a href="'+attr(overviewHash('work',key))+'" data-overview-work="'+key+'" aria-current="'+(key===work?'true':'false')+'"'+(key===work?' aria-controls="overview-workbench-panel"':'')+'>'+icon(({rfqs:'file-text',leads:'inbox',pipeline:'pipeline',tasks:'tasks',quotes:'file-text'})[key])+'<span>'+esc(overviewWorkLabel(key))+'</span><strong class="overview-tab-count" data-overview-count="'+key+'">'+overviewNumber(overviewWorkCount(data,key))+'</strong></a>').join('')+'</nav><div id="overview-workbench-panel" data-work="'+work+'" aria-busy="'+(work!=='tasks')+'">'+(work==='tasks'?overviewWorkbenchContent((data.upcomingTasks||[]).slice(0,6),counts.open_tasks,work):'<div class="loading-state overview-workbench-state" role="status"><span class="loading-bar"></span><p>'+esc(t('loading'))+'</p></div>')+'</div></section>'+
-      '<section class="panel overview-pipeline-detail"><div class="panel-heading"><h2>'+esc(t('pipelineOverview'))+'</h2>'+viewLink('pipeline')+'</div><div class="stage-summary">'+stages.map(stage=>{const count=stageCount(stage);return '<div data-stage="'+stage+'"><a class="overview-stage-link" href="#pipeline?stage='+attr(stage)+'" aria-label="'+attr(human(stage)+' · '+overviewNumber(count))+'"><div class="stage-label">'+esc(human(stage))+'</div><div class="stage-bar"></div><div class="stage-count">'+count+'</div></a></div>';}).join('')+'</div><div class="pipeline-totals">'+(Object.keys(totals).length?Object.entries(totals).map(([currency,total])=>'<div>'+esc(currency)+'<strong>'+esc(money(total,currency))+'</strong></div>').join(''):'<span class="muted">'+esc(t('noStageRecords'))+'</span>')+'<span class="muted">'+esc(t('currencyNote'))+'</span></div></section>'+
-      '<section class="panel"><div class="panel-heading"><h2>'+esc(t('recentActivity'))+'</h2>'+viewLink('activity')+'</div><div class="list-stack">'+(latest.length?latest.slice(0,6).map(activityItem).join(''):'<div class="empty-state empty-state-compact"><p>'+esc(t('noRecentActivity'))+'</p>'+createButton('activity')+'</div>')+'</div></section>'+(Number(counts.customers||0)===0?'<div class="notice-strip"><div><h3>'+esc(t('getStarted'))+'</h3><p>'+esc(t('getStartedDescription'))+'</p></div>'+createButton('customers')+'</div>':'');
-    page.insertAdjacentHTML('beforeend','<div id="overview-operations" class="wb-grid"><section class="panel"><div class="loading-state"><span class="loading-bar"></span></div></section><section class="panel"><div class="loading-state"><span class="loading-bar"></span></div></section></div>');loadOverviewOperations(state.loadId);if(work!=='tasks')loadOverviewWorkbench(data,state.loadId,work);
+      '<section id="overview-adviser" class="overview-adviser" data-overview-adviser aria-label="'+attr(overviewCopy('Performance','经营表现'))+'" aria-busy="true" tabindex="-1"><div class="loading-state"><span class="loading-bar" aria-label="'+attr(t('loading'))+'"></span></div></section>'+
+      '<section class="panel overview-pipeline-detail"><div class="panel-heading"><h2>'+esc(t('pipelineOverview'))+'</h2>'+viewLink('pipeline')+'</div><div class="stage-summary">'+stages.map(stage=>{const count=overviewStageCount(pipeline,stage);return '<div data-stage="'+stage+'"><a class="overview-stage-link" href="#pipeline?stage='+attr(stage)+'" aria-label="'+attr(human(stage)+' · '+overviewNumber(count))+'"><div class="stage-label">'+esc(human(stage))+'</div><div class="stage-bar"></div><div class="stage-count">'+count+'</div></a></div>';}).join('')+'</div><div class="pipeline-totals">'+(Object.keys(totals).length?Object.entries(totals).map(([currency,total])=>'<div>'+esc(currency)+'<strong>'+esc(money(total,currency))+'</strong></div>').join(''):'<span class="muted">'+esc(t('noStageRecords'))+'</span>')+'<span class="muted">'+esc(t('currencyNote'))+'</span></div></section>'+
+      '<section class="panel overview-catalogue" aria-labelledby="overview-catalogue-title"><div class="section-heading"><h2 id="overview-catalogue-title">'+esc(overviewCopy('Product catalogue','商品目录'))+'</h2>'+viewLink('catalog')+'</div><div data-overview-catalogue aria-busy="true" tabindex="-1"><div class="loading-state overview-workbench-state" role="status"><span class="loading-bar"></span><p>'+esc(t('loading'))+'</p></div></div></section>'+
+      (counts.customers===0?'<div class="notice-strip"><div><h3>'+esc(t('getStarted'))+'</h3><p>'+esc(t('getStartedDescription'))+'</p></div>'+createButton('customers')+'</div>':'')+'</div><aside class="overview-home-side" aria-label="'+attr(overviewCopy('Workspace and activity','工作区与活动'))+'">'+overviewProfile()+overviewPriorities(data)+
+      '<section class="panel overview-activity-panel"><div class="panel-heading overview-side-heading"><h2>'+esc(t('recentActivity'))+'</h2>'+viewLink('activity')+'</div><div class="list-stack">'+(latest.length?latest.slice(0,6).map(activityItem).join(''):'<div class="empty-state empty-state-compact"><p>'+esc(t('noRecentActivity'))+'</p>'+createButton('activity')+'</div>')+'</div></section>'+
+      '<div id="overview-operations" class="overview-side-operations wb-grid"><section class="panel"><div class="loading-state"><span class="loading-bar"></span></div></section><section class="panel"><div class="loading-state"><span class="loading-bar"></span></div></section></div></aside></div>';
+    loadOverviewOperations(state.loadId);loadOverviewCatalogue(state.loadId,state.controller?.signal);if(work!=='tasks'||!Array.isArray(data.upcomingTasks))loadOverviewWorkbench(data,state.loadId,work);
     const inboxCount=document.getElementById('inbox-count');inboxCount.textContent=String(counts.unread_intake||0);inboxCount.hidden=!Number(counts.unread_intake);
   }
-  async function loadOverviewWorkbench(data,loadId,work){const target=document.getElementById('overview-workbench-panel'),current=()=>{const destination=readWorkspaceHash(location.hash);return loadId===state.loadId&&state.tab==='overview'&&overviewWork()===work&&destination.tab==='overview'&&overviewWork(destination.params)===work&&target?.isConnected&&document.getElementById('overview-workbench-panel')===target;};if(!target)return;try{let rows,total;if(work==='tasks'){rows=(data.upcomingTasks||[]).slice(0,6);total=data.counts?.open_tasks;}else{const path=work==='rfqs'||work==='leads'?'intake?resource='+work+'&status=new&limit=6':work==='pipeline'?'opportunities?closed=false&limit=6':'quotes?limit=6',result=await api(path);if(!current())return;rows=Array.isArray(result.data)?result.data:[];total=result.meta?.total;}
-    if(!current())return;const numericTotal=Number.isSafeInteger(total)&&total>=rows.length?total:undefined,count=page.querySelector('[data-overview-count="'+work+'"]');if(count)count.textContent=overviewNumber(numericTotal);target.setAttribute('aria-busy','false');target.innerHTML=overviewWorkbenchContent(rows,numericTotal,work);
-    }catch(error){if(!current())return;target.setAttribute('aria-busy','false');target.innerHTML='<div class="overview-workbench-state"><div class="error-banner" role="alert">'+esc(error.message)+'</div><button class="button" type="button" data-refresh>'+esc(t('retry'))+'</button></div>';}}
+  let overviewWorkRequest=0;
+  async function loadOverviewWorkbench(data,loadId,work){
+    const request=++overviewWorkRequest,target=document.getElementById('overview-workbench-panel');
+    if(!target)return;
+    const current=()=>{
+      const destination=readWorkspaceHash(location.hash);
+      return request===overviewWorkRequest&&loadId===state.loadId&&state.tab==='overview'&&overviewWork()===work&&
+        destination.tab==='overview'&&overviewWork(destination.params)===work&&target.isConnected&&document.getElementById('overview-workbench-panel')===target;
+    };
+    target.dataset.work=work;
+    target.setAttribute('aria-busy','true');
+    target.innerHTML='<div class="loading-state overview-workbench-state" role="status"><span class="loading-bar"></span><p>'+esc(t('loading'))+'</p></div>';
+    try{
+      let rows,total;
+      if(work==='tasks'){
+        if(!Array.isArray(data.upcomingTasks))throw new Error(t('unexpectedResponse'));
+        rows=data.upcomingTasks.slice(0,6);
+        total=data.counts?.open_tasks;
+      }else{
+        const path=work==='rfqs'||work==='leads'?'intake?resource='+work+'&status=new&limit=6':work==='pipeline'?'opportunities?closed=false&limit=6':'quotes?limit=6';
+        const result=await api(path,{signal:state.controller?.signal});
+        if(!current())return;
+        if(!Array.isArray(result.data))throw new Error(t('unexpectedResponse'));
+        rows=result.data;
+        total=result.meta?.total;
+      }
+      if(!current())return;
+      const numericTotal=Number.isSafeInteger(total)&&total>=rows.length?total:undefined;
+      const count=page.querySelector('[data-overview-count="'+work+'"]');
+      if(count)count.textContent=overviewNumber(numericTotal);
+      target.innerHTML=overviewWorkbenchContent(rows,numericTotal,work);
+    }catch(error){
+      if(!current())return;
+      target.innerHTML='<div class="overview-workbench-state"><div class="error-banner" role="alert">'+esc(error.message)+'</div><button class="button" type="button" data-refresh'+(work==='tasks'?'':' data-workbench-retry')+'>'+esc(t('retry'))+'</button></div>';
+    }finally{
+      if(current())target.setAttribute('aria-busy','false');
+    }
+  }
   async function loadOverviewOperations(loadId){const results=await Promise.allSettled([api('operations/reports?limit=3'),api('operations/runs?limit=5')]);if(loadId!==state.loadId||state.tab!=='overview')return;const target=document.getElementById('overview-operations');if(!target)return;target.innerHTML=results.map((result,index)=>{const tab=index?'automations':'reports';const rows=result.status==='fulfilled'?result.value.data||[]:[];return '<section class="panel"><div class="panel-heading"><h2>'+esc(t('nav.'+tab))+'</h2>'+viewLink(tab)+'</div><div class="list-stack">'+(result.status==='rejected'?'<p class="section-note">'+esc(result.reason.message)+'</p>':rows.length?rows.map(row=>'<div class="stack-item"><div class="stack-main"><a class="record-link" href="#'+tab+'?id='+attr(row.id)+'">'+esc(row.title||human(row.kind)||row.id)+'</a><div class="stack-meta">'+esc(date(row.created_at,true))+'</div></div>'+badge(row.status)+'</div>').join(''):'<div class="empty-state empty-state-compact"><p>'+esc(t('noResults'))+'</p>'+viewLink(tab)+'</div>')+'</div></section>';}).join('');}
   function activityTypeIcon(type){return icon(({meeting:'calendar',email:'mail',call:'phone',note:'file-text'})[type]||'activity');}
   function activityDate(row){const value=row.occurred_at||row.created_at,parsed=new Date(value);return value&&!Number.isNaN(parsed.valueOf())?'<time datetime="'+attr(parsed.toISOString())+'">'+esc(date(value,true))+'</time>':esc(date(value,true));}
-  function activityItem(row) { return '<div class="stack-item"><span class="activity-mark '+attr(row.type || 'note')+'" aria-hidden="true">'+activityTypeIcon(row.type||'note')+'</span><div class="stack-main">'+recordButton('activities',row,row.subject || row.summary || row.event_type)+'<div class="stack-meta">'+badge(row.type || 'note')+'<span>'+esc(row.customer_name || actorName(row))+'</span></div></div><span class="stack-end">'+activityDate(row)+'</span></div>'; }
+  function activityItem(row) { return '<div class="stack-item activity-item"><span class="activity-mark '+attr(row.type || 'note')+'" aria-hidden="true">'+activityTypeIcon(row.type||'note')+'</span><div class="stack-main">'+recordButton('activities',row,row.subject || row.summary || row.event_type)+'<div class="stack-meta">'+badge(row.type || 'note')+'<span>'+esc(row.customer_name || actorName(row))+'</span></div></div><span class="stack-end">'+activityDate(row)+'</span></div>'; }
   const localToday=()=>{const parts=new Intl.DateTimeFormat('en-CA',{timeZone:state.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=(type)=>parts.find((part)=>part.type===type).value;return get('year')+'-'+get('month')+'-'+get('day');};
   const isOverdue=(row)=>row.due_date && row.status!=='done' && row.due_date < localToday();
   function renderList(tab,result) {
@@ -567,6 +729,20 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(el.hasAttribute('data-create-quote')||el.hasAttribute('data-view-quotes')){if(dialog.open){await closeRecordDialog();if(dialog.open)return;}const params=new URLSearchParams();if(el.dataset.customer)params.set('customer_id',el.dataset.customer);if(el.dataset.opportunity)params.set('opportunity_id',el.dataset.opportunity);if(el.hasAttribute('data-create-quote'))params.set('new','1');navigate('quotes',params);return;}
     if(el.hasAttribute('data-confirm-cancel'))return finishConfirmation(false);
     if(el.hasAttribute('data-confirm-accept'))return finishConfirmation(true);
+    if(el.hasAttribute('data-overview-jump')&&state.tab==='overview'){
+      const target=document.getElementById('overview-adviser');
+      target?.focus({preventScroll:true});target?.scrollIntoView({behavior:'instant',block:'start'});return;
+    }
+    if(state.tab==='overview'&&el.hasAttribute('data-workbench-retry')){
+      page.querySelector('[data-overview-work][aria-current="true"]')?.focus({preventScroll:true});
+      return loadOverviewWorkbench(state.pageData,state.loadId,overviewWork());
+    }
+    if(state.tab==='overview'&&el.hasAttribute('data-catalogue-retry')){
+      const host=page.querySelector('[data-overview-catalogue]');
+      host.setAttribute('aria-busy','true');host.focus({preventScroll:true});
+      host.innerHTML='<div class="loading-state overview-workbench-state" role="status"><span class="loading-bar"></span><p>'+esc(t('loading'))+'</p></div>';
+      return loadOverviewCatalogue(state.loadId,state.controller.signal);
+    }
     if(el.hasAttribute('data-refresh'))return loadPage();
     if(el.hasAttribute('data-go'))return navigate(el.dataset.go);
     if(el.hasAttribute('data-close-dialog')){closeRecordDialog();return;}

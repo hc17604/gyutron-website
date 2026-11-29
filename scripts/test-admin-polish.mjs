@@ -507,6 +507,35 @@ await test('Test RFQs and enquiries use concrete existing-schema fields, exact q
  return{languages:2,rfq_models:4,schema_fields_only:true,no_synthetic_support_geography:true};
 });
 
+await test('overview section changes keep the chart and keyboard target mounted and preserve the applied performance scope',async()=>{
+ for(const lang of ['en','zh']){
+  const h=coreHarness(lang,{fetchResult:async path=>workbenchResponder(path)}),data=workbenchFixture();
+  const page=selectOverview(h,'work=rfqs&mode=table',data);
+  h.core.state.pageData=data;page.setAttribute('aria-busy','false');
+  const enquiries=page.querySelector('[data-kpi=inbox]');
+  assert.equal(enquiries.querySelector('.metric-value').textContent,'9');
+  assert.equal(enquiries.getAttribute('href'),'#inbox?resource=leads&status=new');
+  await workbenchSettle();
+  const chart=page.querySelector('[data-overview-adviser]'),tab=page.querySelector('[data-overview-work=leads]');
+  const initialReads=h.requests.length;
+  tab.focus();h.location.hash=tab.getAttribute('href');await h.core.route();await workbenchSettle();
+  assert.ok(tab.isConnected&&tab===page.querySelector('[data-overview-work=leads]'));
+  assert.ok(page.querySelector('[data-overview-adviser]')===chart);
+  assert.ok(page.querySelector('#overview-workbench-panel [data-record-kind=leads]'));
+  assert.deepEqual(h.requests.slice(initialReads).map(r=>r.path),['/admin/api/intake?resource=leads&status=new&limit=6']);
+  const metrics=page.querySelector('[data-overview-metrics=intake]');
+  assert.equal(new URLSearchParams(metrics.getAttribute('href').split('?')[1]).get('work'),'leads');
+  metrics.focus();h.location.hash=metrics.getAttribute('href');await h.core.route();await workbenchSettle();
+  assert.ok(metrics.isConnected&&metrics===page.querySelector('[data-overview-metrics=intake]'));
+  assert.ok(page.querySelector('[data-overview-adviser]')===chart);
+  assert.equal(page.querySelectorAll('.overview-metric-card').length,4);
+  assert.equal(h.requests.length,initialReads+1);
+  assert.equal(new URLSearchParams(tab.getAttribute('href').split('?')[1]).get('mode'),'table');
+  assert.match(page.querySelector('.overview-insight-status').textContent,lang==='zh'?/逾期/:/overdue/);
+  assert.equal(page.querySelector('#overview-priorities-title').textContent,lang==='zh'?'待办任务':'Task queue');
+ }
+});
+
 if(!results.length)failures.push({name:'polish regression readiness',error:'No actual behavior cases were registered.'});
 globalThis.fetch=priorFetch;
 console.log(JSON.stringify({suite:'admin-polish-independent',passed,failed:failures.length,sqlite:true,network_attempts:networkAttempts,browser_used:false,production_accessed:false,results,failures},null,2));
