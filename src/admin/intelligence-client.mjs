@@ -87,18 +87,18 @@ export function createIntelligenceController(deps){
    form.querySelector('[data-form-error]').textContent='';busy=true;submit.disabled=true;
    target.querySelector('.empty-state')?.remove();
    target.insertAdjacentHTML('beforeend',messageView({role:'user',content:question}));
-   const outgoing=target.lastElementChild;
+   const outgoing=target.children[target.children.length-1];
    target.insertAdjacentHTML('beforeend','<div data-ai-thinking class="wb-running">'+esc(text('Retrieving business context…','正在检索业务上下文…'))+'</div>');
    get('chat',{method:'POST',body:{...payload,request_id:attempt.id}}).then(result=>{
     if(current!==seq||!form.isConnected)return;
     const data=result.data;chatAttempts.delete(form);currentConversation=data.conversation_id;syncConversationIdentity(currentConversation,question);
     target.querySelector('[data-ai-thinking]')?.remove();lastActions=data.suggested_actions||[];
     target.insertAdjacentHTML('beforeend',messageView({role:'assistant',content:data.answer,citations:data.citations}));
-    const reply=target.lastElementChild;
+    const reply=target.children[target.children.length-1];
     target.insertAdjacentHTML('beforeend',lastActions.map((draft,index)=>'<details class="wb-panel"><summary>'+esc(draft.title)+'</summary><p class="note-copy">'+esc(draft.body)+'</p>'+action(text('Copy draft','复制草稿'),'copy-draft',String(index))+'</details>').join(''));
     if(input.value.trim()===question)input.value='';
     const p=new URLSearchParams({id:currentConversation});state.params=p;history.replaceState(null,'','#agent?'+p);state.renderedHash=location.hash;
-    target.scrollTop+=reply.getBoundingClientRect().top-target.getBoundingClientRect().top-8;
+    if(target.scrollHeight>target.clientHeight)target.scrollTop+=reply.getBoundingClientRect().top-target.getBoundingClientRect().top-8;
    }).catch(error=>{
     if(current!==seq||!form.isConnected)return;
     target.querySelector('[data-ai-thinking]')?.remove();outgoing.remove();showFormError(form,error);
