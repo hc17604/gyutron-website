@@ -275,7 +275,7 @@ await test('conflicting edit preserves typed values, disables submit and offers 
  await h.load('queue=draft&draft='+sampleDraft.id);const field=h.find('[name=model]'),form=h.find('[data-product-draft-form]');
  field.value='Revised';form.reportValidity=()=>true;await h.fire(field,'input');
  assert.equal(h.find('[data-product-transition=submit]').disabled,true);assert.equal(await h.controller.canLeave(),false);
- await h.fire(form,'submit');assert.deepEqual(h.calls.at(-1).options.body,{title:'Reader',model:'Revised',category:'Optics',description:'',version:4});
+ await h.fire(form,'submit');assert.deepEqual(h.calls.at(-1).options.body,{title:'Reader',model:'Revised',category:'Optics',description:'',sales_unit:null,min_order_qty:null,lead_time_days:null,version:4});
  assert.equal(field.value,'Revised');assert.equal(h.find('[data-product-draft-error]').textContent.includes('当前输入已保留'),true);
  await h.fire(h.find('[data-product-reload]'));assert.equal(h.last().get('draft'),sampleDraft.id);h.controller.destroy();
 });
