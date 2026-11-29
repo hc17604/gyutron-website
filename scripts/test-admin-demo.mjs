@@ -186,6 +186,15 @@ await test('personal demo pins reorder pages, scope exports and reset without sh
  assert.ok(mine.some(x=>x.public_id===row.public_id));assert.equal(mine.length,4);
  assert.ok((await a.api('customers?with_contacts=true&limit=1&page=4')).data[0].is_pinned);
  assert.equal((await b.api('customers?with_contacts=true&pinned=true&limit=100')).data.length,3);
+ for(const [field,dir] of [['name','asc'],['name','desc'],['created_at','desc'],['updated_at','desc']]){
+  const rows=(await a.api('customers?with_contacts=true&status=active&limit=100&sort='+field+'&dir='+dir)).data;
+  assert.ok(rows.every(r=>r.status==='active'));
+  assert.deepEqual(rows.map(r=>Boolean(r.is_pinned)),rows.map(r=>Boolean(r.is_pinned)).sort((x,y)=>Number(y)-Number(x)));
+  for(const pinned of [true,false]){
+   const values=rows.filter(r=>Boolean(r.is_pinned)===pinned).map(r=>r[field]);
+   assert.deepEqual(values,values.slice().sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})*(dir==='asc'?1:-1)));
+  }
+ }
  const csv=a.exportData('export?resource=customers&pinned=true');
  assert.ok(csv.content.includes(row.public_id));
  assert.ok(!csv.content.includes(seeded.find(x=>!x.is_pinned&&x.public_id!==row.public_id).public_id));

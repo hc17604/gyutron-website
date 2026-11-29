@@ -12,7 +12,7 @@ function createCatalogueDrafts({state,page,api,text,esc,attr,icon,button,heading
  const empty={title:'',model:'',category:'',description:''};
  let params=new URLSearchParams(),row=null,cap={},entries=[],meta={},busy=false,dirty=false,ticket=0,ready=false;
  let createKey='',submittedFields=null;
- let preview=null;
+ let preview=null,stopSections;
  const media=createDraftMedia({text,esc,attr,page,onChange:sync});
  const validStatus=status=>statuses.includes(status);
  const statusText=status=>({draft:text('Drafts','草稿箱'),in_review:text('Pending approval','待审核'),approved:text('Approved','已通过')})[status];
@@ -67,6 +67,53 @@ function createCatalogueDrafts({state,page,api,text,esc,attr,icon,button,heading
   const header='<header class="catalog-queue-heading"><div class="catalog-queue-title"><span class="catalog-stage-icon" data-state="'+attr(queue())+'">'+stageIcon(queue())+'</span><h2 tabindex="-1" data-queue-title>'+esc(headingText)+' <small>'+n+'</small></h2></div>'+searchForm+'</header>';
   page.innerHTML=shell('<div class="catalog-review-panel catalog-queue-panel">'+header+list+pager+'</div>',newLink);
  }
+ function watchSections(){
+  const nav=page.querySelector('[data-draft-section-nav]');
+  if(!nav)return;
+  const controls=[...nav.querySelectorAll('[data-section-jump]')];
+  const sections=controls.map(el=>nav.parentElement.querySelector('#'+el.getAttribute('aria-controls')));
+  const topbar=document.querySelector('.topbar');
+  const listeners=new AbortController();
+  let frame=0,chosen=null;
+  function select(index){
+   for(const [i,control] of controls.entries()){
+    if(i===index)control.setAttribute('aria-current','location');else control.removeAttribute('aria-current');
+   }
+  }
+  function update(){
+   frame=0;
+   if(chosen!==null){select(chosen);return;}
+   const style=nav.ownerDocument?.defaultView?.getComputedStyle(nav);
+   const stickyTabs=style?.position==='sticky'&&style.flexDirection==='row';
+   const line=(topbar?.getBoundingClientRect().bottom||0)+(stickyTabs?nav.offsetHeight+8:16);
+   let index=0;
+   for(let i=1;i<sections.length;i++)if(sections[i].getBoundingClientRect().top<=line+1)index=i;
+   const scroller=document.scrollingElement;
+   if(scroller&&scroller.scrollTop>0&&scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-2)index=sections.length-1;
+   select(index);
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(update);}
+  function release(){chosen=null;schedule();}
+  const options={signal:listeners.signal};
+  nav.addEventListener('click',event=>{
+   const control=event.target.closest('[data-section-jump]');if(!control)return;
+   const index=controls.indexOf(control);if(index<0)return;
+   chosen=index;select(index);
+   const target=sections[index];target.focus({preventScroll:true});
+   target.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+  },options);
+  window.addEventListener('scroll',schedule,{...options,capture:true,passive:true});
+  window.addEventListener('resize',schedule,options);
+  window.addEventListener('wheel',release,{...options,passive:true});
+  window.addEventListener('pointerdown',event=>{if(!nav.contains(event.target))release();},options);
+  window.addEventListener('keydown',event=>{if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(event.key))release();},options);
+  nav.parentElement.addEventListener('focusin',event=>{
+   const index=sections.findIndex(section=>section.contains(event.target));
+   if(index>=0&&sections[index]!==event.target){chosen=index;select(index);}
+  },options);
+  update();
+  return ()=>{listeners.abort();if(frame)cancelAnimationFrame(frame);};
+ }
  function editor(){
   const editable=canEdit(),record=row||empty;
   const title=isNew()?text('New product draft','新建商品草稿'):row.title;
@@ -83,7 +130,11 @@ function createCatalogueDrafts({state,page,api,text,esc,attr,icon,button,heading
   const updated=row?.updated_at?'<small class="catalog-record-time">'+esc(text('Last updated','上次更新'))+' '+esc(date?.(row.updated_at,true)||row.updated_at)+'</small>':'';
   const header='<header class="catalog-review-heading">'+back()+'<div class="catalog-record-title"><span class="catalog-stage-icon" data-state="'+attr(stage)+'">'+stageIcon(stage)+'</span><div><h2 tabindex="-1" data-queue-title>'+esc(title)+'</h2>'+updated+'</div></div>'+(row?'<span class="catalog-review-state" data-state="'+attr(stage)+'">'+esc(rowStatus(stage))+'</span>':'')+'</header>';
   const basicInfo='<section class="catalog-basic-section"><h3>'+esc(text('Basic information','基本资料'))+'</h3>'+(editable?'<div class="catalog-review-fields">'+inputs+'</div>':'<dl class="catalog-review-fields">'+inputs+'</dl>')+'</section>';
-  page.innerHTML=shell('<article class="catalog-review-panel catalog-editor-panel">'+header+'<form data-product-draft-form>'+media.editor(editable)+basicInfo+tradeSection(record,editable)+'<div data-product-draft-error role="alert"></div><p data-product-dirty-note hidden>'+esc(text('Save your changes before submitting.','请先保存修改，再提交审核。'))+'</p><div class="catalog-review-actions">'+actions+'</div></form></article>');
+  const pictures=media.editor(editable)||'<section class="draft-media"><header><h3>'+esc(text('Product images','商品图片'))+'</h3></header><p>'+esc(text('No product images.','暂无商品图片。'))+'</p></section>';
+  const sections=[['images',text('Images','图片'),pictures],['basic',text('Basic info','基本资料'),basicInfo],['trade',text('Trade terms','交易信息'),tradeSection(record,editable)]];
+  const navigation='<nav class="catalog-section-nav" data-draft-section-nav aria-label="'+attr(text('Product sections','商品分区'))+'">'+sections.map(([id,label],i)=>'<button type="button" data-section-jump="'+id+'" aria-controls="catalog-section-'+id+'"'+(i===0?' aria-current="location"':'')+'>'+esc(label)+'</button>').join('')+'</nav>';
+  const content=sections.map(([id,label,body])=>'<div class="catalog-section-target" id="catalog-section-'+id+'" tabindex="-1" role="group" aria-label="'+attr(label)+'">'+body+'</div>').join('');
+  page.innerHTML=shell('<article class="catalog-review-panel catalog-editor-panel">'+header+'<div class="catalog-editor-layout">'+navigation+'<form data-product-draft-form>'+content+'<div data-product-draft-error role="alert"></div><p data-product-dirty-note hidden>'+esc(text('Save your changes before submitting.','请先保存修改，再提交审核。'))+'</p><div class="catalog-review-actions">'+actions+'</div></form></div></article>');
  }
  function sync(){
   const form=page.querySelector('[data-product-draft-form]');if(!form||!canEdit())return;
@@ -123,8 +174,9 @@ function createCatalogueDrafts({state,page,api,text,esc,attr,icon,button,heading
   if(preview.open)preview.close();
   preview.remove();preview=null;
  }
- function deactivate(){media.reset([]);closeDraftPreview();ticket++;ready=false;dirty=false;row=null;cap={};createKey='';submittedFields=null;}
+ function deactivate(){stopSections?.();stopSections=null;media.reset([]);closeDraftPreview();ticket++;ready=false;dirty=false;row=null;cap={};createKey='';submittedFields=null;}
  async function load(next,signal){
+  stopSections?.();stopSections=null;
   const seq=++ticket;params=new URLSearchParams(next);row=null;dirty=false;ready=false;cap={};const id=params.get('draft');
   page.innerHTML=shell('<div class="catalog-loading" role="status">'+esc(text('Loading queue…','正在加载队列…'))+'</div>');
   try{
@@ -141,7 +193,9 @@ function createCatalogueDrafts({state,page,api,text,esc,attr,icon,button,heading
    ready=true;
    if(id){row=isNew()?null:res.data;media.reset(row?.media_ids);editor();}
    else{entries=res.data;meta=res.meta||{};showList();}
+   if(isNew()&&window.scrollY>0)window.scrollTo({top:0,behavior:'instant'});
    page.querySelector(isNew()?'[data-product-draft-form] [name=title]':'[data-queue-title]')?.focus({preventScroll:true});
+   if(id)stopSections=watchSections();
   }catch(error){if(seq!==ticket||signal?.aborted)return;ready=false;page.innerHTML=shell('<div class="catalog-error" role="alert">'+esc(failure(error,text('Could not load this queue.','队列暂时无法读取。')))+' '+button(text('Retry','重试'),'data-product-reload')+' '+back()+'</div>');}
  }
  async function send(action,form){

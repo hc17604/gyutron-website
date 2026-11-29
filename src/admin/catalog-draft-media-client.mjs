@@ -10,10 +10,11 @@ function createDraftMedia({text,esc,attr,page,onChange}){
  const action=(kind,id,label)=>'<button type="button" data-media-'+kind+'="'+attr(id)+'" aria-label="'+attr(label+' · '+(lookup.get(id)?.model||id))+'">'+esc(label)+'</button>';
  function editor(editable){
   if(!editable)return view(selected);
-  return '<section class="draft-media" data-draft-media-editor><header><h3>'+esc(text('Product images','商品图片'))+'</h3><span>'+selected.length+' / '+limit+'</span></header><div class="draft-media-strip">'+selected.map((id,i)=>{
+  const choose='<button type="button" class="'+(selected.length?'draft-media-choose':'draft-media-add')+'" data-media-pick>'+(selected.length?'':'<b aria-hidden="true">＋</b>')+esc(text('Choose images','选择图库图片'))+'</button>';
+  return '<section class="draft-media" data-draft-media-editor><header><h3>'+esc(text('Product images','商品图片'))+'</h3><span>'+selected.length+' / '+limit+'</span>'+(selected.length?choose:'')+'</header><div class="draft-media-strip">'+selected.map((id,i)=>{
    const item=lookup.get(id);
    return '<figure><div class="draft-media-photo">'+(item?image(item):esc(id))+'</div><figcaption><strong>'+esc(role(i))+'</strong><span>'+esc(item?.model||id)+'</span></figcaption><div class="draft-media-actions">'+(i?action('primary',id,text('Make main','设为主图')):'')+action('remove',id,text('Remove','移除'))+'</div></figure>';
-  }).join('')+'<button type="button" class="draft-media-add" data-media-pick><b aria-hidden="true">＋</b>'+esc(text('Choose images','选择图库图片'))+'</button></div></section>';
+  }).join('')+(selected.length?'':choose)+'</div></section>';
  }
  function view(ids){
   if(!ids?.length)return '';

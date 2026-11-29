@@ -32,7 +32,14 @@
   up to six first-party catalogue images. Their primary photo and trade terms survive approval.
   The distributable Worker serves the same 93 thumbnails. Customer pins belong to the signed-in
   user and retain list filters across pages. Contact restores keep their original record context. Converted website RFQs can prefill an unsaved quote
-  with the linked buyer and an unambiguous quantity. Ranges and unquoted prices require sales input.
+  with the linked buyer and an unambiguous quantity. When the buyer specifies a range, the editor shows their original quantity next to the line items.
+  The sales representative enters the quantity and price for this quote.
+  The draft editor has section navigation for images, basic information and trade terms, with a
+  persistent image picker. In narrow layouts the customer list offers full All/Pinned labels,
+  preserves market and status when sorting and fits primary actions before the first record.
+  Website support requests can open a ticket-referenced draft in the user's mail app. Test mode
+  previews the message within the workspace. Opening or copying a draft leaves the ticket status
+  intact. Local Chrome review covered 320px and desktop layouts in English and Chinese.
   Storefront reporting acknowledges a view, cart or RFQ event only after storage succeeds.
   English and Chinese share the same Test mode workflows. Checks cover SQLite, offline restores,
   standalone asset requests, actual browser controls and narrow-screen editing. Deployment needs

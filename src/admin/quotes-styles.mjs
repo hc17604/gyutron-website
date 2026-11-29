@@ -22,4 +22,6 @@ export const QUOTES_STYLES = String.raw`
 @media(max-width:767px){.quote-workflow-top{padding:0 12px}.quote-workflow-tabs{gap:18px}.quote-workflow-tabs a{min-height:44px;font-size:12px}.quote-list-summary{font-size:11px;gap:4px}.quote-workflow-filters>.filter-toolbar{padding:12px}.quote-workflow-filters .filter-group{display:flex;flex-wrap:wrap;gap:8px}.quote-workflow-filters .search-field{flex:1 1 100%;max-width:none;min-width:0}.quote-workflow-filters .filter-select{flex:1 1 100px;min-width:0;width:0}.quote-workflow-filters .filter-select,.quote-workflow-filters .filter-group>.button{min-height:44px}.quote-list-summary>span{margin-left:5px}}
 @media(pointer:coarse){.quote-workflow-tabs a{min-height:44px}}
 
+.quote-request-quantity{margin:0 16px 12px;padding:9px 12px;color:#513919;background:#fff6df;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.quote-request-quantity bdi{margin-inline:4px;font-variant-numeric:tabular-nums}
 `;

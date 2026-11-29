@@ -551,8 +551,8 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
       if(tab==='tasks')cells='<td class="cell-primary"><div class="status-inline">'+(can('write')&&!row.archived_at?'<button class="icon-button task-completion-action" type="button" data-task-toggle="'+attr(recordId(row))+'" data-version="'+attr(row.version)+'" data-status="'+attr(row.status)+'" title="'+attr(t(row.status==='done'?'reopenTaskAction':'completeTaskAction'))+'" aria-label="'+attr(t(row.status==='done'?'reopenTaskAction':'completeTaskAction')+': '+row.title)+'" aria-pressed="'+(row.status==='done')+'">'+icon(row.status==='done'?'refresh-cw':'check')+'<span class="task-completion-label">'+esc(t(row.status==='done'?'reopenTaskShort':'completeTaskShort'))+'</span></button>':'')+recordButton(resource,row,row.title,'table-task-title '+(row.status==='done'?'is-done':''))+'</div><div class="cell-sub cell-mono">'+esc(recordId(row))+'</div></td><td>'+badge(row.archived_at?'archived':row.status)+'</td><td>'+badge(row.priority)+'</td><td>'+esc(row.customer_name || row.customer_id || t('none'))+'</td><td class="no-wrap '+(isOverdue(row)?'due-overdue':'')+'">'+esc(date(row.due_date))+(isOverdue(row)?'<div class="cell-sub due-overdue">'+esc(t('overdue'))+'</div>':'')+'</td><td>'+ownerChip(row.owner_id)+'</td>';
       if(tab==='activity')cells='<td class="cell-primary">'+recordButton(resource,row,row.subject)+'<div class="cell-sub">'+esc((row.body||'').slice(0,85))+'</div></td><td><span class="activity-type-label">'+activityTypeIcon(row.type)+esc(human(row.type))+'</span></td><td>'+esc(row.customer_name || row.customer_id || t('none'))+'</td><td>'+esc(actorName(row) || t('none'))+'</td><td class="no-wrap activity-date">'+activityDate(row)+'</td>';
       const editCustomer=tab==='customers'&&can('write')&&!row.archived_at;
-      const actionLabel=editCustomer?t('edit')+' · '+row.name:t('viewRecord');
-      return '<tr>'+cells+'<td class="cell-actions"><button class="icon-button" type="button" data-record="'+attr(resource)+'" data-id="'+attr(recordId(row))+'"'+(editCustomer?' data-quick-edit':'')+' title="'+attr(actionLabel)+'" aria-label="'+attr(actionLabel)+'">'+icon(editCustomer?'pencil':'chevron-right')+'</button></td></tr>';
+      const editLabel=overviewCopy('Quick edit','快捷编辑'),actionLabel=editCustomer?editLabel+' · '+row.name:t('viewRecord');
+      return '<tr>'+cells+'<td class="cell-actions"><button class="icon-button" type="button" data-record="'+attr(resource)+'" data-id="'+attr(recordId(row))+'"'+(editCustomer?' data-quick-edit':'')+' title="'+attr(actionLabel)+'" aria-label="'+attr(actionLabel)+'">'+icon(editCustomer?'pencil':'chevron-right')+(editCustomer?'<span class="customer-edit-label">'+esc(editLabel)+'</span>':'')+'</button></td></tr>';
     }).join('')+'</tbody></table></div>';
   }
   const countLabel=(key,values)=>t(key).replace(/\{(loaded|total|page|pages)\}/g,(_,name)=>new Intl.NumberFormat(localeCode()).format(values[name]));
@@ -645,10 +645,63 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     state.modal={resource,id,row:null};const context=state.modal;showDialog(dialogHeader(t('details'),id)+'<div class="loading-state"><span class="loading-bar"></span></div>');
     try{const result=await api(resource+'/'+encodeURIComponent(id));if(!dialog.open||state.modal!==context)return;const row=unwrap(result);context.row=row;if(quickEdit&&resource==='customers'&&can('write')&&!row.archived_at)return openForm(resource,row);renderDetail(resource,row);}catch(error){if(!dialog.open||state.modal!==context)return;showDialog(dialogHeader(t('details'),id)+'<div class="dialog-body"><div class="error-banner" role="alert">'+esc(error.message)+'</div></div>');}
   }
+  const replyLabel=(en,zh)=>state.lang==='zh'?zh:en;
+  function supportReply(row) {
+    const email=String(row.email||'').trim();
+    const id=String(recordId(row));
+    const validator=document.createElement('input');
+    validator.type='email';validator.value=email;
+    if(!email||email.length>320||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||/[\s,;<>]/.test(email)||!validator.validity.valid||!/^[A-Za-z0-9._-]{1,140}$/.test(id))return null;
+    const chinese=String(row.locale||state.lang).split(/[-_]/)[0].toLowerCase()==='zh';
+    const subject=chinese?'GYUTRON 技术支持 · '+id:'GYUTRON support · '+id;
+    const body=chinese?'您好，\r\n\r\n关于您的 GYUTRON 技术支持请求 '+id+'，我们正在跟进。':'Hello,\r\n\r\nI am following up on your GYUTRON support request '+id+'.';
+    return {email,subject,body};
+  }
+  function supportReplyActions(row) {
+    if(!can('write'))return '';
+    const draft=supportReply(row);
+    if(!draft)return '<p class="section-note">'+replyLabel('A valid reply address and request ID are needed to draft an email.','撰写邮件需要有效的回复邮箱与请求编号。')+'</p>';
+    const label=replyLabel('Draft reply','撰写邮件');
+    let action;
+    if(state.testMode){
+      action='<button type="button" class="button button-small" data-support-preview aria-expanded="false" aria-controls="support-reply-preview">'+icon('mail')+' '+label+'</button>';
+    }else{
+      const [local,domain]=draft.email.split('@');
+      const href='mailto:'+encodeURIComponent(local)+'@'+encodeURIComponent(domain)+'?subject='+encodeURIComponent(draft.subject)+'&body='+encodeURIComponent(draft.body);
+      action='<a class="button button-small" data-support-mail href="'+attr(href)+'">'+icon('mail')+' '+label+'</a>';
+    }
+    return '<div class="heading-actions dialog-related">'+action+'<button type="button" class="button button-small" data-support-copy="email">'+icon('copy')+' '+replyLabel('Copy email address','复制邮箱')+'</button></div>';
+  }
+  function toggleSupportPreview(button,draft) {
+    const panel=dialog.querySelector('#support-reply-preview');
+    if(!panel)return;
+    const open=panel.hidden;
+    button.setAttribute('aria-expanded',String(open));
+    if(open&&!panel.hasChildNodes()){
+      panel.innerHTML='<h3>'+replyLabel('Email draft','邮件草稿')+'</h3><dl class="detail-grid">'+property(replyLabel('To','收件人'),draft.email)+property(replyLabel('Subject','主题'),draft.subject)+'</dl><label class="form-field">'+replyLabel('Message','正文')+'<textarea rows="4" data-support-body>'+esc(draft.body)+'</textarea></label><p class="section-note">'+replyLabel('Copy this draft to continue in your mail app.','复制草稿后，可在邮件应用中继续编辑。')+'</p><button class="button button-small" type="button" data-support-copy="draft">'+icon('copy')+' '+replyLabel('Copy draft','复制草稿')+'</button>';
+    }
+    panel.hidden=!open;
+    if(open)panel.querySelector('textarea').focus();else button.focus();
+  }
+  async function copySupportReply(kind,draft) {
+    let value=draft.email;
+    if(kind==='draft'){
+      const body=dialog.querySelector('[data-support-body]');
+      if(!body||!state.testMode)return;
+      value=replyLabel('To: ','收件人：')+draft.email+'\n'+replyLabel('Subject: ','主题：')+draft.subject+'\n\n'+body.value;
+    }
+    try{await navigator.clipboard.writeText(value);toast(kind==='draft'?replyLabel('Draft copied.','草稿已复制。'):replyLabel('Email address copied.','邮箱已复制。'));}
+    catch{toast(replyLabel('Clipboard unavailable. Select the text and copy it manually.','剪贴板不可用，请选中文字并手动复制。'),true);}
+  }
   function renderDetail(resource,row) {
     const intake=resource.startsWith('intake/');const activity=resource==='activities';const archived=Boolean(row.archived_at);const title=row.name || row.title || row.subject || row.company || row.email || recordId(row);
     let fields=resource==='customers'?['contact_name','email','phone','country','industry','website','status','owner_id','created_at','updated_at']:resource==='opportunities'?['customer_name','stage','amount_minor','probability','expected_close_date','owner_id','created_at','updated_at']:resource==='tasks'?['customer_name','opportunity_id','status','priority','due_date','owner_id','created_at','updated_at']:resource==='activities'?['type','customer_name','opportunity_id','actor_name','occurred_at','created_at']:Object.keys(row).filter((key)=>!['id','public_id','internal_note','message','application_description','user_agent','ip_hash','idempotency_key_hash','request_fingerprint','version','conversion'].includes(key));
     if(resource==='customers'&&(Number(row.contacts_count)>0||row.primary_contact_name))fields=fields.filter(key=>!['contact_name','email','phone'].includes(key));
+    if(resource==='intake/support'){
+      const core=['name','company','email','product_model','serial_number','issue_type','status','created_at','updated_at'];
+      const source=['source_page','locale','utm_source','utm_medium','utm_campaign','ip_country'];
+      fields=[...core,...source.filter(key=>row[key])];
+    }
     const details=fields.map((key)=>{let value=row[key];if(key==='customer_name')value=value || row.customer_id;if(key==='owner_id')value=owner(value);if(key==='actor_name')value=actorName(row);if(key==='amount_minor')value=money(value,row.currency);if(key==='probability')value=String(value || 0)+'%';if(/(_at|_date)$/.test(key))value=date(value,key.endsWith('_at'));if(['status','stage','priority','type','issue_type','access_type'].includes(key))value=human(value);return property(labels[key] || key.replace(/_/g,' '),value).replace('<div class=','<div data-detail-field="'+attr(key)+'" class=');}).join('');
     const notes=row.notes || row.description || row.body || row.message || row.application_description || row.internal_note;
     let actions='';if(intake&&can('write')&&!row.conversion)actions+='<button class="button" type="button" data-convert-intake>'+esc(t('convertToCrm'))+'</button>';if(can('write')&&!activity&&!archived)actions+='<button class="button button-primary" type="button" data-edit-current>'+esc(t('edit'))+'</button>';if(can('archive')&&!intake&&!activity)actions+='<button class="button '+(archived?'':'button-danger')+'" type="button" '+(archived?'data-restore-current':'data-archive-current')+'>'+esc(t(archived?'restore':'archive'))+'</button>';
@@ -657,7 +710,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     const requestQuote=resource==='intake/rfqs'&&row.conversion?.customer_id&&row.status!=='spam'&&can('write')
       ?'<button class="button button-primary button-small" type="button" data-create-quote data-rfq="'+attr(recordId(row))+'">'+icon('plus')+' '+esc(t('createQuotation'))+'</button>':'';
     const conversion=row.conversion?'<div class="info-banner"><p>'+esc(t('intakeLinked'))+'</p><div class="heading-actions conversion-links"><button class="button button-small" type="button" data-record="customers" data-id="'+attr(row.conversion.customer_id)+'">'+esc(t('customer'))+icon('chevron-right')+'</button>'+(row.conversion.opportunity_id?'<button class="button button-small" type="button" data-record="opportunities" data-id="'+attr(row.conversion.opportunity_id)+'">'+esc(t('opportunity'))+icon('chevron-right')+'</button>':'')+requestQuote+'</div></div>':'';
-    showDialog(dialogHeader(title,recordId(row))+'<div class="dialog-body"><div data-detail-error role="alert"></div>'+ (archived?'<div class="info-banner">'+esc(t('archivedHint'))+'</div>':'')+conversion+'<div class="record-actionbar">'+quoteLinks+relatedActions+'</div><dl class="detail-grid">'+details+'</dl>'+(notes?'<div class="detail-notes"><h3>'+esc(t(activity?'body':intake?'message':'notes'))+'</h3><p>'+esc(notes)+'</p></div>':'')+(!intake&&!activity?'<section class="detail-activities"><h3>'+esc(t('history'))+'</h3><div id="detail-history"><p class="section-note">'+esc(t('loading'))+'</p></div></section>':'')+'</div><div class="dialog-footer"><button class="button button-subtle" type="button" data-close-dialog>'+esc(t('close'))+'</button><div class="footer-right">'+actions+'</div></div>');
+    showDialog(dialogHeader(title,recordId(row))+'<div class="dialog-body"><div data-detail-error role="alert"></div>'+ (archived?'<div class="info-banner">'+esc(t('archivedHint'))+'</div>':'')+conversion+'<div class="record-actionbar">'+quoteLinks+relatedActions+(resource==='intake/support'?supportReplyActions(row):'')+'</div>'+(resource==='intake/support'&&state.testMode&&can('write')?'<section id="support-reply-preview" class="detail-notes" hidden></section>':'')+'<dl class="detail-grid">'+details+'</dl>'+(notes?'<div class="detail-notes"><h3>'+esc(t(activity?'body':intake?'message':'notes'))+'</h3><p>'+esc(notes)+'</p></div>':'')+(!intake&&!activity?'<section class="detail-activities"><h3>'+esc(t('history'))+'</h3><div id="detail-history"><p class="section-note">'+esc(t('loading'))+'</p></div></section>':'')+'</div><div class="dialog-footer"><button class="button button-subtle" type="button" data-close-dialog>'+esc(t('close'))+'</button><div class="footer-right">'+actions+'</div></div>');
     if(!intake&&!activity)loadHistory(resource,row);
     if(['customers','opportunities','tasks'].includes(resource)){const context=state.modal;getCrmController().then(controller=>{if(dialog.open&&state.modal===context)controller.decorateRecord({resource,row,dialog,context});}).catch(error=>toast(error.message,true));}
   }
@@ -833,6 +886,14 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(el.hasAttribute('data-add-member'))return openMemberForm();
     if(el.hasAttribute('data-edit-member'))return openMemberForm(state.members.find((row)=>row.id===el.dataset.editMember));
     if(el.hasAttribute('data-reset-member'))return openPasswordForm(el.dataset.resetMember);
+    if(el.hasAttribute('data-support-preview')||el.hasAttribute('data-support-copy')){
+      const current=state.modal;
+      if(!dialog.contains(el)||current?.resource!=='intake/support'||!can('write')||!current.row)return;
+      const draft=supportReply(current.row);if(!draft)return;
+      if(el.hasAttribute('data-support-copy'))return copySupportReply(el.dataset.supportCopy,draft);
+      if(state.testMode)toggleSupportPreview(el,draft);
+      return;
+    }
     if(el.hasAttribute('data-convert-intake'))return openConversionForm();
     if(el.hasAttribute('data-command-link'))commandDialog.close();
     if(el.hasAttribute('data-close-command')){commandDialog.close();return;}
@@ -860,7 +921,12 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   document.addEventListener('keydown',(event)=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();closeSidebar();if(commandDialog.open)commandDialog.close();else openCommand();}if(event.key==='Escape')closeSidebar();if(event.key==='Tab'&&document.getElementById('workspace-sidebar').classList.contains('is-open')){const controls=Array.from(document.getElementById('workspace-sidebar').querySelectorAll('a,button,select,input')).filter((el)=>!el.hidden&&!el.disabled&&el.type!=='hidden');const first=controls[0],last=controls[controls.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}if(commandDialog.open&&['ArrowDown','ArrowUp'].includes(event.key)){const buttons=Array.from(commandDialog.querySelectorAll('.command-result'));if(!buttons.length)return;event.preventDefault();const current=buttons.indexOf(document.activeElement);buttons[(current+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus();}});
   dialog.addEventListener('input',()=>{if(dialog.querySelector('form'))dialog.dataset.dirty='true';});
   dialog.addEventListener('change',()=>{if(dialog.querySelector('form'))dialog.dataset.dirty='true';});
-  dialog.addEventListener('cancel',(event)=>{event.preventDefault();closeRecordDialog();});
+  dialog.addEventListener('cancel',(event)=>{
+    event.preventDefault();
+    const preview=dialog.querySelector('[data-support-preview][aria-expanded="true"]');
+    if(preview){toggleSupportPreview(preview);return;}
+    closeRecordDialog();
+  });
   confirmationDialog.addEventListener('cancel',(event)=>{event.preventDefault();finishConfirmation(false);});
   dialog.addEventListener('close',()=>{if(dialog.dataset.routeClosing==='true'){delete dialog.dataset.routeClosing;if(!dialog.open){dialog.dataset.busy='false';state.modal=null;}return;}if(dialog.open)return;dialog.dataset.busy='false';dialog.querySelectorAll('input[type=password],[name=token]').forEach((input)=>{input.value='';});state.modal=null;if(location.hash!==dialog.dataset.recordRoute)return;const params=new URLSearchParams(state.params);if(params.has('record')||(state.tab==='memory'&&params.has('document'))){params.delete('record');params.delete('record_type');params.delete('document');state.params=params;history.replaceState(null,'','#'+state.tab+(params.toString()?'?'+params:''));state.renderedHash=location.hash;}});
   commandDialog.addEventListener('close',()=>{searchId++;clearTimeout(searchTimer);});

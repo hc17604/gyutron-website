@@ -21,7 +21,7 @@ export function createCrmExperienceController(deps){
  const unwrap=r=>r?.data??r,attr=esc;
  const discard=()=>({en:'Discard unsaved changes?',zh:'放弃尚未保存的修改？'})[state.lang]||'Discard unsaved changes?';
  const specs={customers:{fields:['name','contact_name','status','country','owner_id','created_at'],labels:['customer','contactName','status','country','owner','createdAt']},opportunities:{fields:['title','customer_id','stage','amount_minor','expected_close_date','owner_id'],labels:['opportunity','customer','stage','amount','expectedClose','owner']},tasks:{fields:['title','status','priority','customer_id','due_date','owner_id'],labels:['title','status','priority','customer','dueDate','owner']},activities:{fields:['subject','type','customer_id','actor_name','occurred_at'],labels:['subject','type','customer','actor','occurredAt']}};
- let countryFocus=null,current=null,seq=0,toolContext=null,tool=document.getElementById('crm-tool-dialog');
+ let countryFocus=null,sortFocus=null,current=null,seq=0,toolContext=null,tool=document.getElementById('crm-tool-dialog');
  if(!tool){tool=document.createElement('dialog');tool.id='crm-tool-dialog';tool.className='crm-tool-dialog';document.body.append(tool);}tool.setAttribute('aria-labelledby','crm-tool-title');
  tool.addEventListener('cancel',event=>{if(tool.dataset.busy==='true'){event.preventDefault();return;}if(tool.querySelector('form')?.dataset.dirty==='true'){event.preventDefault();const ctx=toolContext;confirmAction(discard(),tr('discard')).then(ok=>{if(ok&&toolContext===ctx&&tool.open)tool.close();});}});
  const markDirty=()=>{const f=tool.querySelector('form');if(f)f.dataset.dirty='true';};tool.addEventListener('input',markDirty);tool.addEventListener('change',markDirty);
@@ -73,16 +73,75 @@ export function createCrmExperienceController(deps){
    countryFocus={route:deps.workspaceHash('customers',params),lang:state.lang,origin:picker};navigate('customers',params);
   });
  }
- async function decorateList({tab,resource,result,page}){if(!specs[resource])return;const id=++seq;current={tab,resource,result,page,rows:result.data||[],selected:new Map(),views:[],load:id};page.querySelector('[data-crm-viewbar]')?.remove();page.querySelector('[data-crm-bulkbar]')?.remove();
+ const customerSorts=[
+  ['', 'Default order', '默认排序'],
+  ['updated_at:desc', 'Last updated', '最近更新'],
+  ['created_at:desc', 'Newest first', '最新创建'],
+  ['created_at:asc', 'Oldest first', '最早创建'],
+  ['name:asc', 'Company A–Z', '公司名升序'],
+  ['name:desc', 'Company Z–A', '公司名降序']
+ ];
+ const localeLabel=(en,zh)=>state.lang==='zh'?zh:en;
+ function customerSortControl(){
+  const sort=state.params.get('sort'),dir=state.params.get('dir')||'desc';
+  const selected=sort?sort+':'+dir:(dir==='desc'?'':'id:'+dir);
+  const choices=customerSorts.map(([value,en,zh])=>[value,!value&&state.params.has('view_id')?localeLabel('View order','视图排序'):localeLabel(en,zh)]);
+  if(!choices.some(([value])=>value===selected)){
+   const index=specs.customers.fields.indexOf(sort);
+   const name=sort==='updated_at'?t('updatedAt'):index>=0?t(specs.customers.labels[index]):sort||'ID';
+   choices.push([selected,name+' · '+tr(dir)]);
+  }
+  return '<label class="customer-sort"><span class="customer-sort-caption">'+esc(localeLabel('Sort by','排序'))+'</span><select data-customer-sort aria-label="'+attr(localeLabel('Customer list sort order','客户列表排序'))+'">'+choices.map(([value,name])=>'<option value="'+attr(value)+'"'+(selected===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
+ }
+ function customerTools(bar,page){
+  const group=bar.querySelector('.crm-list-actions'),toolsTitle=localeLabel('List tools','列表工具');
+  const controls=Array.from(group.children);
+  group.innerHTML=customerSortControl()+'<details class="customer-tools"><summary title="'+attr(toolsTitle)+'" aria-label="'+attr(toolsTitle)+'">'+icon('ellipsis')+'<span>'+esc(toolsTitle)+'</span></summary><div class="customer-tools-menu"></div></details>';
+  const details=group.querySelector('details'),menu=group.querySelector('.customer-tools-menu'),sort=group.querySelector('[data-customer-sort]');
+  menu.append(...controls);
+  for(const [selector,shortLabel] of [['[data-crm-view]',localeLabel('All','全部')],['[data-pin-filter]',localeLabel('Pinned','常用')]]){
+   const tab=bar.querySelector(selector),full=tab.textContent;tab.setAttribute('aria-label',full);tab.innerHTML='<span class="customer-view-full">'+esc(full)+'</span><span class="customer-view-short">'+esc(shortLabel)+'</span>';
+  }
+  const heading=page.querySelector('.heading-actions'),small=globalThis.matchMedia?.('(max-width:767px)');
+  if(small){
+   const secondary=Array.from(heading?.querySelectorAll('[data-toggle-archived], [data-demo-action="export"], a[href^="/admin/api/export?"]')||[]);
+   const saved=bar.querySelector('[data-crm-saved-views]'),tabs=bar.querySelector('.crm-viewtabs');
+   menu.insertAdjacentHTML('beforeend','<div class="customer-saved-view-menu"><span>'+esc(tr('views'))+'</span></div>');
+   const savedMenu=menu.querySelector('.customer-saved-view-menu');
+   const arrange=()=>{
+    (small.matches?savedMenu:tabs).append(saved);
+    for(const button of secondary){if(small.matches)menu.insertBefore(button,savedMenu);else heading.insertBefore(button,heading.querySelector('.button-primary')||null);}
+   };
+   arrange();small.addEventListener('change',arrange);current.releaseViewport=()=>small.removeEventListener('change',arrange);
+  }
+  if(sortFocus&&sortFocus.route===location.hash&&sortFocus.lang===state.lang&&(document.activeElement===document.body||document.activeElement===sortFocus.origin))sort.focus({preventScroll:true});
+  sortFocus=null;
+  sort.addEventListener('change',()=>{
+   const params=new URLSearchParams(state.params),selected=customerSorts.find(([value])=>value===sort.value);
+   if(!selected)return;
+   for(const key of ['sort','dir','page','record','record_type'])params.delete(key);
+   if(selected[0]){const [field,direction]=selected[0].split(':');params.set('sort',field);params.set('dir',direction);}
+   sortFocus={route:deps.workspaceHash('customers',params),lang:state.lang,origin:sort};navigate('customers',params);
+  });
+  details.addEventListener('keydown',event=>{if(event.key==='Escape'&&details.open){event.preventDefault();details.open=false;details.querySelector('summary').focus();}});
+  details.addEventListener('focusout',event=>{if(event.relatedTarget&&!event.relatedTarget.closest?.('dialog')&&!details.contains(event.relatedTarget))details.open=false;});
+ }
+ document.addEventListener('click',event=>{const open=document.querySelector('.customer-tools[open]');if(open&&!event.target.closest?.('dialog')&&!open.contains(event.target))open.open=false;});
+ async function decorateList({tab,resource,result,page}){current?.releaseViewport?.();if(!specs[resource])return;const id=++seq;current={tab,resource,result,page,rows:result.data||[],selected:new Map(),views:[],load:id};page.querySelector('[data-crm-viewbar]')?.remove();page.querySelector('[data-crm-bulkbar]')?.remove();
  const pinFilter=resource==='customers'?'<button type="button" data-pin-filter aria-pressed="'+(state.params.get('pinned')==='true')+'">'+esc(state.lang==='zh'?'我的常用客户':'My pinned customers')+'</button>':'';
  const bar=document.createElement('div');bar.dataset.crmViewbar='';bar.className='crm-viewbar merchant-viewbar';bar.setAttribute('aria-label',tr('views'));bar.innerHTML='<div class="crm-viewtabs" role="group" aria-label="'+attr(tr('views'))+'"><button type="button" data-crm-view="" aria-pressed="'+(!state.params.get('view_id')&&state.params.get('pinned')!=='true')+'">'+esc(tr('all'))+'</button>'+pinFilter+'<span data-crm-saved-views></span></div><div class="crm-list-actions crm-view-tools" role="group" aria-label="'+attr(tr('columns')+' / '+tr('advanced'))+'"><button class="button button-subtle" type="button" data-crm-advanced title="'+attr(tr('advanced'))+'" aria-label="'+attr(tr('advanced'))+'">'+icon('filter')+'<span class="crm-toolbar-label">'+esc(tr('advanced'))+'</span></button><button class="button button-subtle" type="button" data-crm-columns title="'+attr(tr('columns'))+'" aria-label="'+attr(tr('columns'))+'">'+icon('columns-3')+'<span class="crm-toolbar-label">'+esc(tr('columns'))+'</span></button><button class="button" type="button" data-crm-save-view>'+icon('plus')+esc(tr('saveView'))+'</button></div>';
- const anchor=page.querySelector('.filter-toolbar')||page.querySelector('.data-panel');if(anchor)anchor.before(bar);else page.append(bar);if(resource==='customers')addCountryFilter(page,result);else countryFocus=null;addSelection();applyColumns();
- try{const views=unwrap(await api('workspace/views?resource='+encodeURIComponent(resource)))||[];if(!active()||current.load!==id)return;current.views=views;const holder=bar.querySelector('[data-crm-saved-views]');holder.innerHTML=views.map(v=>'<button type="button" data-crm-view="'+attr(v.id)+'" title="'+attr(v.name+(v.visibility==='team'?' · '+tr('team'):''))+'" aria-pressed="'+(state.params.get('view_id')===v.id)+'">'+esc(v.name)+(v.visibility==='team'?' · '+esc(tr('team')):'')+'</button>').join('');if(views.some(view=>view.id===state.params.get('view_id')&&(view.owner_id===state.principal.id||can('archive'))))bar.querySelector('.crm-list-actions').insertAdjacentHTML('beforeend','<button class="button button-subtle" type="button" data-crm-manage-view>'+icon('pencil')+esc(tr('manageView'))+'</button>');}catch(error){if(current?.load===id)bar.insertAdjacentHTML('beforeend','<span class="crm-view-error">'+esc(error.message)+'</span>');}
+ const anchor=page.querySelector('.filter-toolbar')||page.querySelector('.data-panel');if(anchor)anchor.before(bar);else page.append(bar);if(resource==='customers'){addCountryFilter(page,result);bar.classList.add('customer-list-viewbar');customerTools(bar,page);}else{countryFocus=null;sortFocus=null;}addSelection();applyColumns();
+ try{const views=unwrap(await api('workspace/views?resource='+encodeURIComponent(resource)))||[];if(!active()||current.load!==id)return;current.views=views;const holder=bar.querySelector('[data-crm-saved-views]');holder.innerHTML=views.map(v=>'<button type="button" data-crm-view="'+attr(v.id)+'" title="'+attr(v.name+(v.visibility==='team'?' · '+tr('team'):''))+'" aria-pressed="'+(state.params.get('view_id')===v.id)+'">'+esc(v.name)+(v.visibility==='team'?' · '+esc(tr('team')):'')+'</button>').join('');if(views.some(view=>view.id===state.params.get('view_id')&&(view.owner_id===state.principal.id||can('archive'))))(bar.querySelector('.customer-tools-menu')||bar.querySelector('.crm-list-actions')).insertAdjacentHTML('beforeend','<button class="button button-subtle" type="button" data-crm-manage-view>'+icon('pencil')+esc(tr('manageView'))+'</button>');}catch(error){if(current?.load===id)bar.insertAdjacentHTML('beforeend','<span class="crm-view-error">'+esc(error.message)+'</span>');}
  }
  function config(){const filters={};for(const[key,value]of state.params)if(!['q','sort','dir','page','record','record_type','view_id','limit'].includes(key))filters[key]=value;return{q:state.params.get('q')||'',filters,...(state.params.get('limit')?{limit:Number(state.params.get('limit'))}:{}),sort:state.params.get('sort')||'created_at',dir:state.params.get('dir')||'desc',columns:readColumns(current.resource),mode:state.pipelineMode};}
  function viewForm(existing=null){toolOpen(existing?tr('manageView'):tr('saveView'),'<div class="form-grid">'+input(tr('name'),'name',existing?.name||'','text','required maxlength="120"')+select(tr('scope'),'visibility',[[ 'private',tr('private')],...(can('archive')?[['team',tr('team')]]:[])],existing?.visibility||'private')+'</div>'+(existing&&(existing.owner_id===state.principal.id||can('archive'))?'<p><button type="button" class="button button-danger" data-crm-delete-view="'+attr(existing.id)+'">'+esc(tr('delete'))+'</button></p>':''),tr('save'),'view',{existing,list:current,config:config()});}
  function advanced(){const s=specs[current.resource],owners=[['',tr('any')],...(state.assignees||[]).map(v=>[v.id,v.name])],p=state.params;
- toolOpen(tr('advanced'),'<div class="form-grid">'+select(tr('sort'),'sort',s.fields.concat(s.fields.includes('created_at')?[]:['created_at']).map((v,i)=>[v,v==='created_at'?t('createdAt'):t(s.labels[i])]),p.get('sort')||'created_at')+select(tr('sortDirection'),'dir',[['desc',tr('desc')],['asc',tr('asc')]],p.get('dir')||'desc')+select(tr('owner'),'owner_id',owners,p.get('owner_id')||'')+input(tr('createdFrom'),'created_from',p.get('created_from')||'','date')+input(tr('createdTo'),'created_to',p.get('created_to')||'','date')+input(tr('updatedFrom'),'updated_from',p.get('updated_from')||'','date')+(current.resource==='opportunities'?select(tr('currency'),'currency',[['',tr('any')],...['USD','EUR','CNY','JPY','GBP','SGD'].map(v=>[v,v])],p.get('currency')||'')+input(t('amount')+' · '+tr('min').split(' (')[0].split('（')[0],'amount_min',decimalValue(p.get('amount_min'),p.get('currency')),'text','inputmode="decimal" maxlength="20"')+input(t('amount')+' · '+tr('max').split(' (')[0].split('（')[0],'amount_max',decimalValue(p.get('amount_max'),p.get('currency')),'text','inputmode="decimal" maxlength="20"')+'<label class="form-field"><input type="checkbox" name="closed"'+(p.get('closed')==='false'?' checked':'')+'>'+esc(tr('open'))+'</label>':'')+'</div>',tr('apply'),'filters',{list:current,params:new URLSearchParams(state.params)});}
+ const fields=[...new Set([...s.fields,'created_at'])];
+ if(current.resource==='customers'){
+  for(const field of ['updated_at',p.get('sort')])if(field&&!fields.includes(field))fields.push(field);
+ }
+ const sortOptions=fields.map(field=>[field,field==='created_at'?t('createdAt'):field==='updated_at'?t('updatedAt'):s.fields.includes(field)?t(s.labels[s.fields.indexOf(field)]):field]);
+ toolOpen(tr('advanced'),'<div class="form-grid">'+select(tr('sort'),'sort',sortOptions,p.get('sort')||'created_at')+select(tr('sortDirection'),'dir',[['desc',tr('desc')],['asc',tr('asc')]],p.get('dir')||'desc')+select(tr('owner'),'owner_id',owners,p.get('owner_id')||'')+input(tr('createdFrom'),'created_from',p.get('created_from')||'','date')+input(tr('createdTo'),'created_to',p.get('created_to')||'','date')+input(tr('updatedFrom'),'updated_from',p.get('updated_from')||'','date')+(current.resource==='opportunities'?select(tr('currency'),'currency',[['',tr('any')],...['USD','EUR','CNY','JPY','GBP','SGD'].map(v=>[v,v])],p.get('currency')||'')+input(t('amount')+' · '+tr('min').split(' (')[0].split('（')[0],'amount_min',decimalValue(p.get('amount_min'),p.get('currency')),'text','inputmode="decimal" maxlength="20"')+input(t('amount')+' · '+tr('max').split(' (')[0].split('（')[0],'amount_max',decimalValue(p.get('amount_max'),p.get('currency')),'text','inputmode="decimal" maxlength="20"')+'<label class="form-field"><input type="checkbox" name="closed"'+(p.get('closed')==='false'?' checked':'')+'>'+esc(tr('open'))+'</label>':'')+'</div>',tr('apply'),'filters',{list:current,params:new URLSearchParams(state.params)});}
  function columns(){const s=specs[current.resource],selected=readColumns(current.resource);toolOpen(tr('columns'),'<div class="crm-columns">'+s.fields.map((key,i)=>'<label><input type="checkbox" name="column" value="'+attr(key)+'"'+(selected.includes(key)?' checked':'')+(i===0?' disabled':'')+'>'+esc(t(s.labels[i]))+(i===0?' <small class="crm-column-required">'+esc(state.lang==='zh'?'始终显示':'Always visible')+'</small>':'')+'</label>').join('')+'</div>',tr('apply'),'columns',{list:current});}
  function bulkForm(action){if(!current?.selected.size)return;const fields=current.resource==='opportunities'?['stage','owner_id']:current.resource==='tasks'?['status','priority','owner_id']:['status','owner_id'];toolOpen(tr(action==='update'?'bulk':action),'<p>'+current.selected.size+' '+esc(tr('selected'))+'</p><p class="section-note">'+esc(tr('sameScope'))+' '+esc(tr('newOnly'))+'</p>'+(action==='update'?select(tr('field'),'field',fields.map(v=>[v,v==='owner_id'?tr('owner'):t(v)]),fields[0])+'<div data-crm-bulk-value></div>':''),tr('apply'),'bulk',{list:current,action,records:Array.from(current.selected.values()).map(v=>({id:v.public_id,version:v.version}))});if(action==='update')bulkValues();}
  function bulkValues(){const field=tool.querySelector('[name=field]').value,values=field==='owner_id'?(state.assignees||[]).map(v=>[v.id,v.name]):(field==='stage'?['qualification','discovery','proposal','negotiation','won','lost']:field==='priority'?['low','normal','high','urgent']:toolContext.list.resource==='tasks'?['open','in_progress','done']:['prospect','active','inactive']).map(v=>[v,t('status.'+v)]);tool.querySelector('[data-crm-bulk-value]').innerHTML=select(tr('value'),'value',values);}

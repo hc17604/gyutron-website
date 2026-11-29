@@ -293,6 +293,11 @@ dialog[open]{animation:workspace-dialog-enter var(--motion-fast) var(--ease)}
 .detail-notes,.detail-activities{border-top:1px solid var(--line);padding-top:20px;margin-top:22px}
 .detail-notes h3,.detail-activities h3{font-size:14px;line-height:22px;margin-bottom:12px}
 .detail-notes p,.note-copy{font-size:14px;line-height:23px;white-space:pre-wrap;color:#676767}
+#support-reply-preview:not([hidden]){display:grid;gap:10px;margin:12px 0 20px;padding-top:14px}
+#support-reply-preview h3,#support-reply-preview dl,#support-reply-preview p{margin:0}
+#support-reply-preview .button{justify-self:start}
+#support-reply-preview textarea{width:100%;min-width:0}
+@media(max-width:540px){#support-reply-preview .detail-grid{grid-template-columns:minmax(0,1fr);gap:8px}#support-reply-preview .property{min-width:0}#support-reply-preview .property dd{overflow-wrap:anywhere}}
 .detail-tabs,.record-tabs{display:flex;align-items:center;gap:18px;min-height:44px;border-bottom:1px solid var(--line);margin-bottom:20px}
 .detail-tabs button,.record-tab{padding:12px 0 10px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;font-size:13px;color:var(--muted)}
 .detail-tabs button[aria-selected=true],.record-tab[data-active=true]{border-bottom-color:var(--button-purple-deep);color:var(--button-purple-deep);font-weight:500}
@@ -1730,5 +1735,54 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 @media(max-width:380px){
  .workspace-body[data-workspace-tab=customers] .filter-toolbar{padding-inline:3px}
  .workspace-body[data-workspace-tab=customers] .filter-select{font-size:12.5px}
+}
+
+.customer-list-viewbar .crm-view-tools{width:auto;display:flex;align-items:center;gap:12px}
+.customer-view-short{display:none}
+.customer-sort-caption{flex:none;white-space:nowrap}
+.customer-sort,.customer-tools summary{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.customer-sort select{min-width:0;border:0;border-radius:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer;padding:6px 2px}
+.customer-sort select:focus-visible,.customer-tools summary:focus-visible{outline:2px solid var(--workspace-action);outline-offset:1px}
+.customer-tools{position:relative}
+.customer-tools summary{list-style:none;min-height:34px;padding:0 7px;cursor:pointer}
+.customer-tools summary::-webkit-details-marker{display:none}
+.customer-tools summary .ui-icon{width:16px;height:16px}
+.customer-tools[open] summary,.customer-tools summary:hover,.customer-sort select:hover{background:#f3f4f6;color:var(--ink)}
+.customer-tools-menu{position:absolute;inset-inline-end:0;top:100%;z-index:12;min-width:180px;display:grid;gap:0;padding:4px;background:white;box-shadow:0 4px 18px #17122926;border:1px solid var(--line)}
+.customer-tools-menu .button{width:100%;min-height:36px;justify-content:flex-start;text-align:start;white-space:nowrap}
+.customer-tools-menu .crm-toolbar-label{position:static;width:auto;height:auto;clip:auto;overflow:visible;margin:0}
+.customer-saved-view-menu:not(:has(button)){display:none}
+.customer-saved-view-menu{display:grid;padding-top:4px;border-top:1px solid var(--line)}
+.customer-saved-view-menu>span{padding:5px 8px;color:var(--muted);font-size:12px}
+.customer-saved-view-menu [data-crm-saved-views]{display:grid}
+.customer-saved-view-menu button{min-height:44px;max-width:min(232px,80vw);padding:7px 8px;border:0;background:white;color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.customer-saved-view-menu button:hover,.customer-saved-view-menu button[aria-pressed=true]{background:var(--button-purple-light);color:var(--workspace-action)}
+.customer-edit-label{font-weight:500;font-size:12px;white-space:nowrap}
+@media(min-width:768px){
+ .workspace-body[data-workspace-tab=customers] .cell-actions:has([data-quick-edit]){min-width:105px;width:105px}
+ .workspace-body[data-workspace-tab=customers] .cell-actions [data-quick-edit]{display:inline-flex;width:auto;min-width:0;min-height:30px;height:auto;padding:4px 6px;align-items:center;gap:5px;color:var(--workspace-action)}
+ .workspace-body[data-workspace-tab=customers] .cell-actions [data-quick-edit]>.ui-icon{width:14px;height:14px}
+}
+@media(max-width:767px){
+ .workspace-body[data-workspace-tab=customers] .page-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;margin-bottom:8px}
+ .workspace-body[data-workspace-tab=customers] .page-heading h1{font-size:20px;line-height:1.3;gap:7px;white-space:nowrap}
+ .workspace-body[data-workspace-tab=customers] .heading-actions{width:auto;margin:0}
+ .workspace-body[data-workspace-tab=customers] .heading-actions .button-primary{padding-inline:8px;font-size:12px;gap:4px}
+ .workspace-body[data-workspace-tab=customers] .heading-actions:empty{display:none}
+ .customer-list-viewbar.crm-viewbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;min-height:48px;padding:0 3px}
+ .customer-view-full{display:none}.customer-view-short{display:inline}
+ .customer-list-viewbar .crm-viewtabs{width:100%;max-width:100%;flex-basis:auto}
+ .customer-list-viewbar .crm-viewtabs button{min-height:44px;padding-inline:8px}
+ .customer-list-viewbar .crm-view-tools{gap:0;margin:0;padding:0}
+ .customer-sort select{width:104px;max-width:104px;font-size:12px;min-height:44px}
+ .customer-sort-caption,.customer-tools summary>span,.customer-edit-label{display:none}
+ .customer-tools summary{display:grid;place-items:center;width:44px;min-height:44px;padding:0}
+ .customer-list-viewbar .customer-tools-menu .button{display:flex;position:static;flex:auto;width:100%;max-width:none;min-height:44px;height:auto;padding:8px;gap:7px}
+ .customer-tools-menu .crm-toolbar-label{position:static;width:auto;height:auto;clip:auto;overflow:visible;margin:0}
+ .customer-mobile-meta .customer-market{white-space:nowrap}
+ .customer-directory-summary{margin-bottom:8px;padding:7px 12px}
+ .customer-directory-mix>span{position:absolute;width:1px;height:1px;clip-path:inset(100%);overflow:hidden}
+ .customer-directory-mix{margin-top:2px}
+ .customer-directory-mix .customer-status-item{min-height:44px}
 }
 `;
