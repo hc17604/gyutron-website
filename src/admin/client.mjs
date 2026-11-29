@@ -226,6 +226,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     state.renderedHash=destination;
     state.tab=['overview','customers','pipeline','quotes','tasks','inbox','activity','audit','settings',...extensionTabs].includes(accepted.tab)?accepted.tab:'overview';
     state.params=accepted.params;
+    if(state.tab!=='agent'||state.params.has('id'))delete state.overviewQuestion;
     const updateIndicators=state.tab==='overview'&&previousTab==='overview'&&previousParams.toString()!==state.params.toString()&&['work','metrics','record','record_type'].every(key=>previousParams.get(key)===state.params.get(key));
     document.querySelectorAll('[data-nav]').forEach((el)=>{if(el.dataset.nav===state.tab)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
     document.body.dataset.workspaceTab=state.tab;document.body.dataset.workspaceRoute=destination||'#overview';document.getElementById('breadcrumb-current').textContent=t('nav.'+state.tab); document.title=t('nav.'+state.tab)+' · GYUTRON Workspace'; closeSidebar(); const record=state.params.get('record');const resource=state.params.get('record_type') || (state.tab==='inbox'?'intake/'+(state.params.get('resource') || 'leads'):schema[state.tab]?.resource);const routeHash=location.hash,routeFocus=document.activeElement,changedModule=previousTab!==state.tab;if(overviewReady&&(localOverviewChange||updateIndicators))syncOverviewLinks();
@@ -354,12 +355,15 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
       const status=known?(item.value>0?item.status:item.quiet):overviewCopy('Unavailable','暂不可用');
       return '<a class="overview-insight-card" data-overview-tone="'+tone+'" href="'+attr(item.href)+'"><span class="overview-insight-icon" aria-hidden="true">'+icon(item.icon)+'</span><h3>'+esc(item.name)+'</h3><strong class="overview-insight-value">'+overviewNumber(item.value)+'</strong><span class="overview-insight-status">'+esc(status)+'</span><span class="overview-insight-action">'+esc(item.action)+icon('arrow-right')+'</span></a>';
     }).join('');
-    return '<section class="panel overview-insights" aria-labelledby="overview-insights-title"><div class="overview-side-heading"><h2 id="overview-insights-title">'+esc(overviewCopy('Operational priorities','经营待办'))+'</h2><button type="button" class="text-link" data-overview-jump aria-controls="overview-adviser">'+esc(overviewCopy('Performance','经营表现'))+icon('chevron-down')+'</button></div><div class="overview-insight-grid">'+cards+'</div></section>';
+    const questionLabel=overviewCopy('Ask about your business','询问经营情况');
+    const assistant='<form class="overview-assistant" data-overview-assistant><label for="overview-question">'+icon('agent')+'<span>'+esc(overviewCopy('Business assistant','经营助手'))+'</span></label><input id="overview-question" name="question" type="text" maxlength="6000" required autocomplete="off" aria-label="'+attr(questionLabel)+'" placeholder="'+attr(overviewCopy('Which customer requests should I follow up first?','哪些客户请求最需要我先跟进？'))+'"><button type="submit" aria-label="'+attr(questionLabel)+'" title="'+attr(questionLabel)+'">'+icon('arrow-right')+'</button></form>';
+    return '<section class="panel overview-insights" aria-labelledby="overview-insights-title"><div class="overview-side-heading"><h2 id="overview-insights-title">'+esc(overviewCopy('Operational priorities','经营待办'))+'</h2><button type="button" class="text-link" data-overview-jump aria-controls="overview-adviser">'+esc(overviewCopy('Performance','经营表现'))+icon('chevron-down')+'</button></div><div class="overview-insight-grid">'+cards+'</div>'+(can('write')?assistant:'')+'</section>';
   }
 
   function overviewProfile(){
     const principal=state.principal||{},name=principal.name||principal.email||overviewCopy('Workspace user','工作区用户');
-    const initials=[...name].slice(0,2).join('').toLocaleUpperCase(localeCode());
+    const parts=name.split(' · ')[0].split('@')[0].trim().split(/[\s._-]+/u).filter(Boolean);
+    const initials=(parts.length>1?[...parts[0]][0]+[...parts.at(-1)][0]:[...(parts[0]||name)].slice(0,2).join('')).toLocaleUpperCase(localeCode());
     return '<section class="panel overview-profile" aria-label="'+attr(overviewCopy('Workspace profile','工作区身份'))+'"><div class="overview-profile-identity"><span class="overview-profile-avatar" aria-hidden="true">'+esc(initials)+'</span><div><h2 class="overview-profile-name">'+esc(name)+'</h2>'+(principal.role?'<span class="overview-profile-role">'+esc(t('role.'+principal.role))+'</span>':'')+'</div></div><div class="overview-profile-links"><a class="text-link" href="#settings">'+esc(t('nav.settings'))+icon('arrow-right')+'</a></div></section>';
   }
 
@@ -779,6 +783,16 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   });
   document.addEventListener('submit',(event)=>{const form=event.target;if(form.hasAttribute('data-filter-form')){event.preventDefault();changeFilter('q',new FormData(form).get('q'));}if(form.hasAttribute('data-record-form')){event.preventDefault();saveRecord(form);}if(form.hasAttribute('data-member-form')){event.preventDefault();saveMember(form);}if(form.hasAttribute('data-password-form')){event.preventDefault();savePassword(form);}if(form.hasAttribute('data-conversion-form')){event.preventDefault();saveConversion(form);}if(form.hasAttribute('data-backup-form')){event.preventDefault();createBackup(form);}});
   document.addEventListener('change',(event)=>{const el=event.target;if(el.hasAttribute('data-filter'))changeFilter(el.dataset.filter,el.value);if(el.id==='workspace-language'||el.hasAttribute('data-settings-language'))setLanguage(el.value);if(el.name==='currency'){const amount=el.form.querySelector('[name=amount]');if(amount)amount.step=minorDigits(el.value)===0?'1':'0.01';}if(el.name==='customer_id'&&el.form&&dialog.contains(el.form)){const opportunity=el.form.querySelector('[name=opportunity_id]');if(opportunity){opportunity.innerHTML='<option value="">'+esc(t('noOpportunity'))+'</option>';refreshOpportunityOptions(el.form,el.value);}}});
+  document.addEventListener('submit',event=>{
+    const form=event.target;
+    if(!form.hasAttribute('data-overview-assistant')||state.tab!=='overview')return;
+    event.preventDefault();
+    if(!page.contains(form)||!can('write')||(state.overviewQuestion&&location.hash==='#agent'))return;
+    const input=form.elements.namedItem('question'),question=input.value.trim();
+    if(!question){input.value='';input.reportValidity();return;}
+    state.overviewQuestion=question;
+    navigate('agent');
+  });
   let relationTimer;let relationSequence=0;
   document.addEventListener('input',(event)=>{const input=event.target;if(!input.hasAttribute('data-relation-search'))return;clearTimeout(relationTimer);const sequence=++relationSequence;relationTimer=setTimeout(async()=>{const resource=input.dataset.relationSearch;const select=input.parentElement.querySelector('select');const customerAtSearch=input.form?.querySelector('[name=customer_id]')?.value||'';const params=new URLSearchParams({q:input.value,limit:'30'});if(resource==='opportunities'){const customer=input.form?.querySelector('[name=customer_id]')?.value;if(customer)params.set('customer_id',customer);}try{const result=await api(resource+'?'+params);if(sequence!==relationSequence||!input.isConnected||select.disabled||(resource==='opportunities'&&(input.form?.querySelector('[name=customer_id]')?.value||'')!==customerAtSearch))return;const selected=select.value;const selectedTitle=select.selectedOptions[0]?.textContent||selected;const rows=result.data || [];const options=[['',resource==='customers'?t('chooseCustomer'):t('noOpportunity')]].concat(rows.map((row)=>[recordId(row),row.name || row.title]));if(selected&&!options.some((option)=>option[0]===selected))options.push([selected,selectedTitle]);select.innerHTML=options.map(([id,title])=>'<option value="'+attr(id)+'"'+(id===selected?' selected':'')+'>'+esc(title)+'</option>').join('');}catch(error){if(input.isConnected)toast(error.message,true);}},280);});
   document.getElementById('command-trigger').addEventListener('click',()=>{if(commandDialog.open)commandDialog.close();else openCommand();});

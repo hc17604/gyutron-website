@@ -31,12 +31,27 @@ export const LAYOUT_CLIENT='const WORKSPACE_LAYOUT_ICONS='+JSON.stringify(Object
   if(key==='analytics'&&!scope.has('view'))scope.set('view','overview');
   if(key==='inbox'&&!scope.has('resource'))scope.set('resource','leads');
   const scoped=key==='analytics'&&active?new Map(Array.from(page?.querySelectorAll('[data-analytics-nav-view]')||[],link=>[link.dataset.analyticsNavView,link.getAttribute('href')])):null;
+  const catalogue=key==='catalog'&&active;
+  const currentQueue=scope.get('queue');
+  const queuePane=catalogue&&currentQueue&&links.some(link=>link.dataset.navigationHref==='#catalog?queue='+currentQueue);
   let selected=null,weight=-1;
   for(const link of links){
    const canonical=link.dataset.navigationHref,params=new URLSearchParams(canonical.split('?')[1]||'');
    const scopedHref=scoped?.get(params.get('view'));
-   const href=scopedHref?.startsWith('#analytics?')?scopedHref:canonical;
+   let href=scopedHref?.startsWith('#analytics?')?scopedHref:canonical;
+   if(catalogue){
+    const target=new URLSearchParams(scope);
+    for(const name of ['id','draft','draft_q','draft_page','queue'])target.delete(name);
+    const queue=params.get('queue');
+    if(queue){
+     target.set('queue',queue);
+     if(queue===currentQueue)for(const name of ['draft_q','draft_page'])if(scope.has(name))target.set(name,scope.get(name));
+    }else if(params.has('mode'))target.set('mode',params.get('mode'));
+    else target.delete('mode');
+    href='#catalog'+(target.size?'?'+target:'');
+   }
    if(link.getAttribute('href')!==href)link.setAttribute('href',href);
+   if(queuePane&&!params.has('queue'))continue;
    if(active&&canonical.slice(1).split('?')[0]===tab&&params.size>=weight&&Array.from(params).every(([name,value])=>scope.get(name)===value)){selected=link;weight=params.size;}
   }
   const previous=preview.querySelector('[aria-current=page]');

@@ -20,17 +20,19 @@ const V4_EXTENDED_BACKUP_TABLES = Object.freeze([
   'crm_contacts','workspace_views','workspace_notification_receipts',
 ]);
 export const ANALYTICS_BACKUP_TABLES = Object.freeze(['ops_analytics_imports','ops_analytics_observations']);
-export const EXTENDED_BACKUP_TABLES = Object.freeze([...V4_EXTENDED_BACKUP_TABLES,...ANALYTICS_BACKUP_TABLES]);
+export const EXTENDED_BACKUP_TABLES = Object.freeze([...V4_EXTENDED_BACKUP_TABLES,...ANALYTICS_BACKUP_TABLES,'catalog_drafts']);
 const V4_BACKUP_TABLES = Object.freeze([...QUOTES_BACKUP_TABLES,...V4_EXTENDED_BACKUP_TABLES]);
-export const BACKUP_TABLES = Object.freeze([...V4_BACKUP_TABLES,...ANALYTICS_BACKUP_TABLES]);
+const V5_BACKUP_TABLES = Object.freeze([...V4_BACKUP_TABLES,...ANALYTICS_BACKUP_TABLES]);
+export const BACKUP_TABLES = Object.freeze([...V5_BACKUP_TABLES,'catalog_drafts']);
 export const EXCLUDED_BACKUP_TABLES = Object.freeze(['admin_sessions', 'admin_owner_sessions', 'admin_login_attempts']);
-export const BACKUP_SCHEMA_VERSION = 5;
+export const BACKUP_SCHEMA_VERSION = 6;
 export const MAX_BACKUP_ROWS = 25000;
 export const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
 const MAX_DATA_BYTES = MAX_BACKUP_BYTES - 256 * 1024;
 const DAILY_KEEP = 30, WEEKLY_KEEP = 12;
 const encoder = new TextEncoder();
 const optionalTables = ['d1_migrations'];
+const RESTORE_TABLES = new Map([[2, CORE_BACKUP_TABLES], [3, QUOTES_BACKUP_TABLES], [4, V4_BACKUP_TABLES], [5, V5_BACKUP_TABLES], [BACKUP_SCHEMA_VERSION, BACKUP_TABLES]]);
 const permittedTables = new Set([...BACKUP_TABLES, ...EXCLUDED_BACKUP_TABLES, ...optionalTables]);
 const requiredSchemaTables = [...BACKUP_TABLES, ...EXCLUDED_BACKUP_TABLES];
 const identifier = name => '"' + name.replaceAll('"', '""') + '"';
@@ -92,7 +94,7 @@ export async function createBackupSnapshot(db, { exportedAt = new Date().toISOSt
   const sequences = names.has('sqlite_sequence') ? (result[sequenceIndex].results || []).filter(row => tableNames.includes(row.name)) : [];
   const snapshot = {
     manifest: {
-      schema_version: BACKUP_SCHEMA_VERSION, application_schema_baseline: 'operations-workspace-0011',
+      schema_version: BACKUP_SCHEMA_VERSION, application_schema_baseline: 'operations-workspace-0012',
       backup_id: backupId, exported_at: exportedAt, date: exportedAt.slice(0, 10), timezone: 'UTC',
       table_names: tableNames, excluded_tables: [...EXCLUDED_BACKUP_TABLES], counts,
       migration_tracking_table: names.has('d1_migrations') ? 'd1_migrations' : null,
@@ -202,7 +204,7 @@ function textParts(value){const parts=[];for(let start=0;start<value.length;){le
 /** Offline recovery helper. Output is for a NEW isolated DB, never an HTTP route. */
 export async function backupToSql(snapshot) {
   const manifest = snapshot?.manifest;
-  const formatTables = manifest?.schema_version === 2 ? CORE_BACKUP_TABLES : manifest?.schema_version === 3 ? QUOTES_BACKUP_TABLES : manifest?.schema_version === 4 ? V4_BACKUP_TABLES : manifest?.schema_version === BACKUP_SCHEMA_VERSION ? BACKUP_TABLES : null;
+  const formatTables = RESTORE_TABLES.get(manifest?.schema_version);
   if (!formatTables || !Array.isArray(snapshot.schema) || !snapshot.tables || typeof snapshot.tables !== 'object') throw fail('RESTORE_UNSUPPORTED_FORMAT');
   const restorePermitted = new Set([...formatTables, ...EXCLUDED_BACKUP_TABLES, ...optionalTables]);
   if (await sha256Hex(JSON.stringify(snapshot.schema)) !== manifest.schema_sha256) throw fail('RESTORE_SCHEMA_CHECKSUM');

@@ -25,6 +25,10 @@ export const WORKSPACE_NAVIGATION_MENUS = Object.freeze({
   catalog: menu('Products', '商品管理', [group('Catalog views', '目录视图', [
     ['#catalog', 'Product list', '商品列表'],
     ['#catalog?mode=grid', 'Product grid', '商品网格'],
+  ]), group('Internal review', '内部审核', [
+    ['#catalog?queue=draft', 'Drafts', '草稿箱'],
+    ['#catalog?queue=in_review', 'Pending approval', '待审核'],
+    ['#catalog?queue=approved', 'Approved', '已通过'],
   ])]),
   customers: menu('Customers', '客户', [group('Customer records', '客户记录', [
     ['#customers', 'All customers', '全部客户'],

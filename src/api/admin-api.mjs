@@ -33,6 +33,7 @@ export function assertWorkspaceOrigin(request) {
   if (origin !== expected || ['cross-site', 'none'].includes(request.headers.get('sec-fetch-site'))) throw new WorkspaceError(403, 'INVALID_ORIGIN', 'This action must be submitted from the signed-in workspace.');
 }
 
+export { readBody as readWorkspaceJsonBody };
 async function readBody(request) {
   if (!(request.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) throw new WorkspaceError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send this request as application/json.');
   if (Number(request.headers.get('content-length') || 0) > MAX_BODY_BYTES) throw new WorkspaceError(413, 'PAYLOAD_TOO_LARGE', 'The request is too large.');

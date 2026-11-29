@@ -75,14 +75,14 @@ const env={get DB(){throw Error('Catalogue UI must not access database');}};
 async function realApi(path,options={}){const url=new URL('/admin/api/'+path,'https://catalogue.synthetic.test');const response=await handleAdminProducts(new Request(url,{method:options.method||'GET',headers:{origin:url.origin}}),env,actor,url),value=await response.json();if(!response.ok)throw Object.assign(Error(value.error?.message||'Synthetic API error'),{status:response.status,code:value.error?.code});return value;}
 function packet(name='Product A',page=1){return{data:[{id:'product-'+page,title:name,model:'GY-'+page,category:'vision',category_title:'Vision',image:'/product-library/qa.png',short_description:'Synthetic local product',specs:{OS:'Android 14'},tags:['Synthetic'],status:null}],meta:{page,limit:1,total:2,pages:2,source:'synthetic_catalogue',content_locale:'en',ui_locale:'en',status_available:false},capabilities:{read:true,write:false,publish:false,inventory:false}};}
 const categories={data:[{id:'vision',title:'Vision',product_count:2}]};
-function harness({lang='en',respond,demo=false,real=false}={}){
+function harness({lang='en',respond,draftApi,confirmAction=async()=>false,demo=false,real=false}={}){
  documentTarget.replaceChildren();const body=new Element('body');documentTarget.append(body);document.body=body;document.activeElement=body;
  const page=new Element('div');body.append(page);globalThis.location=new URL('https://catalogue.synthetic.test/admin#catalog');
  const state={tab:'catalog',lang,params:new URLSearchParams(),principal:actor,testMode:demo},calls=[],navigations=[];
  const workspace=demo?createDemoWorkspace({language:()=>state.lang}):null;
- const api=async(path,options={})=>{calls.push({path,options});if(!['GET','HEAD'].includes(String(options.method||'GET').toUpperCase())){writeAttempts.push({path,method:options.method});throw Error('The catalogue controller must stay read-only.');}if(respond){const result=await respond(path,options);if(result!==undefined)return result;}if(workspace)return workspace.api(path,options);if(real)return realApi(path,options);if(path.startsWith('catalog/categories'))return structuredClone(categories);if(path.startsWith('catalog?'))return packet('Product '+(new URLSearchParams(path.split('?')[1]).get('page')||1),Number(new URLSearchParams(path.split('?')[1]).get('page')||1));if(path.startsWith('catalog/')){const id=decodeURIComponent(path.slice(8).split('?')[0]);return{data:{...packet().data[0],id,title:'Detail '+id}};}throw Error('Unknown synthetic API '+path);};
+ const api=async(path,options={})=>{calls.push({path,options});if(draftApi&&/^catalog-drafts(?:$|[/?])/.test(path))return draftApi(path,options);if(!['GET','HEAD'].includes(String(options.method||'GET').toUpperCase())){writeAttempts.push({path,method:options.method});throw Error('The catalogue controller must stay read-only.');}if(respond){const result=await respond(path,options);if(result!==undefined)return result;}if(workspace)return workspace.api(path,options);if(real)return realApi(path,options);if(path.startsWith('catalog/categories'))return structuredClone(categories);if(path.startsWith('catalog?'))return packet('Product '+(new URLSearchParams(path.split('?')[1]).get('page')||1),Number(new URLSearchParams(path.split('?')[1]).get('page')||1));if(path.startsWith('catalog/')){const id=decodeURIComponent(path.slice(8).split('?')[0]);return{data:{...packet().data[0],id,title:'Detail '+id}};}throw Error('Unknown synthetic API '+path);};
  const navigate=(tab,params)=>{navigations.push({tab,params:new URLSearchParams(params)});};
- const controller=createCatalogController({state,page,api,esc:escape,navigate,icon:name=>'<svg class="ui-icon" data-icon="'+escape(name)+'"></svg>',heading:(title)=>'<div class="page-heading"><h1>'+escape(title)+'</h1></div>'});
+ const controller=createCatalogController({state,page,api,esc:escape,navigate,confirmAction,icon:name=>'<svg class="ui-icon" data-icon="'+escape(name)+'"></svg>',heading:(title)=>'<div class="page-heading"><h1>'+escape(title)+'</h1></div>'});
  controllers.add(controller);
  async function load(query='',signal){const next=new URLSearchParams(query);location.hash='#catalog'+(next.size?'?'+next:'');controller.deactivate();state.tab='catalog';state.params=next;await controller.loadPage(next,signal);await tick();}
  const find=selector=>page.querySelector(selector),last=()=>navigations.at(-1)?.params;
@@ -217,6 +217,60 @@ await test('late clipboard settlement and old image events cannot reopen or redr
 });
 await test('photo load and clipboard callbacks respect language, Test-mode and principal identity boundaries without business reads or writes',async()=>{
  for(const boundary of ['language','mode','principal']){const gate=deferred(),copies=mockClipboard(()=>gate.promise),h=photoHarness(),{dialog,image,reads}=await enterPhoto(h);await dispatchPhotoLoad(h,image,1600,900);const pending=h.fire(dialog.querySelector('[data-catalog-action=copy-image-address]'));await tick();if(boundary==='language')h.state.lang='zh';else if(boundary==='mode')h.state.testMode=true;else h.state.principal={...actor,id:'another-synthetic-viewer'};const status=dialog.querySelector('[data-catalog-photo-copy-status]').textContent,dimensions=dialog.querySelector('[data-catalog-photo-dimensions]').textContent,outside=new Element('input');document.body.append(outside);outside.focus();gate.reject(new DOMException('Synthetic stale clipboard rejection','NotAllowedError'));await pending;await dispatchPhotoLoad(h,image,10,10);await h.fire(image,'error');assert.equal(dialog.querySelector('[data-catalog-photo-copy-status]').textContent,status);assert.equal(dialog.querySelector('[data-catalog-photo-dimensions]').textContent,dimensions);assert.equal(dialog.querySelector('[data-catalog-photo-fallback]').hidden,true);assert.equal(document.activeElement,outside);assert.equal(copies.length,1);assert.equal(h.calls.length,reads);h.controller.destroy();}assert.deepEqual(networkAttempts,[]);assert.deepEqual(persistenceAttempts,[]);assert.deepEqual(writeAttempts,[]);
+});
+const sampleDraft={id:'review-test-1',title:'Reader',model:'GY-R',category:'Optics',description:'',version:4,status:'draft'};
+await test('queue actions follow write and reviewer capabilities and never change approved records',async()=>{
+ for(const lang of ['en','zh']){
+  for(const [status,write,review] of [['draft',false,false],['draft',true,false],['in_review',true,false],['in_review',true,true],['approved',true,true]]){
+   const h=harness({lang,draftApi:()=>({data:{...sampleDraft,status},capabilities:{write,review}})});
+   await h.load('queue='+status+'&draft='+sampleDraft.id);
+   assert.equal(Boolean(h.find('[data-product-save]')),write&&status==='draft');
+   assert.equal(Boolean(h.find('[data-product-transition=submit]')),write&&status==='draft');
+   assert.equal(Boolean(h.find('[data-product-transition=approve]')),review&&status==='in_review');
+   assert.equal(Boolean(h.find('[data-product-transition=return]')),review&&status==='in_review');
+   assert.equal(h.calls.filter(c=>c.options.method).length,0);h.controller.destroy();
+  }
+  const h=harness({lang,draftApi:()=>({data:[],meta:{total:0},capabilities:{write:false,review:false}})});
+  await h.load('queue=draft');assert.equal(h.find('[data-product-new]'),null);
+  await h.load('queue=draft&draft=new');assert.equal(h.find('[data-product-save]'),null);
+  assert.ok(h.find('[role=alert]').textContent.includes(lang==='en'?'read-only':'仅可查看'));h.controller.destroy();
+ }
+});
+await test('conflicting edit preserves typed values, disables submit and offers a localized latest-version reload',async()=>{
+ const h=harness({lang:'zh',draftApi:(_,options)=>{
+  if(options.method==='PATCH')throw Object.assign(Error('stale'),{code:'VERSION_CONFLICT'});
+  return {data:sampleDraft,capabilities:{write:true,review:true}};
+ }});
+ await h.load('queue=draft&draft='+sampleDraft.id);const field=h.find('[name=model]'),form=h.find('[data-product-draft-form]');
+ field.value='Revised';form.reportValidity=()=>true;await h.fire(field,'input');
+ assert.equal(h.find('[data-product-transition=submit]').disabled,true);assert.equal(await h.controller.canLeave(),false);
+ await h.fire(form,'submit');assert.deepEqual(h.calls.at(-1).options.body,{title:'Reader',model:'Revised',category:'Optics',description:'',version:4});
+ assert.equal(field.value,'Revised');assert.equal(h.find('[data-product-draft-error]').textContent.includes('当前输入已保留'),true);
+ await h.fire(h.find('[data-product-reload]'));assert.equal(h.last().get('draft'),sampleDraft.id);h.controller.destroy();
+});
+await test('repeated create shares its request key after an ambiguous response and changing the payload starts a distinct request',async()=>{
+ const attempts=[];const h=harness({draftApi:(path,options)=>{
+  if(options.method==='POST'){attempts.push(options);throw Error('Connection interrupted');}
+  return {data:[],meta:{total:0},capabilities:{write:true,review:true}};
+ }});
+ await h.load('queue=draft&draft=new');const form=h.find('[data-product-draft-form]'),model=h.find('[name=model]');
+ h.find('[name=title]').value='Inspection';model.value='V1';await h.fire(model,'input');
+ form.reportValidity=()=>false;await h.fire(form,'submit');assert.equal(attempts.length,0);
+ form.reportValidity=()=>true;await h.fire(form,'submit');await h.fire(form,'submit');
+ model.value='V2';await h.fire(model,'input');await h.fire(form,'submit');
+ assert.equal(attempts.length,3);
+ const keys=attempts.map(a=>a.headers['Idempotency-Key']);assert.match(keys[0],/^[0-9a-f-]{36}$/i);
+ assert.equal(keys[1],keys[0]);assert.notEqual(keys[2],keys[0]);assert.equal(h.controller.hasUnsavedChanges(),true);
+ h.controller.destroy();
+});
+await test('in-flight save prevents a duplicate request and queued navigation until the server resolves',async()=>{
+ const gate=deferred(),h=harness({draftApi:(path,options)=>options.method==='PATCH'?gate.promise:{data:sampleDraft,capabilities:{write:true,review:true}}});
+ await h.load('queue=draft&draft='+sampleDraft.id);
+ const form=h.find('[data-product-draft-form]');form.reportValidity=()=>true;
+ await h.fire(form,'submit');await h.fire(form,'submit');assert.equal(h.controller.isBusy(),true);
+ assert.equal(await h.controller.canLeave(),false);assert.equal(h.calls.filter(c=>c.options.method==='PATCH').length,1);
+ gate.resolve({data:{...sampleDraft,version:5}});await tick();assert.equal(h.controller.isBusy(),false);
+ assert.equal(h.last().get('draft'),sampleDraft.id);h.controller.destroy();
 });
 for(const controller of controllers)controller.destroy();
 for(const[key,descriptor]of savedGlobals){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}

@@ -1509,6 +1509,19 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 .overview-insight-status{grid-column:3;grid-row:2;justify-self:end;max-width:100%;padding:2px 5px;background:var(--insight-wash);color:var(--insight-color);font-size:11px;line-height:16px;white-space:normal}
 .overview-insight-action{display:flex;align-items:center;gap:4px;grid-column:1/-1;font-size:12px;line-height:18px;color:var(--workspace-action);font-weight:550}
 .overview-insight-action .ui-icon{width:14px;height:14px}
+.overview-assistant{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;margin:12px 0 0;padding:4px 5px 4px 12px;background:#fff;border:1px solid #d9d4e7}
+.overview-assistant:has(input:focus){border-color:var(--workspace-action);box-shadow:0 0 0 1px var(--workspace-action)}
+.workspace-body #overview-question:focus{outline:0;border-color:transparent;box-shadow:none}
+.overview-assistant label{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:13px;font-weight:600}
+.overview-assistant label .ui-icon{width:17px;height:17px;color:var(--workspace-action)}
+.overview-assistant input{min-width:0;width:100%;height:36px;padding:0 4px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;box-shadow:none}
+.overview-assistant button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;background:var(--workspace-action);color:white;cursor:pointer}
+.overview-assistant button .ui-icon{width:17px;height:17px}
+@media(max-width:767px){.overview-assistant{gap:4px;padding-inline-start:8px}.overview-assistant label span{display:none}.overview-assistant input,.overview-assistant button{height:44px}.overview-assistant button{width:44px}}
+@media(max-width:400px){
+ .workspace-body[data-workspace-tab=agent] #workspace-main #workspace-page>.page-heading{display:grid;grid-template-columns:1fr;gap:4px}
+ .workspace-body[data-workspace-tab=agent] #workspace-main #workspace-page>.page-heading>.heading-actions{justify-self:start;margin:0}
+}
 .overview-profile,.overview-priorities{padding:16px 18px}
 .overview-profile-identity{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:10px;min-width:0}
 .overview-profile-avatar{display:grid;place-items:center;width:42px;height:42px;color:var(--info-ink);background:var(--info-surface);font-size:15px;font-weight:700}

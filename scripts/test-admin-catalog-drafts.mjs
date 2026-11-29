@@ -1,0 +1,144 @@
+/** Exercise the shipped admin router with isolated SQLite, real sessions, and the emitted Demo module. */
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { readdirSync, readFileSync } from 'node:fs';
+import { handleAdmin } from '../src/api/admin.mjs';
+import { createWorkspaceSession, SESSION_COOKIE } from '../src/platform/security/workspace-auth.mjs';
+import { DEMO_CLIENT } from '../src/admin/demo-client.mjs';
+
+const sql=new DatabaseSync(':memory:');
+sql.exec('PRAGMA foreign_keys=ON');
+const migrations=new URL('../migrations/',import.meta.url);
+for(const file of readdirSync(migrations).filter(name=>name.endsWith('.sql')).sort())sql.exec(readFileSync(new URL(file,migrations),'utf8'));
+function execute(s) {
+  const stmt=sql.prepare(s.sql);
+  if(stmt.columns().length)return {results:stmt.all(...s.values),meta:{changes:0}};
+  return {results:[],meta:{changes:stmt.run(...s.values).changes}};
+}
+const db={
+  prepare(query) {
+    return {sql:query,values:[],bind(...values){this.values=values;return this;},async first(){return sql.prepare(this.sql).get(...this.values)||null;},async all(){return execute(this);},async run(){return execute(this);}};
+  },
+  async batch(statements){
+    sql.exec('BEGIN IMMEDIATE');
+    try{const results=statements.map(execute);sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}
+  }
+};
+const env={DB:db,ADMIN_PASSWORD:'fixture-owner',ADMIN_SECRET:'fixture-secret'};
+const origin='https://drafts.synthetic.test',sessions={},fields={title:' Inspection camera ',model:'CAM-07',category:'Vision',description:'Global shutter'};
+for(const role of ['owner','manager','sales','viewer']){
+  let user=null;
+  if(role!=='owner'){
+    const now=new Date().toISOString();
+    user={id:'qa-'+role,name:role,role,email:role+'@synthetic.example',password_hash:'fixture',active:1};
+    sql.prepare('INSERT INTO admin_users(id,email,name,role,password_hash,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').run(user.id,user.email,user.name,role,user.password_hash,1,now,now);
+  }
+  sessions[role]=await createWorkspaceSession(db,env,user);
+}
+async function request(path='',method='GET',body,role='owner',overrides={}){
+  const session=sessions[role],headers={'content-type':'application/json',origin,...(session?{cookie:SESSION_COOKIE+'='+session.token,'x-csrf-token':session.csrfToken}:{}),...overrides};
+  const response=await handleAdmin(new Request(origin+'/admin/api/catalog-drafts'+path,{method,headers, ...(body!==undefined?{body:JSON.stringify(body)}:{})}),env,{});
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  return {status:response.status,...await response.json()};
+}
+const attempt=async(promise,status,code)=>{
+  const packet=await promise;assert.equal(packet.status,status,JSON.stringify(packet));if(code)assert.equal(packet.error?.code,code);return packet;
+};
+const audit=()=>sql.prepare("SELECT action,entity_id FROM crm_audit WHERE entity_type='catalog_drafts' ORDER BY id").all();
+let n=0;async function test(name,fn){await fn();n++;console.log('PASS '+name);}
+const failFetch=globalThis.fetch;let network=0;
+globalThis.fetch=async()=>{network++;throw Error('Unexpected network access');};
+try{
+  let draft;
+  await test('real route requires valid session, current CSRF, origin and write role before writing',async()=>{
+    await attempt(request('','GET',undefined,'anonymous'),401);
+    await attempt(request('','POST',fields,'sales',{'x-csrf-token':'stale'}),403,'INVALID_CSRF');
+    await attempt(request('','POST',fields,'sales',{origin:'https://other.test'}),403,'INVALID_ORIGIN');
+    await attempt(request('','POST',fields,'viewer'),403,'FORBIDDEN');
+    const p=await attempt(request('','GET',undefined,'viewer'),200);assert.deepEqual(p.capabilities,{write:false,review:false});assert.equal(p.meta.total,0);assert.equal(audit().length,0);
+  });
+  await test('server validates schema and owns status, author and version',async()=>{
+    for(const key of ['version','status','created_by','updated_by','id','published_at'])await attempt(request('','POST',{...fields,[key]:'x'}),422,'INVALID_FIELD');
+    for(const bad of [{title:''},{model:'  '},{title:[]},{description:'x'.repeat(4001)}])await attempt(request('','POST',{...fields,...bad}),422,'VALIDATION_ERROR');
+    await attempt(request('','POST',fields,'sales',{'content-type':'text/plain'}),415);
+    await attempt(request('','POST',{...fields,description:'x'.repeat(90000)},'owner'),413);
+    const p=await attempt(request('','POST',fields,'sales'),201);draft=p.data;
+    assert.equal(draft.title,'Inspection camera');assert.equal(draft.status,'draft');assert.equal(draft.created_by,'qa-sales');assert.equal(draft.version,1);assert.deepEqual(p.capabilities,{write:true,review:false});
+    assert.deepEqual((await request('/'+draft.id,'GET',undefined,'viewer')).data,draft);
+  });
+  await test('concurrent updates admit one writer and one audit entry; stale and invalid requests do not mutate',async()=>{
+    const path='/'+draft.id;
+    await attempt(request(path,'PATCH',{version:1,status:'approved'}),422,'INVALID_FIELD');
+    await attempt(request(path,'PATCH',{title:'Missing version'}),422,'INVALID_VERSION');
+    await attempt(request(path,'PATCH',{version:1}),422,'EMPTY_UPDATE');
+    const responses=await Promise.all([request(path,'PATCH',{version:1,description:'Left'},'sales'),request(path,'PATCH',{version:1,description:'Right'},'manager')]);
+    assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);assert.equal(responses.find(r=>r.status===409).error.code,'VERSION_CONFLICT');
+    draft=(await request(path)).data;assert.equal(draft.version,2);assert.equal(audit().length,2);
+    await attempt(request(path+'/approve','POST',{version:2}),409,'INVALID_STATE');
+  });
+  await test('submit, return, resubmit and approve enforce transitions and managerial review; approval stays internal',async()=>{
+    const path='/'+draft.id;
+    await attempt(request(path+'/submit','POST',{version:2,title:'hidden'}),422,'INVALID_FIELD');
+    draft=(await attempt(request(path+'/submit','POST',{version:2},'sales'),200)).data;assert.equal(draft.status,'in_review');
+    await attempt(request(path,'PATCH',{version:3,description:'edit while under review'}),409,'INVALID_STATE');
+    for(const action of ['approve','return'])for(const role of ['sales','viewer'])await attempt(request(path+'/'+action,'POST',{version:3},role),403,'FORBIDDEN');
+    draft=(await attempt(request(path+'/return','POST',{version:3},'manager'),200)).data;assert.equal(draft.status,'draft');
+    await attempt(request(path+'/submit','POST',{version:4},'sales'),200);
+    draft=(await attempt(request(path+'/approve','POST',{version:5},'manager'),200)).data;assert.equal(draft.status,'approved');assert.equal(draft.updated_by,'qa-manager');
+    await attempt(request(path+'/return','POST',{version:6},'manager'),409,'INVALID_STATE');
+    await attempt(request(path,'DELETE',{version:6},'owner'),405);
+    assert.deepEqual(audit().map(r=>r.action),['created','updated','submit','return','submit','approve']);
+    assert.equal(sql.prepare('SELECT count(*) n FROM ops_commerce_order_items').get().n,0);
+  });
+  await test('list uses global filtered counts with deterministic pagination and isolated status queues',async()=>{
+    for(let i=0;i<3;i++)await attempt(request('','POST',{...fields,model:'TEST-'+i}),201);
+    const p1=await request('?status=draft&q=tEsT&limit=2'),p2=await request('?status=draft&q=test&limit=2&page=2');
+    assert.equal(p1.meta.total,3);assert.equal(p2.meta.total,3);assert.equal(p2.data.length,1);assert.equal(new Set([...p1.data,...p2.data].map(r=>r.id)).size,3);
+    assert.equal((await request('?status=approved')).data[0].id,draft.id);
+    for(const query of ['?status=published','?status=draft&status=approved','?page=0','?limit=101','?unsupported=1'])await attempt(request(query),422);
+    await attempt(request('/unknown'),404);
+  });
+  await test('audit failure rolls back the version and transition in the same transaction',async()=>{
+    const row=(await request('?status=draft&limit=1')).data[0];
+    sql.exec("CREATE TRIGGER draft_test_abort BEFORE INSERT ON crm_audit WHEN NEW.entity_type='catalog_drafts' BEGIN SELECT RAISE(ABORT,'rollback test'); END");
+    try{await attempt(request('/'+row.id+'/submit','POST',{version:row.version}),503);assert.equal((await request('/'+row.id)).data.version,row.version);assert.equal((await request('/'+row.id)).data.status,'draft');}finally{sql.exec('DROP TRIGGER draft_test_abort');}
+  });
+  await test('emitted Demo supports the full review flow, rejects stale edits, resets and never falls back to the live database',async()=>{
+    const {createDemoWorkspace}=await import('data:text/javascript;base64,'+Buffer.from(DEMO_CLIENT).toString('base64'));
+    const demo=createDemoWorkspace(),other=createDemoWorkspace(),call=(path='',method='GET',body)=>demo.api('catalog-drafts'+path,{method,body});
+    const counts=(await call()).meta.total;assert.equal(counts,9);
+    for(const state of ['draft','in_review','approved']){
+      const queue=await call('?status='+state);assert.equal(queue.meta.total,3);
+      assert.equal(new Set(queue.data.map(row=>row.title)).size,3);
+      assert.equal(new Set(queue.data.map(row=>row.category)).size,3);
+    }
+    const fresh=(await call('','POST',fields)).data,path='/'+fresh.id;
+    assert.equal((await call(path,'PATCH',{version:1,category:'Optics'})).data.version,2);
+    await assert.rejects(call(path,'PATCH',{version:1,title:'Stale'}),e=>e.code==='VERSION_CONFLICT');
+    await assert.rejects(call(path,'PATCH',{version:2,status:'approved'}),e=>e.code==='INVALID_FIELD');
+    await assert.rejects(call(path+'/approve','POST',{version:2}),e=>e.code==='INVALID_STATE');
+    await call(path+'/submit','POST',{version:2});await call(path+'/return','POST',{version:3});await call(path+'/submit','POST',{version:4});
+    assert.equal((await call(path+'/approve','POST',{version:5})).data.status,'approved');
+    assert.equal((await call('?q=Optics&status=approved')).meta.total,1);
+    assert.equal((await other.api('catalog-drafts')).meta.total,9);demo.reset();assert.equal((await call()).meta.total,9);
+    assert.equal((await request()).meta.total,4);assert.equal(network,0);
+  });
+  await test('a repeated or concurrent creation returns one draft per actor and request key; a different payload conflicts',async()=>{
+    const key='QA-create-key-123',headers={'Idempotency-Key':key},before=audit().length;
+    const [a,b]=await Promise.all([request('','POST',fields,'sales',headers),request('','POST',fields,'sales',headers)]);
+    assert.deepEqual([a.status,b.status].sort(),[200,201]);assert.equal(a.data.id,b.data.id);assert.equal(audit().length,before+1);
+    assert.equal(Object.hasOwn(a.data,'request_hash'),false);
+    await attempt(request('/'+a.data.id,'PATCH',{version:1,title:'Updated title'},'sales'),200);
+    const replay=await attempt(request('','POST',fields,'sales',headers),200);assert.equal(replay.data.title,'Updated title');
+    await attempt(request('','POST',{...fields,title:'Different request'},'sales',headers),409,'IDEMPOTENCY_CONFLICT');
+    const separate=await attempt(request('','POST',fields,'manager',headers),201);assert.notEqual(separate.data.id,a.data.id);
+    await attempt(request('','POST',fields,'sales',{'Idempotency-Key':'bad'}),422,'INVALID_IDEMPOTENCY_KEY');
+    const {createDemoWorkspace}=await import('data:text/javascript;base64,'+Buffer.from(DEMO_CLIENT).toString('base64'));
+    const demo=createDemoWorkspace(),method='POST';
+    const local=await Promise.all([1,2].map(()=>demo.api('catalog-drafts',{method,headers,body:fields})));
+    assert.equal(local[0].data.id,local[1].data.id);assert.equal((await demo.api('catalog-drafts')).meta.total,10);
+    await assert.rejects(demo.api('catalog-drafts',{method,headers,body:{...fields,category:'Other'}}),e=>e.code==='IDEMPOTENCY_CONFLICT');
+    assert.equal(network,0);
+  });
+  console.log(JSON.stringify({suite:'catalog-drafts',passed:n,failed:0,network,production:false}));
+}finally{globalThis.fetch=failFetch;sql.close();}

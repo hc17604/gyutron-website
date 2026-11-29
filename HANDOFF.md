@@ -19,13 +19,22 @@
 - **Seller workspace candidate 2026.11.29.5, held for page acceptance.** The reference snapshot on
   `origin/main` and the production response on November 29 both identify the .4 release. The local
   candidate is available in isolated Test mode at `http://127.0.0.1:8815/admin?test=1` on the
-  review workstation. No schema migration. Keep production promotion separate from local QA.
+  review workstation. Its product draft workflow requires additive migration 0012 before a future
+  production release. It has only been exercised in isolated databases. Production remains on .4.
 - **Home, Catalog and CRM.** Home preserves focus and the existing Performance chart on worklist
   switches, links each metric to matching records, gives local read failures a retry, and defers
   catalogue thumbnails until visible. Catalog composes product name, ID, model, full-text and
   category before pagination. Search includes IDs and displayed specifications. Customer country
   facets cover the filtered dataset independent of pagination, saved views and CSV retain the
   selected scope, and company website is searchable. Live and synthetic data paths are paired.
+  The home question field opens the business assistant and uses its existing records-backed
+  answer flow. The question stays out of the URL. External model use remains opt-in in chat.
+- **Product drafts and review.** Catalog supports creating and editing a draft, submitting it,
+  returning it for changes and approving it internally. The list has separate draft, pending
+  review and approved states. The server validates permissions and record versions and records
+  transitions in the audit log. Format 6 backups include the new table and preserve its version
+  and request fingerprint. Format 2 through 5 backups remain restorable. Internal approval
+  does not publish a listing to a channel.
 - **Data Adviser.** Seven table-oriented views bring details ahead of the chart. Shop switches
   between store performance and product events within the same view, with scoped SKU drill and
   return. Delivery now separates fully and partly refunded order counts and opens the exact order
@@ -41,7 +50,8 @@
   Analysis concerns disputes and refunds and is only a partial analogue of GYUTRON fulfilment.
   The 90 percent per-page acceptance and full feature parity are unverified. Continue with the
   source-side inventory, then validate permissions, equivalent actions and local/production
-  parity before promoting. For a future deployed regression, revert this candidate's changes.
+  parity before promoting. If a future release needs rollback, keep the additive table and any
+  saved drafts. Retain a backup reader that understands their format while reverting the UI.
 
 - **Workspace text selection 2026.11.29.4.** The admin selection highlight now uses the same
   purple hue across the main workspace, login and the legacy order/event screens.

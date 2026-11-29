@@ -1,6 +1,6 @@
 # GYUTRON Operations — independent instance starter
 
-Target source application **2026.11.04.28**, migrations **0001–0011**, backup **format 5**.
+Includes migrations **0001–0012** and backup **format 6**. The source commit is recorded in `SOURCE-MANIFEST.json`.
 The manifest and release evidence identify the delivered commit and actual checks.
 This README does not claim the new production release or a second customer
 instance has passed acceptance.
@@ -240,7 +240,7 @@ not a remote production restore or this customer's acceptance.
 Restore the original `WORKSPACE_ENCRYPTION_KEY` separately or re-enter model keys;
 a different master cannot decrypt existing ciphertext. Issuer private keys stay
 separate. Test the recovered instance before a controlled maintenance cutover.
-Rollback code must understand migrations through0011 and format5; older `.2` does
+Rollback code must understand migrations through 0012 and backup format 6; older `.2` does
 not cover new tables. Worker rollback does not rewind D1/R2.
 
 After deployment verify actual login/roles/CSRF/logout, source imports/dedupe,

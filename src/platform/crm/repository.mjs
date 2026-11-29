@@ -142,7 +142,7 @@ async function assertOpportunityReassignment(db, payload, existing) {
   if (Number(linked?.n || 0)) throw new WorkspaceError(409, 'RELATED_RECORDS', 'This opportunity has linked tasks, activities or a source inquiry. Its customer cannot be reassigned.');
 }
 
-function auditStatement(db, principal, action, resource, id, summary, metadata = {}, { conditional = false } = {}) {
+export function auditStatement(db, principal, action, resource, id, summary, metadata = {}, { conditional = false } = {}) {
   const columns = 'public_id, actor_id, actor_name, actor_role, action, entity_type, entity_id, summary, metadata_json, created_at';
   return db.prepare(`INSERT INTO crm_audit (${columns}) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${conditional ? ' WHERE changes() = 1' : ''}`).bind(
     publicId('AUD'), principal.id, nonempty(principal.name || principal.email || principal.id), principal.role,
