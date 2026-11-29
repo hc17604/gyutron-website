@@ -8,7 +8,7 @@ export function normalizeWorkspaceLanguage(value) {
 
 export function workspaceEntryQuery(language, testMode = false) {
   const query = new URLSearchParams();
-  if (language !== null && language !== undefined) query.set('lang', normalizeWorkspaceLanguage(language));
+  if (WORKSPACE_LANGUAGES.includes(language)) query.set('lang', language);
   if (testMode) query.set('test', '1');
   return query.size ? '?' + query.toString() : '';
 }

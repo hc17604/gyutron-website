@@ -31,14 +31,43 @@ check('English and Chinese shared copy',()=>{for(const values of Object.values(W
 check('English and Chinese service errors',()=>{for(const values of Object.values(WORKBENCH_ERRORS)){assert.deepEqual(Object.keys(values),['en','zh']);assert.ok(Object.values(values).every(v=>typeof v==='string'&&v.length));}});
 check('workspace language policy supports exactly English and Chinese',()=>{assert.deepEqual(WORKSPACE_LANGUAGES,['en','zh']);for(const value of ['de','ja','constructor','__proto__','',null,undefined])assert.equal(normalizeWorkspaceLanguage(value),'en');assert.equal(normalizeWorkspaceLanguage('zh'),'zh');});
 const languageInitialization=ADMIN_CLIENT.slice(ADMIN_CLIENT.indexOf('  let storedLang;'),ADMIN_CLIENT.indexOf('  const stages ='));
-function initialLanguage({query='',saved={},bootLang='en'}={}){const reads=[];const scope=vm.createContext({URL,URLSearchParams,selectWorkspaceLanguage,boot:{lang:bootLang},location:{href:'https://ops.example.test/admin'+query},navigator:{language:'zh-CN'},localStorage:{getItem:key=>{reads.push(key);return saved[key]??null;}}});vm.runInContext(languageInitialization+'\nthis.actualLanguage=state.lang;',scope);assert.deepEqual(reads,[WORKSPACE_LANGUAGE_STORAGE_KEY]);return scope.actualLanguage;}
+function initialLanguage({query='',saved={},bootLang='en',storageBlocked=false}={}){
+  const reads=[];
+  const localStorage={
+    getItem(key){reads.push(key);if(storageBlocked)throw Error('Storage blocked');return saved[key]??null;},
+    setItem(key,value){if(storageBlocked)throw Error('Storage blocked');saved[key]=value;},
+  };
+  const scope=vm.createContext({URL,URLSearchParams,selectWorkspaceLanguage,SUPPORTED_LANGUAGES:WORKSPACE_LANGUAGES,boot:{lang:bootLang},location:{href:'https://ops.example.test/admin'+query},navigator:{language:'zh-CN'},localStorage});
+  vm.runInContext(languageInitialization+'\nthis.actualLanguage=state.lang;',scope);
+  assert.deepEqual(reads,[WORKSPACE_LANGUAGE_STORAGE_KEY]);return scope.actualLanguage;
+}
 check('fresh browser defaults to English even with a Chinese browser locale',()=>assert.equal(initialLanguage(),'en'));
 for(const legacy of ['zh','de','ja'])check('old '+legacy+' browser cache does not override the new English default',()=>assert.equal(initialLanguage({saved:{'gyutron-workspace-language':legacy}}),'en'));
 check('new explicit Chinese preference is remembered',()=>assert.equal(initialLanguage({saved:{[WORKSPACE_LANGUAGE_STORAGE_KEY]:'zh'}}),'zh'));
 for(const invalid of ['de','ja','constructor','__proto__'])check('invalid query '+invalid+' falls back to English before a saved preference',()=>assert.equal(initialLanguage({query:'?lang='+invalid,saved:{[WORKSPACE_LANGUAGE_STORAGE_KEY]:'zh'}}),'en'));
 check('explicit query Chinese and English override remembered language',()=>{assert.equal(initialLanguage({query:'?lang=zh'}),'zh');assert.equal(initialLanguage({query:'?lang=en',saved:{[WORKSPACE_LANGUAGE_STORAGE_KEY]:'zh'}}),'en');});
+check('explicit language on the authenticated landing survives reopening the bare workspace',()=>{
+  const saved={[WORKSPACE_LANGUAGE_STORAGE_KEY]:'zh'};
+  for(const [query,language] of [['?lang=en','en'],['?lang=zh&test=1','zh']]){
+    assert.equal(initialLanguage({query,saved}),language);
+    assert.equal(saved[WORKSPACE_LANGUAGE_STORAGE_KEY],language);
+    assert.equal(initialLanguage({saved}),language);
+  }
+});
+check('unsupported and missing language parameters do not replace a saved choice',()=>{
+  const saved={[WORKSPACE_LANGUAGE_STORAGE_KEY]:'zh'};
+  for(const query of ['?lang=de','?lang=ja','?lang=','?test=1']){
+    initialLanguage({query,saved});
+    assert.equal(initialLanguage({saved}),'zh');
+  }
+  const fresh={};initialLanguage({saved:fresh});assert.deepEqual(fresh,{});
+});
+check('blocked browser storage still permits English default and explicit Chinese',()=>{
+  assert.equal(initialLanguage({storageBlocked:true}),'en');
+  assert.equal(initialLanguage({query:'?lang=zh',storageBlocked:true}),'zh');
+});
 check('unsupported new stored language falls back to English',()=>assert.equal(initialLanguage({saved:{[WORKSPACE_LANGUAGE_STORAGE_KEY]:'de'},bootLang:'zh'}),'en'));
-const remembered={};const languageActions=vm.createContext({URL,SUPPORTED_LANGUAGES:WORKSPACE_LANGUAGES,state:{lang:'en',tab:'overview'},location:{href:'https://ops.example.test/admin'},history:{replaceState(){}},localStorage:{setItem:(key,value)=>{remembered[key]=value;}},document:{getElementById:()=>({value:'en',textContent:''})},quotesController:null,extensionControllers:{},crmController:null,dialog:{open:false},translateShell(){},notificationsController:null,t:key=>key,loadPage(){}});
+const remembered={};const languageActions=vm.createContext({URL,SUPPORTED_LANGUAGES:WORKSPACE_LANGUAGES,languageKey:WORKSPACE_LANGUAGE_STORAGE_KEY,state:{lang:'en',tab:'overview'},location:{href:'https://ops.example.test/admin'},history:{replaceState(){}},localStorage:{setItem:(key,value)=>{remembered[key]=value;}},document:{getElementById:()=>({value:'en',textContent:''})},quotesController:null,extensionControllers:{},crmController:null,dialog:{open:false},translateShell(){},notificationsController:null,t:key=>key,loadPage(){}});
 vm.runInContext(ADMIN_CLIENT.split('\n').find(line=>line.includes('async function setLanguage(')),languageActions);await languageActions.setLanguage('zh');
 check('the actual language action persists only the versioned Chinese preference',()=>{assert.equal(remembered[WORKSPACE_LANGUAGE_STORAGE_KEY],'zh');assert.ok(!Object.hasOwn(remembered,'gyutron-workspace-language'));});
 for(const lang of ['en','zh'])check(lang+' default password-only login',()=>{const html=renderAdminLogin({lang});assert.equal((html.match(/name="password"/g)||[]).length,1);assert.equal((html.match(/name="email"/g)||[]).length,0);assert.equal((renderAdminLogin({lang,teamLogin:true}).match(/name="email"/g)||[]).length,1);});

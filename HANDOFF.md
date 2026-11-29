@@ -20,7 +20,10 @@
   independent-store workspace for production. A first visit to the password-only sign-in
   and the authenticated workspace uses English, including browsers with a Chinese locale.
   An explicit English or Chinese login selection survives validation errors and the login
-  redirect. A personal language selection remains available within the workspace.
+  redirect. A supported explicit choice is remembered on this browser, including when the user
+  next opens /admin without a query string. Visiting a legacy unsupported-language link does
+  not overwrite the user's selection. If browser storage is unavailable, the current choice
+  still works for that visit.
   The release uses schema 0015 and backup format 7. The last verified pre-upgrade snapshot
   used .5 / schema 0012, format 6. Release checks for the deployment, the actual public
   version and bilingual browser behavior live in the local release folder

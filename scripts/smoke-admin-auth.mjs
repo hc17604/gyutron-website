@@ -147,6 +147,13 @@ await test('sign-in preserves explicit languages and Test mode without overridin
       assert.equal(selectWorkspaceLanguage({...settings,stored:'zh'}),selected||'zh');
     }
     assert.equal((await route('/login?test=1&lang=en')).response.headers.get('location'),'/admin?lang=en&test=1');
+    for (const lang of ['de','ja','']) {
+      const page=await route('?lang='+lang+'&test=1',{headers:chineseBrowser});
+      assert.equal(actionOf(page),'/auth/login?test=1');
+      const signedIn=await submit(page,'',env.ADMIN_PASSWORD);
+      assert.equal(signedIn.response.headers.get('location'),'/admin?test=1');
+      assert.equal((await route('/login?lang='+lang)).response.headers.get('location'),'/admin');
+    }
   } finally {
     if(previousMode===undefined)delete env.ADMIN_LOGIN_MODE;else env.ADMIN_LOGIN_MODE=previousMode;
   }

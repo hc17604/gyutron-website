@@ -82,7 +82,7 @@ async function login(request, env, url, secure) {
   if (text === null) return fail(413, 'PAYLOAD_TOO_LARGE', 'This sign-in request is too large.');
   const form = new URLSearchParams(text), csrf = cookieValue(request, LOGIN_COOKIE);
   // Older forms carried their explicit language in a hidden field.
-  if (!url.searchParams.has('lang') && form.get('lang')) url.searchParams.set('lang', normalizeWorkspaceLanguage(form.get('lang')));
+  if (!url.searchParams.has('lang') && form.get('lang')) url.searchParams.set('lang', form.get('lang'));
   if (!csrf || !/^[a-f0-9]{64}$/.test(csrf) || !(await timingSafeEqual(csrf, form.get('csrf_token') || ''))) {
     return loginPage(env, url, secure, 'The sign-in form expired. Please try again.', 403);
   }
