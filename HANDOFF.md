@@ -31,7 +31,7 @@
 - **Independent-store operations 2026.11.29.8.** Product drafts can pick, order and preview
   up to six first-party catalogue images. Their primary photo and trade terms survive approval.
   The distributable Worker serves the same 93 thumbnails. Customer pins belong to the signed-in
-  user and retain list filters across pages. Converted website RFQs can prefill an unsaved quote
+  user and retain list filters across pages. Contact restores keep their original record context. Converted website RFQs can prefill an unsaved quote
   with the linked buyer and an unambiguous quantity. Ranges and unquoted prices require sales input.
   Storefront reporting acknowledges a view, cart or RFQ event only after storage succeeds.
   English and Chinese share the same Test mode workflows. Checks cover SQLite, offline restores,

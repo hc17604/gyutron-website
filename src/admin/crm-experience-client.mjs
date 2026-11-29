@@ -96,7 +96,7 @@ export function createCrmExperienceController(deps){
  try{
  if(el.hasAttribute('data-crm-close')){const ctx=toolContext;if(tool.dataset.busy==='true')return;if(tool.querySelector('form')?.dataset.dirty==='true'&&!(await confirmAction(discard(),tr('discard'))))return;if(sameTool(ctx))tool.close();return;}
  if(el.hasAttribute('data-crm-columns'))return columns();if(el.hasAttribute('data-crm-advanced'))return advanced();if(el.hasAttribute('data-crm-save-view'))return viewForm();if(el.hasAttribute('data-crm-manage-view'))return viewForm(current.views.find(v=>v.id===state.params.get('view_id')));
- if(el.getAttribute('data-crm-view')===''&&current?.resource==='customers'&&state.params.get('pinned')==='true'){
+ if(el.dataset.crmView===''&&current?.resource==='customers'&&state.params.get('pinned')==='true'){
   const params=new URLSearchParams(state.params);
   for(const key of ['pinned','page','view_id','record','record_type'])params.delete(key);
   navigate('customers',params);return;
