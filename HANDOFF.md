@@ -16,6 +16,11 @@
 
 ## Fast takeover snapshot
 
+- **Workspace colors 2026.11.29.3.** Switched blue interactive states and the blue parts of the
+  navigation, charts and workspace surfaces to the GYUTRON purple hue. Kept their saturation,
+  lightness and alpha. Existing semantic colors, country flags, product images and behavior are
+  unchanged. No database change.
+
 - **Unified workspace 2026.11.29.2.** The signed-in modules share the seller-center chrome,
   Arial/CJK sans-serif type, blue actions and neutral panels. Home includes Performance with the
   existing date, source, currency, peer, ordered indicators, export, table and drill workflow.
