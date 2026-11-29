@@ -16,6 +16,19 @@
 
 ## Fast takeover snapshot
 
+- **Merchant workspace surfaces 2026.11.29.10, November 29.** The Alibaba seller Team,
+  Manage Products, assortment editor and Homepage screenshots are the references for
+  panel grouping, input boundaries and data rows. Workspace lists, product cards, reports,
+  sales stages, quote detail and administration now distinguish sections by canvas and
+  spacing. Preserve visible field boundaries, focus indicators, selected states, chart
+  grids, error feedback and modal boundaries when extending these components.
+  Team performance pairs the named results with its timeline on wide screens and stacks
+  them on phones. These views share their presentation in live and Test mode.
+  Reference captures and browser comparisons are in the project outputs folder
+  `gyutron-borders-20261129`. For release verification use
+  `scripts/check-rebuild-production.mjs` with the release commit reference. To roll back,
+  revert the workspace surfaces commit and redeploy. No database changes are involved.
+
 - **Workspace chart release 2026.11.29.9, November 29.** The shared chart renderer in
   `src/admin/analytics-chart-adapter.mjs` now uses the Data Adviser reference across the
   workspace. Trend lines preserve missing periods and isolated observations, use adaptive

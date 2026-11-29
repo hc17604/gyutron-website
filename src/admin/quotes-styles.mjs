@@ -8,14 +8,14 @@ export const QUOTES_STYLES = String.raw`
 @media(prefers-reduced-motion:reduce){.quote-back,.quote-lines *{scroll-behavior:auto!important}}
 
 /* Quotation list workflow: no inferred status totals or currency aggregation. */
-.quote-workflow-filters{border:1px solid var(--line);background:#fff;margin-bottom:14px;flex:none;min-width:0}
-.quote-workflow-top{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:0 18px;min-width:0}
+.quote-workflow-filters{border:0;background:#fff;margin-bottom:12px;flex:none;min-width:0}
+.quote-workflow-top{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:0;padding:0 18px;min-width:0}
 .quote-workflow-tabs{display:flex;align-self:stretch;gap:20px;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .quote-workflow-tabs a{display:inline-flex;align-items:center;min-height:46px;white-space:nowrap;color:#667085;font-size:13px;text-decoration:none;border-bottom:2px solid transparent;padding:10px 0 8px}
-.quote-workflow-tabs a:hover{color:#344054}.quote-workflow-tabs a[aria-current=page]{color:#1d2939;border-bottom-color:#475467;font-weight:650}.quote-workflow-tabs a:focus-visible{outline:2px solid var(--button-purple-deep);outline-offset:-3px}
+.quote-workflow-tabs a:hover{color:#344054}.quote-workflow-tabs a[aria-current=page]{color:var(--button-purple-deep);border-bottom-color:var(--button-purple-deep);font-weight:650}.quote-workflow-tabs a:focus-visible{outline:2px solid var(--button-purple-deep);outline-offset:-3px}
 .quote-list-summary{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;justify-content:flex-end;color:#667085;font-size:11px;line-height:18px;flex:none}.quote-list-summary strong{font-weight:650;color:#344054;font-variant-numeric:tabular-nums}.quote-list-summary>span{margin-left:8px;color:#667085}
 .quote-workflow-filters>.filter-toolbar{border:0;background:transparent;margin:0;padding:14px 18px}.quote-workflow-filters .filter-group{width:100%;gap:10px}.quote-workflow-filters .search-field{flex:1 1 280px;max-width:440px}.quote-workflow-filters .filter-select{flex:0 1 170px;min-width:130px}.quote-workflow-filters .filter-group>.button{flex:none}
-.quote-record-panel{min-width:0}.quote-record-panel .quote-list-table thead th{background:#f7f8fa;color:#667085}.quote-record-panel .quote-list-table tbody td{border-bottom-color:#edf0f3}.quote-record-panel .quote-list-table .cell-primary>.record-link{font-weight:550}.quote-record-panel .quote-list-table .cell-sub{color:#667085}
+.quote-record-panel{min-width:0}.quote-record-panel .quote-list-table thead th{background:#f7f8fa;color:#667085}.quote-record-panel .quote-list-table tbody td{border-bottom-color:var(--row-rule)}.quote-record-panel .quote-list-table .cell-primary>.record-link{font-weight:550}.quote-record-panel .quote-list-table .cell-sub{color:#667085}
 .quote-status-filter{font-weight:500;box-shadow:none}.quote-status-filter[aria-pressed=true]{outline:1px solid currentColor;outline-offset:1px}
 .quote-list-table .badge-draft{color:#667085;background:#f2f4f7;border-color:transparent}.quote-list-table .badge-issued{color:#175cd3;background:#eff8ff;border-color:transparent}.quote-list-table .badge-accepted{color:#067647;background:#ecfdf3;border-color:transparent}.quote-list-table .badge-declined{color:#b42318;background:#fef3f2;border-color:transparent}
 @media(max-width:1100px){.quote-workflow-top{align-items:flex-start;flex-direction:column;gap:0}.quote-list-summary{justify-content:flex-start;padding:6px 0 9px}.quote-workflow-tabs{width:100%}}
