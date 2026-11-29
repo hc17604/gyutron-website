@@ -227,7 +227,7 @@ await test('Cancel discards selected-order and Clear drafts, restores URL select
 });
 await test('Apply sends the exact chosen order once and retains compatible business filters in EN/ZH and Live/Test',async()=>{
  for(const lang of ['en','zh'])for(const demo of [false,true]){
-  const h=pickerHarness({lang,demo}),scope={view:'map',from:'2026-11-01',to:'2026-11-03',source_id:'source-a',currency:'USD',country:'DE',device:'mobile',compare:'peer_average',exclude_tests:'false',mode:'table',period:'custom'};await h.load(new URLSearchParams({...scope,metrics:'orders,ctr,paid_order_value'}).toString());const reads=h.requests.length,storage=h.storageCalls.length;await fire(h.find('[data-analytics-action=choose-metrics]'));await fire(chosenAction(h,'paid_order_value','metric-up'));await selectPickerMetric(h,'inquiries');await fire(chosenAction(h,'orders','metric-remove'));const ordered=['paid_order_value','ctr','inquiries'];assertPickerOrder(h,ordered);const search=h.find('[data-analytics-metric-search]');search.value='NO_MATCH';await fire(search,'input');assert.equal(h.requests.length,reads);assert.equal(h.navigations.length,0);await fire(h.find('[data-analytics-form=metrics]'),'submit');assert.equal(h.requests.length,reads);assert.equal(h.navigations.length,1);const next=h.navigations[0];assert.equal(next.tab,'analytics');assert.equal(next.params.get('metrics'),ordered.join(','));for(const[key,value]of Object.entries(scope))assert.equal(next.params.get(key),value,key+' changed on Apply');assert.equal(h.controller.hasUnsavedChanges(),false);assert.equal(h.storageCalls.length,storage);await replayAnalyticsNavigation(h);const fetched=h.requests.filter(row=>row.path.startsWith('operations/adviser?'));assert.equal(fetched.length,2);const requested=new URLSearchParams(fetched.at(-1).path.split('?')[1]);assert.equal(requested.get('metrics'),ordered.join(','));for(const key of ['from','to','source_id','currency','country','device','compare','exclude_tests'])assert.equal(requested.get(key),scope[key]);await fire(h.find('[data-analytics-action=choose-metrics]'));assertPickerOrder(h,ordered);
+  const h=pickerHarness({lang,demo}),scope={view:'map',from:'2026-11-01',to:'2026-11-03',source_id:'source-a',currency:'USD',country:'DE',device:'mobile',compare:'peer_average',exclude_tests:'false',mode:'table',period:'custom'};await h.load(new URLSearchParams({...scope,metrics:'orders,ctr,paid_order_value'}).toString());const reads=h.requests.length,storage=h.storageCalls.length;await fire(h.find('[data-analytics-action=choose-metrics]'));await fire(chosenAction(h,'paid_order_value','metric-up'));await selectPickerMetric(h,'inquiries');await fire(chosenAction(h,'orders','metric-remove'));const ordered=['paid_order_value','ctr','inquiries'];assertPickerOrder(h,ordered);const search=h.find('[data-analytics-metric-search]');search.value='NO_MATCH';await fire(search,'input');assert.equal(h.requests.length,reads);assert.equal(h.navigations.length,0);await fire(h.find('[data-analytics-form=metrics]'),'submit');assert.equal(h.requests.length,reads);assert.equal(h.navigations.length,1);const next=h.navigations[0];assert.equal(next.tab,'analytics');assert.equal(next.params.get('metrics'),ordered.join(','));for(const[key,value]of Object.entries(scope))assert.equal(next.params.get(key),value,key+' changed on Apply');assert.equal(h.controller.hasUnsavedChanges(),false);assert.equal(h.storageCalls.length,storage);await replayAnalyticsNavigation(h);const readsByScope=h.requests.filter(row=>row.path.startsWith('operations/adviser?')).map(row=>new URLSearchParams(row.path.split('?')[1]));const chosen=readsByScope.filter(query=>query.has('metrics')),overview=readsByScope.filter(query=>!query.has('metrics'));assert.equal(chosen.length,2);assert.equal(overview.length,2);assert.ok(overview.every(query=>query.get('source_id')===scope.source_id));const requested=chosen.at(-1);assert.equal(requested.get('metrics'),ordered.join(','));for(const key of ['from','to','source_id','currency','country','device','compare','exclude_tests'])assert.equal(requested.get(key),scope[key]);await fire(h.find('[data-analytics-action=choose-metrics]'));assertPickerOrder(h,ordered);
  }
 });
 await test('primary chart selection controls an explicitly named export with valid metric, source and currency scope',async()=>{
@@ -436,6 +436,75 @@ await test('ratio history matches graph display, Back navigation does not steal 
  for(const lang of ['en','zh']){
   const p=(x,value,series)=>({x,value_exact:value,drill:{view:'shop',metric:'ctr',series,source_id:'source-a',bucket_from:x,bucket_to:x}}),h=controllerHarness({lang,answer:historyFixture({unit:'ratio',self:[p('2026-11-01','0.125','self')],peer:[p('2026-11-01','0','peer_average')]})});await h.load('view=shop');assert.ok(h.find('.adviser-chart-readout').textContent.includes('12.5%'));const reads=h.requests.length;await fire(h.find('[data-chart-view=table]'));await replayAnalyticsNavigation(h);const row=historyRows(h)[0];assert.ok(historyCell(row,'self').textContent.includes('12.5%'));assert.equal(historyCell(row,'peer_average').querySelector('span').textContent,'0%');const outside=host();outside.focus();h.controller.deactivate();await h.load('view=shop');assert.equal(h.requests.length,reads);assert.equal(document.activeElement,outside);
   const map=controllerHarness({lang,answer:historyFixture({view:'map'})});await map.load('view=map&mode=board&source_id=source-a');assert.equal(map.find('.analytics-chart-view-controls'),null);await fire(map.find('[data-analytics-action=table]'));const nav=map.navigations.at(-1);assert.equal(nav.params.get('mode'),'table');assert.equal(nav.params.has('chart_view'),false);assert.equal(nav.params.get('source_id'),'source-a');await replayAnalyticsNavigation(map);assert.equal(map.find('[data-analytics-history]'),null);
+ }
+});
+await test('custom board charts belong to selected metric and currency, and view changes keep the live filter draft and focus',async()=>{
+ for(const lang of ['en','zh']){
+  const answer=viewPacket('map'),original=answer.charts[0];
+  const fakeChart=(id,key,currency)=>({...original,id,currency,series:original.series.map(series=>({...series,points:series.points.map(point=>({...point,drill:{...point.drill,metric:key,currency}}))}))});
+  answer.metrics.push({key:'paid_order_value',currency:'USD',unit:'money',status:'available',value_exact:'9750'});
+  answer.charts.unshift(fakeChart('unselected-orders','orders'),fakeChart('unselected-eur','paid_order_value','EUR'));
+  answer.charts.push(fakeChart('selected-usd','paid_order_value','USD'));
+  const h=controllerHarness({lang,answer});
+  await h.load('view=map&source_id=source-a&chart=unselected-eur');
+  assert.equal(h.find('.analytics-map-trend [data-chart-slot]').dataset.chartSlot,original.id);
+  const chartButton=h.find('[data-chart=selected-usd]');
+  const filters=h.find('[data-analytics-form=filters]'),draft=filters.querySelector('[name=from]'),reads=h.requests.length;
+  draft.value='2026-11-02';
+  chartButton.focus();await fire(chartButton);await replayAnalyticsNavigation(h);
+  assert.equal(h.requests.length,reads);
+  assert.equal(h.find('[data-analytics-form=filters]'),filters);
+  assert.equal(draft.value,'2026-11-02');
+  assert.equal(h.find('.analytics-map-trend [data-chart-slot]').dataset.chartSlot,'selected-usd');
+  assert.equal(document.activeElement,h.find('[data-chart=selected-usd]'));
+  const table=h.find('[data-analytics-action=table]');table.focus();await fire(table);await replayAnalyticsNavigation(h);
+  assert.equal(h.requests.length,reads);
+  assert.equal(h.find('.analytics-map-trend'),null);
+  assert.equal(h.find('.analytics-map-board').dataset.mapView,'table');
+  assert.equal(document.activeElement,h.find('[data-analytics-action=table]'));
+  assert.equal(draft.value,'2026-11-02');
+  const switches=h.navigations.length;
+  await fire(h.find('[data-analytics-action=table]'));
+  assert.equal(h.navigations.length,switches);
+ }
+ const incomplete=viewPacket('map');
+ const source=incomplete.charts[0];
+ incomplete.charts=[{...source,currency:'EUR',unit:'money',series:source.series.map(series=>({...series,points:series.points.map(point=>({...point,drill:{...point.drill,metric:'paid_order_value'}}))}))}];
+ incomplete.metrics=[{key:'paid_order_value',unit:'money',status:'currency_required',value_exact:null}];
+ const unavailable=controllerHarness({answer:incomplete});
+ await unavailable.load('view=map');
+ assert.equal(unavailable.find('.analytics-map-trend'),null);
+ assert.equal(unavailable.find('[data-metric-key=paid_order_value] [data-analytics-action=drill]'),null);
+ assert.equal(unavailable.find('[data-analytics-action=select-metric]'),null);
+});
+await test('Data Map groups only real bucket dates and adds the second peer only when both responses share the same observations',async()=>{
+ const dates=['2026-11-01','2026-11-02'];
+ function answer(compare,mismatch){
+  const packet=viewPacket('map');
+  packet.filters={view:'map',source_id:'source-a',from:dates[0],to:dates[1],compare};
+  packet.capabilities={peer_comparison:{enabled:true,series:['peer_average','peer_leader']}};
+  packet.metrics[0].comparison={basis:compare,value_exact:'0.22',change_percent_exact:null};
+  const point=(date,value,series)=>({x:date,value_exact:value,drill:{view:'map',source_id:'source-a',metric:'ctr',series,bucket_from:date,bucket_to:date}});
+  packet.charts[0].series=[{key:'self',label:{en:'Observed'},points:[point(dates[0],mismatch?'0.01':'0','self'),point(dates[1],'0.15','self')]},{key:compare,label:{en:compare},points:[point(dates[0],'0.22',compare)]}];
+  return packet;
+ }
+ for(const mismatch of [false,true]){
+  const h=controllerHarness({respond:async path=>{
+   if(!path.startsWith('operations/adviser?'))return undefined;
+   const compare=new URL(path,'https://synthetic.test').searchParams.get('compare');
+   return {data:answer(compare,mismatch&&compare==='peer_leader')};
+  }});
+  await h.load('view=map&source_id=source-a&from='+dates[0]+'&to='+dates[1]+'&compare=peer_average&mode=table');
+  const table=h.find('.analytics-map-date-table'),headers=table.querySelectorAll('[scope=colgroup]');
+  assert.deepEqual(headers.map(node=>node.textContent),dates.slice().reverse());
+  assert.equal(headers[0].getAttribute('colspan'),mismatch?'2':'3');
+  const zero=table.querySelectorAll('[data-analytics-action=table-drill]').find(node=>node.textContent==='0%');
+  assert.ok(zero,'A genuine zero retains its drill target.');
+  assert.equal(JSON.parse(zero.dataset.payload).bucket_from,dates[0]);
+  assert.ok(table.querySelector('.analytics-map-date-missing'),'Missing peer buckets remain unreported.');
+  const reads=h.requests.filter(row=>row.path.startsWith('operations/adviser?'));
+  assert.deepEqual(reads.map(row=>new URL(row.path,'https://synthetic.test').searchParams.get('compare')),['peer_average','peer_leader']);
+  assert.ok(reads.every(row=>row.path.includes('source_id=source-a')));
  }
 });
 const observationCatalogue=[

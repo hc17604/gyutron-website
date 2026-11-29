@@ -36,6 +36,10 @@ export const ANALYTICS_CHART_STYLES=String.raw`
  .adviser-chart[data-chart-theme=shop-trend] .adviser-chart-canvas{animation:adviser-shop-chart-ready 160ms ease-out both}
  @keyframes adviser-shop-chart-ready{from{opacity:.65}to{opacity:1}}
 }
+.adviser-chart[data-chart-theme=map-spark]{height:60px;min-height:60px;max-height:60px}
+.adviser-chart[data-chart-theme=map-spark] .adviser-chart-canvas-wrap,.adviser-chart[data-chart-theme=map-spark] .adviser-chart-canvas{height:60px}
+.adviser-chart[data-chart-theme=map-spark] .analytics-chart-status,.adviser-chart[data-chart-theme=map-spark] .adviser-chart-error{box-sizing:border-box;min-height:0;height:60px;padding:8px 0;border:0;font-size:11px;line-height:1.4;overflow:auto}
+.adviser-chart[data-chart-theme=map-spark] .adviser-map-spark-readout{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;min-height:0}
 `;
 
 export const ANALYTICS_CHARTS_CLIENT='const CHART_CONTROL_ICONS='+JSON.stringify(Object.fromEntries(['plus','refresh-cw','chevron-left','chevron-right','external-link'].map(key=>[key,ADMIN_ICON_HTML[key]])))+';\n'+String.raw`
@@ -45,6 +49,7 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,date,onDrill,
  const isZh=()=>typeof lang==='function'?lang()==='zh':lang==='zh';const text=(en,zh)=>isZh()?zh:en;
  const palette=['#4b2e83','#228b80','#b4822b','#4778ac','#ae5a7b','#60758d'];
  const shopPalette=['#4b2e83','#16756a','#a16315',...palette.slice(3)];
+ const mapPalette=['#245af0','#12af9f','#eebf14',...palette.slice(3)];
  const shopColorSlots={self:0,peer_average:1,peer_leader:2};
  const chartFont='Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Arial,sans-serif';
  const literal=value=>String(value??'').replace(/[{}]/g,ch=>ch==='{'?'｛':'｝').replace(/[\r\n]+/g,' ');
@@ -56,12 +61,13 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,date,onDrill,
  async function mount(host,spec={}){
   if(!host||destroyed)return null;const token=epoch,request=(hostRequests.get(host)||0)+1;hostRequests.set(host,request);for(const instance of [...instances])if(instance.host===host)instance.dispose();delete host.dataset.chartPresentation;delete host.dataset.chartTheme;host.classList.add('adviser-chart');host.replaceChildren(element('div','analytics-chart-status',text('Loading interactive chart…','正在加载交互图表…')));
   if(destroyed||token!==epoch||hostRequests.get(host)!==request||!host.isConnected)return null;
-  const original=Array.isArray(spec.series)?spec.series:[],categories=Array.isArray(spec.categories)?spec.categories:[];
-  const normalized=original.map((series,index)=>({...series,id:String(series.id??index),name:String(series.name??series.id??index+1),data:(series.data||series.points||[]).map((p,i)=>normPoint(p,i,categories[i]))}));
+  const mapSpark=spec.presentation==='map-spark',original=Array.isArray(spec.series)?spec.series:[],categories=Array.isArray(spec.categories)?spec.categories:[];
+  if(mapSpark){host.dataset.chartPresentation='map-spark';host.dataset.chartTheme='map-spark';}
+  const normalized=original.map((series,index)=>({...series,id:String(series.id??index),name:String(series.name??series.id??index+1),data:(series.data||series.points||[]).map((p,i)=>normPoint(p,i,categories[i]))})).filter(series=>!mapSpark||series.data.some(point=>decimalCoordinate(point.value_exact)!==null));
   const length=Math.max(0,categories.length,...normalized.map(s=>s.data.length));
   if(!normalized.length||!length){host.replaceChildren(element('div','analytics-chart-status',text('No observations for this range.','当前范围暂无观测数据。')));return null;}
   const labels=Array.from({length},(_,i)=>{const c=categories[i],p=normalized.find(s=>s.data[i])?.data[i];return {key:c?.key??c??p?.key??i,label:String(c?.label??c??p?.label??i+1),from:c?.from??p?.from??p?.drill?.from,to:c?.to??p?.to??p?.drill?.to};});
-  const periodSnapshot=length===1&&(spec.type||'line')==='line'&&/^\d{4}-\d{2}-\d{2}\s+[–—]\s+\d{4}-\d{2}-\d{2}$/.test(String(labels[0]?.key||''));
+  const periodSnapshot=!mapSpark&&length===1&&(spec.type||'line')==='line'&&/^\d{4}-\d{2}-\d{2}\s+[–—]\s+\d{4}-\d{2}-\d{2}$/.test(String(labels[0]?.key||''));
   if(periodSnapshot){
    const state={host,disposed:false,listeners:[]},live=()=>!destroyed&&!state.disposed&&token===epoch&&hostRequests.get(host)===request&&host.isConnected;
    host.dataset.chartPresentation='period-snapshot';host.replaceChildren(element('p','adviser-snapshot-period',labels[0].label));const values=element('div','adviser-snapshot-values');
@@ -70,14 +76,14 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,date,onDrill,
   }
   let runtime;try{runtime=await loadRuntime();}catch(error){if(!destroyed&&token===epoch&&hostRequests.get(host)===request&&host.isConnected){host.replaceChildren(element('div','adviser-chart-error',text('The chart could not load. The exact data table remains available.','图表暂时无法加载，仍可查看下方精确数据表。')));onError?.(error);}return null;}
   if(destroyed||token!==epoch||hostRequests.get(host)!==request||!host.isConnected)return null;
-  const type=spec.type==='donut'?'pie':spec.type||'line',horizontal=spec.orientation==='horizontal',cartesian=['line','bar','scatter','heatmap'].includes(type),canZoom=cartesian&&!horizontal&&length>1,canApplyDates=canZoom&&['line','bar'].includes(type)&&labels.every(item=>/^\d{4}-\d{2}-\d{2}$/.test(String(item.key)));
+  const type=spec.type==='donut'?'pie':spec.type||'line',horizontal=spec.orientation==='horizontal',cartesian=['line','bar','scatter','heatmap'].includes(type),canZoom=!mapSpark&&cartesian&&!horizontal&&length>1,canApplyDates=canZoom&&['line','bar'].includes(type)&&labels.every(item=>/^\d{4}-\d{2}-\d{2}$/.test(String(item.key)));
   const shopTrend=spec.presentation==='shop-trend'&&type==='line'&&!horizontal;
-  const seriesPalette=shopTrend?shopPalette:palette;
-  const colorSlot=(id,index)=>shopTrend?(Object.hasOwn(shopColorSlots,id)?shopColorSlots[id]:3+index%3):index%palette.length;
+  const seriesPalette=mapSpark?mapPalette:shopTrend?shopPalette:palette;
+  const colorSlot=(id,index)=>mapSpark||shopTrend?(Object.hasOwn(shopColorSlots,id)?shopColorSlots[id]:3+index%3):index%palette.length;
   if(shopTrend)host.dataset.chartTheme='shop-trend';
   host.replaceChildren();const legend=element('div','adviser-chart-legend'),frame=element('div','adviser-chart-canvas-wrap'),canvas=element('canvas','adviser-chart-canvas'),controls=element('div','adviser-chart-controls'),readout=element('div','adviser-chart-readout'),hint=element('p','adviser-chart-hint',text('Point to inspect · ← → move between values · Enter opens records','指向数据查看 · ← → 切换读数 · Enter 查看明细'));
   canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',spec.title||text('Interactive chart','交互图表'));readout.setAttribute('aria-live','polite');readout.setAttribute('aria-atomic','true');frame.append(canvas);
-  if(shopTrend){legend.setAttribute('role','group');legend.setAttribute('aria-label',text('Chart series','图表序列'));host.append(frame,legend,controls,readout,hint);}else host.append(legend,frame,controls,readout,hint);
+  if(mapSpark){readout.classList.add('adviser-map-spark-readout');canvas.setAttribute('aria-description',text('Use Left and Right to inspect observed values. Enter opens the selected records.','使用左右方向键查看观测值，按 Enter 打开所选明细。'));host.append(frame,readout);}else if(shopTrend){legend.setAttribute('role','group');legend.setAttribute('aria-label',text('Chart series','图表序列'));host.append(frame,legend,controls,readout,hint);}else host.append(legend,frame,controls,readout,hint);
   const state={host,chart:null,disposed:false,start:0,end:length-1,index:0,selected:Object.fromEntries(normalized.map(s=>[s.name,true])),listeners:[],observer:null,range:text('All observations','全部观测')};
   const live=()=>!destroyed&&!state.disposed&&token===epoch&&hostRequests.get(host)===request&&host.isConnected;
   const listen=(el,name,handler)=>{el.addEventListener(name,handler);state.listeners.push([el,name,handler]);};
@@ -88,10 +94,10 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,date,onDrill,
    const slot=colorSlot(series.id,seriesIndex),color=seriesPalette[slot];
    const points=series.data.map(point=>decimalCoordinate(point.value_exact));
    return {
-    id:series.id,name:series.name,type,animation:false,symbol:'circle',symbolSize:6,
-    showSymbol:shopTrend||length<70,...(shopTrend?{showAllSymbol:true}:{}),smooth:false,connectNulls:false,clip:true,barMaxWidth:30,
+    id:series.id,name:series.name,type,animation:false,symbol:'circle',symbolSize:mapSpark?3.5:6,
+    showSymbol:mapSpark||shopTrend||length<70,...(mapSpark||shopTrend?{showAllSymbol:true}:{}),smooth:mapSpark?0.28:false,...(mapSpark?{smoothMonotone:'x'}:{}),connectNulls:false,clip:true,barMaxWidth:30,
     itemStyle:{color,borderRadius:0},
-    lineStyle:{width:shopTrend?(slot===0?2.75:2.35):2,color,...(shopTrend&&slot===1?{type:'dashed'}:shopTrend&&slot===2?{type:[8,3,2,3]}:{})},
+    lineStyle:{width:mapSpark?(slot===0?1.8:1.6):shopTrend?(slot===0?2.75:2.35):2,color,...((mapSpark||shopTrend)&&slot===1?{type:'dashed'}:(mapSpark||shopTrend)&&slot===2?{type:[8,3,2,3]}:{})},
     ...(shopTrend&&slot===0?{areaStyle:{color,opacity:.055}}:{}),
     emphasis:{focus:'series',scale:1.25},
     ...(['pie','funnel'].includes(type)?{label:{formatter:'{b}',fontSize:11},radius:type==='pie'?['32%','68%']:undefined,center:type==='pie'?['50%','48%']:undefined,sort:type==='funnel'?'descending':undefined}:{}),
@@ -120,24 +126,31 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,date,onDrill,
    option.yAxis.splitLine.lineStyle={color:'#e8eaf0',type:'dashed'};
    if(canZoom)Object.assign(option.dataZoom[1],{height:15,bottom:5});
   }
-  try{const r=frame.getBoundingClientRect();state.chart=runtime.init(canvas,null,{renderer:'canvas',width:Math.max(240,r.width||host.clientWidth||800),height:r.height||320,devicePixelRatio:typeof devicePixelRatio==='number'?devicePixelRatio:1});state.chart.setOption(option);}catch(error){state.chart?.dispose?.();if(live()){host.replaceChildren(element('div','adviser-chart-error',text('The chart is unavailable. Use the exact data table below.','图表暂时不可用，请查看下方精确数据表。')));onError?.(error);}return null;}
+  if(mapSpark){
+   option.color=seriesPalette;option.textStyle.fontFamily=chartFont;
+   option.aria.label.description=String(spec.title||text('Observed trend','观测趋势'))+'. '+text('Use Left and Right to inspect exact values. Enter opens records.','使用左右方向键查看精确值，按 Enter 打开明细。');
+   Object.assign(option.tooltip.axisPointer,{type:'line',lineStyle:{color:'#b9c4d8',type:'dashed'},label:{show:false}});
+   Object.assign(option.grid,{left:5,right:5,top:6,bottom:6});
+   if(cartesian){Object.assign(option.xAxis,{show:false});Object.assign(option.yAxis,{show:false,scale:true,boundaryGap:['15%','15%']});}
+  }
+  try{const r=frame.getBoundingClientRect();state.chart=runtime.init(canvas,null,{renderer:'canvas',width:Math.max(mapSpark?1:240,r.width||host.clientWidth||800),height:mapSpark?60:r.height||320,devicePixelRatio:typeof devicePixelRatio==='number'?devicePixelRatio:1});state.chart.setOption(option);}catch(error){state.chart?.dispose?.();if(live()){host.replaceChildren(element('div','adviser-chart-error',text('The chart is unavailable. Use the exact data table below.','图表暂时不可用，请查看下方精确数据表。')));onError?.(error);}return null;}
   const updateRange=()=>{if(!live())return;range.textContent=labels[state.start]?.label+' – '+labels[state.end]?.label;apply.disabled=state.start===0&&state.end===length-1;host.dataset.chartRange=state.start+':'+state.end;};
-  const activePoint=()=>{const s=normalized.find(series=>state.selected[series.name]!==false&&series.data[state.index]&&series.data[state.index].value_exact!==null&&series.data[state.index].value_exact!==undefined&&series.data[state.index].value_exact!=='');return s?{series:s,point:s.data[state.index]}:null;};
-  const inspect=(index,show=false)=>{if(!live())return;state.index=Math.max(state.start,Math.min(state.end,index));const current=labels[state.index];readout.replaceChildren(element('span','',current?.label||''));for(const s of normalized){if(state.selected[s.name]===false)continue;const p=s.data[state.index],row=element('span');row.append(element('span','',s.name+' '),element('strong','',format(p,spec,s)));readout.append(row);}host.dataset.chartActiveIndex=String(state.index);prev.disabled=state.index<=state.start;next.disabled=state.index>=state.end;drill.disabled=!activePoint()?.point?.drill;if(show){const si=normalized.findIndex(s=>state.selected[s.name]!==false);if(si>=0)state.chart.dispatchAction({type:'showTip',seriesIndex:si,dataIndex:state.index});}};
+  const activePoint=()=>{const s=normalized.find(series=>state.selected[series.name]!==false&&series.data[state.index]&&series.data[state.index].value_exact!==null&&series.data[state.index].value_exact!==undefined&&series.data[state.index].value_exact!==''&&(!mapSpark||decimalCoordinate(series.data[state.index].value_exact)!==null));return s?{series:s,point:s.data[state.index]}:null;};
+  const inspect=(index,show=false)=>{if(!live())return;state.index=Math.max(state.start,Math.min(state.end,index));const current=labels[state.index];readout.replaceChildren(element('span','',current?.label||''));const titleParts=[spec.title,current?.label].filter(Boolean);for(const s of normalized){if(state.selected[s.name]===false)continue;const p=s.data[state.index],row=element('span');row.append(element('span','',s.name+' '),element('strong','',format(p,spec,s)));readout.append(row);if(mapSpark)titleParts.push(s.name+': '+format(p,spec,s));}if(mapSpark)canvas.setAttribute('title',titleParts.join(' · '));host.dataset.chartActiveIndex=String(state.index);prev.disabled=state.index<=state.start;next.disabled=state.index>=state.end;drill.disabled=!activePoint()?.point?.drill;if(show){const si=normalized.findIndex(s=>state.selected[s.name]!==false&&(!mapSpark||decimalCoordinate(s.data[state.index]?.value_exact)!==null));if(si>=0)state.chart.dispatchAction({type:'showTip',seriesIndex:si,dataIndex:state.index});else if(mapSpark)state.chart.dispatchAction({type:'hideTip'});}};
   const doDrill=()=>{if(!live())return;const current=activePoint();if(current?.point?.drill)onDrill?.(current.point.drill,{key:current.point.key,label:current.point.label,series:current.series.id,chartId:spec.id});};
   const applyZoom=(start,end)=>{if(!live())return;state.start=Math.max(0,Math.min(length-1,Math.floor(start)));state.end=Math.max(state.start,Math.min(length-1,Math.ceil(end)));state.chart.dispatchAction({type:'dataZoom',start:state.start/Math.max(1,length-1)*100,end:state.end/Math.max(1,length-1)*100});updateRange();inspect(state.index);};
-  if(normalized.length>1||shopTrend)for(const [index,series]of normalized.entries()){
+  if(!mapSpark&&(normalized.length>1||shopTrend))for(const [index,series]of normalized.entries()){
    const swatch=element('span','adviser-chart-swatch');swatch.dataset.color=String(colorSlot(series.id,index));swatch.setAttribute('aria-hidden','true');
    if(normalized.length===1){const label=element('span','adviser-shop-series-label');label.append(swatch,element('span','',series.name));legend.append(label);continue;}
    const btn=button(series.name,'legend');btn.dataset.chartSeries=series.id;btn.setAttribute('aria-pressed','true');btn.prepend(swatch);legend.append(btn);listen(btn,'click',()=>{if(live())state.chart.dispatchAction({type:'legendToggleSelect',name:series.name});});
   }
   state.chart.on('legendselectchanged',event=>{if(!live())return;state.selected={...state.selected,...event.selected};for(const btn of legend.querySelectorAll('[data-chart-series]')){const s=normalized.find(x=>x.id===btn.dataset.chartSeries);btn.setAttribute('aria-pressed',String(state.selected[s.name]!==false));}inspect(state.index);});
   state.chart.on('updateAxisPointer',event=>{if(!live())return;const axis=event.axesInfo?.find(a=>a.axisDim===(horizontal?'y':'x'))||event.axesInfo?.[0];if(axis?.value===undefined)return;let index=typeof axis.value==='number'?Math.round(axis.value):labels.findIndex(l=>l.key===axis.value||l.label===axis.value);if(index>=0)inspect(index);});
-  state.chart.on('click',event=>{if(!live()||event.componentType!=='series')return;const si=event.data?.seriesIndex??event.seriesIndex??0,index=event.data?.pointIndex??event.dataIndex,series=normalized[si],point=series?.data[index];if(point?.drill)onDrill?.(point.drill,{key:point.key,label:point.label,series:series.id,chartId:spec.id});});
+  state.chart.on('click',event=>{if(!live()||event.componentType!=='series')return;const si=event.data?.seriesIndex??event.seriesIndex??0,index=event.data?.pointIndex??event.dataIndex,series=normalized[si],point=series?.data[index];if(point?.drill&&(!mapSpark||decimalCoordinate(point.value_exact)!==null))onDrill?.(point.drill,{key:point.key,label:point.label,series:series.id,chartId:spec.id});});
   state.chart.on('datazoom',event=>{if(!live())return;const z=event.batch?.[0]||event;state.start=Math.max(0,Math.min(length-1,Math.floor((Number(z.start??0)/100)*(length-1))));state.end=Math.max(state.start,Math.min(length-1,Math.ceil((Number(z.end??100)/100)*(length-1))));updateRange();inspect(state.index);});
   listen(prev,'click',()=>inspect(state.index-1,true));listen(next,'click',()=>inspect(state.index+1,true));listen(drill,'click',doDrill);listen(zoomIn,'click',()=>{const count=state.end-state.start,cut=Math.max(1,Math.floor(count*.2));if(count>1)applyZoom(state.start+cut,state.end-cut);});listen(zoomOut,'click',()=>{const add=Math.max(1,Math.ceil((state.end-state.start)*.3));applyZoom(state.start-add,state.end+add);});listen(reset,'click',()=>applyZoom(0,length-1));listen(apply,'click',()=>{if(!live()||!canApplyDates)return;const first=labels[state.start],last=labels[state.end],from=first?.from||String(first?.key||''),to=last?.to||String(last?.key||'');if(/^\d{4}-\d{2}-\d{2}$/.test(from)&&/^\d{4}-\d{2}-\d{2}$/.test(to))onRange?.({from,to,start:state.start,end:state.end,chartId:spec.id});});
-  listen(canvas,'keydown',event=>{if(!live())return;if(['ArrowLeft','ArrowRight','Home','End','Enter','+','-','Escape'].includes(event.key))event.preventDefault();if(event.key==='ArrowLeft')inspect(state.index-1,true);if(event.key==='ArrowRight')inspect(state.index+1,true);if(event.key==='Home')inspect(state.start,true);if(event.key==='End')inspect(state.end,true);if(event.key==='Enter')doDrill();if(event.key==='Escape')state.chart.dispatchAction({type:'hideTip'});if(event.key==='+')zoomIn.click();if(event.key==='-')zoomOut.click();});
-  const resize=()=>{if(!live())return;const r=frame.getBoundingClientRect();if(r.width>0)state.chart.resize({width:Math.max(240,r.width),height:r.height||320,silent:true});};
+  listen(canvas,'keydown',event=>{if(!live())return;if((mapSpark?['ArrowLeft','ArrowRight','Home','End','Enter','Escape']:['ArrowLeft','ArrowRight','Home','End','Enter','+','-','Escape']).includes(event.key))event.preventDefault();if(event.key==='ArrowLeft')inspect(state.index-1,true);if(event.key==='ArrowRight')inspect(state.index+1,true);if(event.key==='Home')inspect(state.start,true);if(event.key==='End')inspect(state.end,true);if(event.key==='Enter')doDrill();if(event.key==='Escape')state.chart.dispatchAction({type:'hideTip'});if(!mapSpark&&event.key==='+')zoomIn.click();if(!mapSpark&&event.key==='-')zoomOut.click();});
+  const resize=()=>{if(!live())return;const r=frame.getBoundingClientRect();if(r.width>0)state.chart.resize({width:Math.max(mapSpark?1:240,r.width),height:mapSpark?60:r.height||320,silent:true});};
   if(typeof ResizeObserver==='function'){state.observer=new ResizeObserver(resize);state.observer.observe(frame);}else if(typeof window!=='undefined')listen(window,'resize',resize);
   state.dispose=()=>{if(state.disposed)return;state.disposed=true;state.observer?.disconnect();for(const [el,name,handler]of state.listeners)el.removeEventListener(name,handler);state.listeners=[];state.chart?.dispose();instances.delete(state);};instances.add(state);updateRange();inspect(0);return {dispose:state.dispose,chart:state.chart,inspect:index=>inspect(index,true)};
  }

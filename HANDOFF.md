@@ -1,7 +1,7 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
 > Consolidated handoff for the agent/engineer taking over. `AGENTS.md` is now the concise active rule set;
-> this file owns current state and decision history. Last updated 2026-11-28. Obtain the current live
+> this file owns current state and decision history. Last updated 2026-11-29. Obtain the current live
 > HEAD with `git fetch origin` and `git rev-parse origin/main`.
 > Talk to the user in **Chinese**; keep code / i18n keys / brand names verbatim.
 > 🏗️ **2026-06-06:** an **additive engineering foundation** was added — repo-root **`docs/`** + `astro/src/{config,types,data}` + `astro/src/lib/{api,forms,crm,cms,agent,logger}` (mock/placeholder) + `astro/.env.example`. See **§5b** and `docs/`.
@@ -16,13 +16,24 @@
 
 ## Fast takeover snapshot
 
+- **Data Map 2026.11.29.1.** The Map route uses the measured seller reference layout with a
+  60px header, two navigation lanes, a sticky date/view/comparison toolbar, two overview groups,
+  a horizontally scrollable date table, and a native 620px indicator configuration dialog. The
+  GYUTRON wordmark and data contracts are retained. Overview and custom indicators have independent
+  scopes for metric selection. Daily or period cells link to their exact records. A second peer
+  is presented only when the same applied filter and self-series data match across reads. Missing
+  observations remain distinct from zero. Existing currency rows, scoped export, search, drag and
+  keyboard indicator ordering, and Test mode are supported. Two local screenshot rounds cover
+  desktop and narrow layouts in both languages. No database change.
+
 - **Inbox review queues 2026.11.28.9.** All, New and Reviewing filters use the current request
   type's exact workflow states. The separate status selector provides the remaining states.
   Newest/oldest received order is applied before pagination and to matching CSV rows. An inbox
   filter change preserves the in-progress search draft, and consecutive actions compose in the
   same route. English and Chinese Test mode reuse the controls and matching export behavior.
   Local browser checks covered combined filters and order, empty-state reset, focus, and 320px.
-  No database migration or change to existing records.
+  GitHub run `46150968096` passed. In production the English Demo and all three rebuilt assets
+  were verified for `5f24076`. No database migration or change to existing records.
 
 - **Docked navigation and shop analysis 2026.11.28.8.** On desktop, the same secondary panel
   moves from preview to the dock when a module route is accepted. The rail and content follow

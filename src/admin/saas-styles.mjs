@@ -957,6 +957,62 @@ tbody tr:has(input[type=checkbox]:checked) td{background:#f5f2fb}
 @media(pointer:coarse){.sidebar .nav-section>a,.sidebar .nav-group-items>a,.sidebar .nav-group-title,.sidebar .sidebar-footer>a,.sidebar .signout-button{min-height:44px}}
 @media(pointer:coarse) and (min-width:1025px){.sidebar .nav-section>a,.sidebar .nav-group-items>a,.sidebar .nav-group-title{height:44px;max-height:44px}.sidebar .sidebar-footer>a,.sidebar .sidebar-identity,.sidebar .signout-button{height:44px;min-height:44px;max-height:44px}.navigation-preview a{height:44px;min-height:44px}}
 
+/* The custom dashboard places both navigation tiers below its desktop header. */
+@media screen and (min-width:1025px){
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]){
+  --map-header-height:60px;
+  --rail-compact-width:58px;
+  --secondary-width:180px;
+ }
+ .app-layout[data-navigation-docked=true]:has(.analytics-content[data-analytics-page-view=map])::before{
+  inset-inline-start:0;
+  width:calc(var(--rail-compact-width) + var(--secondary-width));
+  height:var(--map-header-height);
+ }
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .topbar{
+  height:var(--map-header-height);
+  min-height:var(--map-header-height);
+ }
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .sidebar{
+  top:var(--map-header-height);
+  height:calc(100dvh - var(--map-header-height));
+  background:#14102a;
+  border-color:#241c38;
+ }
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .workspace-brand{
+  position:fixed;
+  inset:6px auto auto 18px;
+  width:168px;
+  height:48px;
+  margin:0;
+  padding:0;
+  background:transparent;
+ }
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .workspace-brand .workspace-brand-full{display:block;width:100%}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .workspace-brand .workspace-brand-mark{display:none}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .workspace-brand:focus-visible{outline-color:var(--button-purple-deep);outline-offset:2px}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .workspace-nav{padding:12px 7px 8px}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview{top:var(--map-header-height);border-right-color:#ececf0}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview-heading{padding:23px 14px 7px 30px}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview-heading h2{font-size:16px;font-weight:550;line-height:22px;letter-spacing:-.01em}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview-scroll{
+  padding:4px 8px 14px 10px;
+  scrollbar-color:#cfd0d4 transparent;
+ }
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview-scroll::-webkit-scrollbar{width:5px}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview-scroll::-webkit-scrollbar-thumb{background:#cfd0d4}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview-group{margin-bottom:12px}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview-group:last-child{margin-bottom:0}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview h3{padding-inline:20px 5px;margin-bottom:4px;color:#74747e}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview a{padding-inline:20px 6px;font-size:13px;line-height:18px;color:#34343d}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview a[aria-current=page]{background:#f1f1f3;color:#181821}
+}
+@media screen and (min-width:1025px) and (pointer:fine){
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) :is(.nav-section>a,.nav-group-items>a,.nav-group-title){height:32px;min-height:32px;max-height:32px;padding-block:4px}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) :is(.nav-icon,.nav-group-icon)>.ui-icon{width:17px;height:17px}
+ .app-layout[data-secondary-navigation=true]:has(.analytics-content[data-analytics-page-view=map]) .navigation-preview a{height:32px;min-height:32px;padding-block:7px}
+}
+
 /* Workspace detail pass: clear actions, denser records, and an always-reachable composer. */
 .task-completion-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;height:28px;min-width:76px;border:1px solid transparent;background:transparent;color:#697689;vertical-align:middle;margin-right:8px;padding:4px 7px}.task-completion-label{font-size:11px;line-height:18px;white-space:nowrap}
 .task-completion-action .ui-icon{width:16px;height:16px;stroke-width:1.8}
