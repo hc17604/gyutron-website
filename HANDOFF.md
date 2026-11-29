@@ -16,6 +16,9 @@
 
 ## Fast takeover snapshot
 
+- **Workspace text selection 2026.11.29.4.** The admin selection highlight now uses the same
+  purple hue across the main workspace, login and the legacy order/event screens.
+
 - **Workspace colors 2026.11.29.3.** Switched blue interactive states and the blue parts of the
   navigation, charts and workspace surfaces to the GYUTRON purple hue. Kept their saturation,
   lightness and alpha. Existing semantic colors, country flags, product images and behavior are
