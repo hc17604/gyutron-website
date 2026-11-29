@@ -18,11 +18,13 @@
 
 - **Approved visual reference, November 29.** Use the [English seller overview at 1536 × 729](artifacts/admin-ui-benchmark-20261129/approved-overview-en-1536.png) for admin typography, white work surfaces, spacing, brand purple, and semantic status colors. It is the reference for the local candidate. Product, customer and analytical views retain their task-specific layouts. Compare subsequent changes against the overview and the corresponding seller page, including the narrow-screen interactions.
 
-- **Seller workspace candidate 2026.11.29.5, held for page acceptance.** The reference snapshot on
-  `origin/main` and the production response on November 29 both identify the .4 release. The local
-  candidate is available in isolated Test mode at `http://127.0.0.1:8815/admin?test=1` on the
-  review workstation. Its product draft workflow requires additive migration 0012 before a future
-  production release. It has only been exercised in isolated databases. Production remains on .4.
+- **Seller workspace release 2026.11.29.5.** The owner authorized publishing the reviewed
+  runtime from `12248172970262962dcaa9af7d17948327aa3d72` before the remaining Alibaba work.
+  This release includes the seven shop indicators, mobile category and customer filters, and
+  the reviewed product draft workflow. The distributable runtime matches that review commit.
+  Production release checks cover the migration ledger, English and Chinese startup, the
+  isolated Test workspace, and the compiled asset hashes. Keep the D1 recovery point and
+  verified pre-migration backup with the release records on the review workstation.
 - **Home, Catalog and CRM.** Home preserves focus and the existing Performance chart on worklist
   switches, links each metric to matching records, gives local read failures a retry, and defers
   catalogue thumbnails until visible. Catalog composes product name, ID, model, full-text and
@@ -52,7 +54,7 @@
   Analysis concerns disputes and refunds and is only a partial analogue of GYUTRON fulfilment.
   The 90 percent per-page acceptance and full feature parity are unverified. Continue with the
   source-side inventory, then validate permissions, equivalent actions and local/production
-  parity before promoting. If a future release needs rollback, keep the additive table and any
+  parity for the subsequent changes. If this release needs rollback, keep the additive table and any
   saved drafts. Retain a backup reader that understands their format while reverting the UI.
 
 - **Workspace text selection 2026.11.29.4.** The admin selection highlight now uses the same
