@@ -27,7 +27,8 @@
   Business analytics, and channel trend details in English and Chinese.
 - The CRM overview, pipeline, tasks, activity and inbox have aligned distribution charts.
   Catalogue category rankings use the product index and preserve category links. Report history and print use the counts from the saved report. Test-mode reports compute
-  the matching preceding period from synthetic records. Operations SVG trends and rankings
+  the matching preceding period from synthetic records. Desktop and 320px Chrome checks covered
+  all three ranked categories against both the real product index and Test mode. Operations SVG trends and rankings
   use the same visual language. Source: `src/admin/{analytics-client,analytics-styles,
   client,catalog-client,catalog-styles,operations-client,saas-styles,demo-client}.mjs`. This release changes no schema
   or public storefront assets. Roll back by reverting the chart release as a unit.
