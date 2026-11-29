@@ -163,7 +163,7 @@ export function createAnalyticsController(deps){
  }
  function metricCard(metric,board=false,preview=false){
   const chart=metricChart(metric),spark=preview&&chart?.kind==='line'?mapSparkline(chart):'';
-  const shopIcon=view().key==='shop'?({product_views:'eye',cart_additions:'inbox',quote_requests:'quotes',orders:'clipboard'})[metric.key]:'';
+  const shopIcon=view().key==='shop'?({product_views:'eye',visitors:'users',page_views:'file-text',inquiries:'mail',cart_additions:'inbox',quote_requests:'quotes',orders:'clipboard'})[metric.key]:'';
   const measure=(shopIcon?'<span class="analytics-shop-glyph" aria-hidden="true">'+icon(shopIcon)+'</span>':'')+metricHeading(metric)+'<strong class="analytics-kpi-value">'+esc(metricAvailable(metric)?format(metric.value_exact,metric.unit,metric.currency):'—')+'</strong>'+metricState(metric)+metricComparison(metric)+metricDrill(metric);
   return '<article class="analytics-kpi" data-metric-key="'+valueAttr(metric.key)+'" data-chart-active="'+Boolean(chart&&chart.id===selectedChart()?.id)+'" data-monetary="'+['minor','money'].includes(metric.unit)+'"'+(board?' data-map-tone="'+mapTone(metric)+'"':'')+'>'+(spark?'<div class="analytics-map-metric-data">'+measure+'</div>'+spark:measure)+'</article>';
  }
@@ -182,7 +182,9 @@ export function createAnalyticsController(deps){
    }
    body=groups.join('');
   }
-  return '<div class="'+(board?'analytics-board':'analytics-kpis')+(integrated?' analytics-map-indicator-grid':'')+'" data-family-count="'+families.length+'">'+body+'</div>';
+  const strip=!board&&view().key==='shop'&&families.length>4;
+  const region=strip?' tabindex="0" role="region" aria-label="'+valueAttr(text('Shop metrics','店铺指标'))+'"':'';
+  return '<div class="'+(board?'analytics-board':'analytics-kpis')+(integrated?' analytics-map-indicator-grid':'')+(strip?' analytics-shop-metric-strip':'')+'" data-family-count="'+families.length+'"'+region+'>'+body+'</div>';
  }
  function tableContent(table={},options={}){
   const columns=table.columns||[],rows=table.rows||[],hasDrill=rows.some(row=>row.drill);if(!rows.length)return empty(text('No rows in this scope','当前范围暂无明细'),text('Adjust the date range or data source. Missing measures remain unavailable rather than being shown as zero.','请调整日期或数据来源。尚未采集的指标不会显示为零。'));
@@ -536,10 +538,21 @@ export function createAnalyticsController(deps){
   else if(!(channels&&(!packet.table?.rows?.length||!nativeTraffic)))details+=panel(text(...(titles[key]||['Data detail','数据明细'])),tableContent(packet.table||{}),'',key==='traffic'?text('Recorded native enquiry submissions grouped by UTM fields, separate from imported channel observations.','原生询盘提交按 UTM 字段分组，与导入渠道观测分开。'):'');
   return (detailFirst?details+chartsHtml:chartsHtml+details)+definitions();
  }
+ function revealShopMetric(){
+  const strip=page.querySelector('.analytics-shop-metric-strip');
+  if(!strip||strip.clientWidth>=strip.scrollWidth)return;
+  const card=strip.querySelector('[data-chart-active="true"]');
+  if(!card?.getBoundingClientRect)return;
+  const bounds=strip.getBoundingClientRect(),active=card.getBoundingClientRect();
+  if(active.left<bounds.left)strip.scrollLeft+=active.left-bounds.left;
+  else if(active.right>bounds.right)strip.scrollLeft+=active.right-bounds.right;
+ }
  function renderPacket(seq){
   const key=view().key;
   const results=key==='map'?'<div data-analytics-dashboard>'+renderDashboard()+'</div>':key==='ai'?recommendations():(key==='shop'?'':metrics())+chartsAndTables();
-  chrome((key==='map'&&!overviewHost?mapScopeNotice():'')+filters()+coverage()+results,pageActions());mountCharts(seq);
+  chrome((key==='map'&&!overviewHost?mapScopeNotice():'')+filters()+coverage()+results,pageActions());
+  if(key==='shop')revealShopMetric();
+  mountCharts(seq);
  }
  function renderDashboardPresentation(seq){
   const target=page.querySelector('[data-analytics-dashboard]');

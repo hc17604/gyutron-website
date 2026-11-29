@@ -826,4 +826,18 @@ export const ANALYTICS_STYLES = String.raw`
  .analytics-shop-performance .analytics-kpi a{min-height:34px;margin:0}
  .analytics-shop-performance .analytics-main-chart-panel>.analytics-panel-body{padding-top:8px}
 }
+.analytics-shop-performance .analytics-kpis.analytics-shop-metric-strip{
+ display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(140px,1fr);
+ overflow-x:auto;gap:2px;scrollbar-width:thin;scrollbar-color:#c5c0cd transparent;scroll-snap-type:x proximity;
+}
+.analytics-shop-metric-strip>.analytics-kpi{scroll-snap-align:start}
+.analytics-shop-metric-strip:focus-visible{outline:2px solid var(--workspace-action);outline-offset:-2px}
+.analytics-shop-performance [data-metric-key=visitors] .analytics-shop-glyph{color:#246756}
+.analytics-shop-performance [data-metric-key=page_views] .analytics-shop-glyph{color:#4c60a0}
+.analytics-shop-performance [data-metric-key=inquiries] .analytics-shop-glyph{color:#975b32}
+@media(max-width:767px){
+ .analytics-shop-performance .analytics-kpis.analytics-shop-metric-strip{grid-auto-columns:minmax(122px,44%);padding-bottom:3px}
+ .analytics-shop-performance .analytics-shop-metric-strip>.analytics-kpi{padding:8px 10px 0}
+ .analytics-shop-performance .analytics-shop-metric-strip .analytics-kpi a{min-height:44px}
+}
 `;

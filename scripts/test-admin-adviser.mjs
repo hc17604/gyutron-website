@@ -84,6 +84,20 @@ async function observationsFixture(h){const rows=[
  ];const csv=metricCsv(rows);await commitObservations(h.db,{source_id:'source-a',csv,sha256:sha256(csv)},owner);return rows;}
 
 // The tests below are intentionally independent expected-value cases, not a snapshot of implementation output.
+await test('Shop Analysis keeps unique visitors, recorded page views and enquiries distinct from native product events',async()=>{
+ const h=harness();
+ try{
+  commerceFixture(h);
+  const native=await adviser(h,{view:'shop',source_id:'native-website'});
+  assert.deepEqual(native.metrics.map(row=>row.key),['product_views','visitors','page_views','inquiries','cart_additions','quote_requests','orders']);
+  assert.equal(measured(native,'visitors').value_exact,null);
+  assert.equal(measured(native,'page_views').value_exact,null);
+  await observationsFixture(h);
+  const imported=await adviser(h,{view:'shop',source_id:'source-a'});
+  assert.equal(measured(imported,'visitors').value_exact,'17');
+  assert.equal(measured(imported,'page_views').value_exact,'31');
+ }finally{h.close();}
+});
 await test('new adviser catalog is integrated into the authenticated API rather than an unhandled alias',async()=>{
  const h=harness();try{const r=await h.api('adviser/catalog');ok(r);assert.ok(r.data&&typeof r.data==='object');}finally{h.close();}
 });
