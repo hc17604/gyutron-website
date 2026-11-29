@@ -1686,6 +1686,15 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 .customer-status-item[aria-current=true],.customer-status-item:hover{text-decoration:underline;text-underline-offset:3px;color:var(--workspace-action)}
 .customer-status-item strong{font-variant-numeric:tabular-nums}
 .customer-account{gap:10px;align-items:flex-start}
+.customer-pin{display:grid;place-items:center;flex:none;width:30px;height:30px;border:0;background:transparent;color:#717987;font:19px/1 Arial,sans-serif;cursor:pointer}
+.customer-pin:hover,.customer-pin:focus-visible,.customer-pin[aria-pressed=true]{color:var(--button-purple-deep);background:var(--button-purple-light)}
+@media(max-width:767px),(pointer:coarse){.customer-pin{min-width:44px;min-height:44px}}
+@media(max-width:767px){
+ .workspace-body[data-workspace-tab=customers] .customer-account{position:relative;display:block}
+ .workspace-body[data-workspace-tab=customers] .customer-account-text{width:100%}
+ .workspace-body[data-workspace-tab=customers] .customer-account .customer-pin{position:absolute;inset-inline-end:0;bottom:0}
+ .workspace-body[data-workspace-tab=customers] .customer-account:has(.customer-pin) .customer-mobile-meta{min-height:44px;padding-inline-end:42px}
+}
 .customer-account-mark{width:32px;height:32px;font-size:12px;font-weight:600;line-height:1}
 .customer-account-mark[data-tone="1"]{background:#e9f2ff;color:#215a98}
 .customer-account-mark[data-tone="2"]{background:#e1f2ed;color:#26685b}

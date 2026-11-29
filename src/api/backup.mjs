@@ -20,21 +20,21 @@ const V4_EXTENDED_BACKUP_TABLES = Object.freeze([
   'crm_contacts','workspace_views','workspace_notification_receipts',
 ]);
 export const ANALYTICS_BACKUP_TABLES = Object.freeze(['ops_analytics_imports','ops_analytics_observations']);
-export const EXTENDED_BACKUP_TABLES = Object.freeze([...V4_EXTENDED_BACKUP_TABLES,...ANALYTICS_BACKUP_TABLES,'catalog_drafts']);
+export const EXTENDED_BACKUP_TABLES = Object.freeze([...V4_EXTENDED_BACKUP_TABLES,...ANALYTICS_BACKUP_TABLES,'catalog_drafts','crm_customer_pins']);
 const V4_BACKUP_TABLES = Object.freeze([...QUOTES_BACKUP_TABLES,...V4_EXTENDED_BACKUP_TABLES]);
 const V5_BACKUP_TABLES = Object.freeze([...V4_BACKUP_TABLES,...ANALYTICS_BACKUP_TABLES]);
-export const BACKUP_TABLES = Object.freeze([...V5_BACKUP_TABLES,'catalog_drafts']);
+const V6_BACKUP_TABLES = Object.freeze([...V5_BACKUP_TABLES,'catalog_drafts']);
+export const BACKUP_TABLES = Object.freeze([...V6_BACKUP_TABLES,'crm_customer_pins']);
 export const EXCLUDED_BACKUP_TABLES = Object.freeze(['admin_sessions', 'admin_owner_sessions', 'admin_login_attempts']);
-export const BACKUP_SCHEMA_VERSION = 6;
+export const BACKUP_SCHEMA_VERSION = 7;
 export const MAX_BACKUP_ROWS = 25000;
 export const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
 const MAX_DATA_BYTES = MAX_BACKUP_BYTES - 256 * 1024;
 const DAILY_KEEP = 30, WEEKLY_KEEP = 12;
 const encoder = new TextEncoder();
 const optionalTables = ['d1_migrations'];
-const RESTORE_TABLES = new Map([[2, CORE_BACKUP_TABLES], [3, QUOTES_BACKUP_TABLES], [4, V4_BACKUP_TABLES], [5, V5_BACKUP_TABLES], [BACKUP_SCHEMA_VERSION, BACKUP_TABLES]]);
+const RESTORE_TABLES = new Map([[2, CORE_BACKUP_TABLES], [3, QUOTES_BACKUP_TABLES], [4, V4_BACKUP_TABLES], [5, V5_BACKUP_TABLES], [6,V6_BACKUP_TABLES], [BACKUP_SCHEMA_VERSION, BACKUP_TABLES]]);
 const permittedTables = new Set([...BACKUP_TABLES, ...EXCLUDED_BACKUP_TABLES, ...optionalTables]);
-const requiredSchemaTables = [...BACKUP_TABLES, ...EXCLUDED_BACKUP_TABLES];
 const identifier = name => '"' + name.replaceAll('"', '""') + '"';
 const isApplicationTable = name => !name.startsWith('sqlite_') && !name.startsWith('_cf_');
 const fail = code => Object.assign(new Error(code), { backupCode: code });
@@ -44,9 +44,11 @@ function sumSql(terms){if(!terms.length)return '0';if(terms.length===1)return te
 export async function createBackupSnapshot(db, { exportedAt = new Date().toISOString(), backupId = crypto.randomUUID() } = {}) {
   const found = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
   const names = new Set((found.results || []).map(row => row.name));
+  const hasPins=names.has('crm_customer_pins'),dataTables=hasPins?BACKUP_TABLES:V6_BACKUP_TABLES;
+  const requiredSchemaTables=[...dataTables,...EXCLUDED_BACKUP_TABLES];
   if (requiredSchemaTables.some(table => !names.has(table))) throw fail('BACKUP_SCHEMA_INCOMPLETE');
   if ([...names].some(name => isApplicationTable(name) && !permittedTables.has(name))) throw fail('BACKUP_UNTRACKED_TABLE');
-  const tableNames = [...BACKUP_TABLES, ...optionalTables.filter(table => names.has(table))];
+  const tableNames = [...dataTables, ...optionalTables.filter(table => names.has(table))];
   const columnInfo = await db.batch(tableNames.map(table => db.prepare(`PRAGMA table_info(${identifier(table)})`)));
   if (columnInfo.some(item => item.success === false)) throw fail('BACKUP_SCHEMA_INCOMPLETE');
   const countsSql = tableNames.map(table => `(SELECT COUNT(*) FROM ${identifier(table)})`);
@@ -82,7 +84,7 @@ export async function createBackupSnapshot(db, { exportedAt = new Date().toISOSt
   if (Number(stats.byte_count) > MAX_DATA_BYTES) throw fail('BACKUP_BYTE_LIMIT');
   const schema = result[0].results || [];
   const currentTables = schema.filter(row => row.type === 'table').map(row => row.name);
-  if (requiredSchemaTables.some(name => !currentTables.includes(name)) || schema.some(row => !permittedTables.has(row.tbl_name)) || currentTables.some(name => optionalTables.includes(name) && !tableNames.includes(name))) throw fail('BACKUP_SCHEMA_CHANGED');
+  if (currentTables.includes('crm_customer_pins')!==hasPins || requiredSchemaTables.some(name => !currentTables.includes(name)) || schema.some(row => !permittedTables.has(row.tbl_name)) || currentTables.some(name => optionalTables.includes(name) && !tableNames.includes(name))) throw fail('BACKUP_SCHEMA_CHANGED');
   const tables = {}, counts = {};
   for (let index = 0; index < tableNames.length; index++) {
     const table = tableNames[index], rows = result[2 + index].results || [];
@@ -92,9 +94,12 @@ export async function createBackupSnapshot(db, { exportedAt = new Date().toISOSt
   }
   if (Object.values(counts).reduce((sum, value) => sum + value, 0) > MAX_BACKUP_ROWS) throw fail('BACKUP_ROW_LIMIT');
   const sequences = names.has('sqlite_sequence') ? (result[sequenceIndex].results || []).filter(row => tableNames.includes(row.name)) : [];
+  const draftColumns=columnInfo[tableNames.indexOf('catalog_drafts')].results.map(column=>column.name);
+  if(!hasPins&&(tables.d1_migrations||[]).some(row=>String(row.name).startsWith('0015_')))throw fail('BACKUP_SCHEMA_INCOMPLETE');
+  const baseline=hasPins?'0015':draftColumns.includes('media_ids')?'0014':draftColumns.includes('sales_unit')?'0013':'0012';
   const snapshot = {
     manifest: {
-      schema_version: BACKUP_SCHEMA_VERSION, application_schema_baseline: ['sales_unit','min_order_qty','lead_time_days'].every(name=>columnInfo[tableNames.indexOf('catalog_drafts')].results.some(column=>column.name===name))?'operations-workspace-0013':'operations-workspace-0012',
+      schema_version: hasPins?BACKUP_SCHEMA_VERSION:6, application_schema_baseline: 'operations-workspace-'+baseline,
       backup_id: backupId, exported_at: exportedAt, date: exportedAt.slice(0, 10), timezone: 'UTC',
       table_names: tableNames, excluded_tables: [...EXCLUDED_BACKUP_TABLES], counts,
       migration_tracking_table: names.has('d1_migrations') ? 'd1_migrations' : null,
@@ -108,11 +113,11 @@ export async function createBackupSnapshot(db, { exportedAt = new Date().toISOSt
   return snapshot;
 }
 
-async function writeVerified(bucket, key, payload, sha256, backupId) {
+async function writeVerified(bucket, key, payload, sha256, backupId,format) {
   const size = encoder.encode(payload).byteLength;
   const stored = await bucket.put(key, payload, {
     httpMetadata: { contentType: 'application/json', cacheControl: 'private, no-store' },
-    customMetadata: { sha256, backup_id: backupId, schema_version: String(BACKUP_SCHEMA_VERSION), sensitive: 'password-hashes' },
+    customMetadata: { sha256, backup_id: backupId, schema_version: String(format), sensitive: 'password-hashes' },
   });
   if (!stored) throw fail('BACKUP_R2_WRITE_FAILED');
   try {
@@ -171,13 +176,13 @@ export async function runBackup(env) {
     const payload = JSON.stringify(snapshot), sha256 = await sha256Hex(payload);
     const stamp = exportedAt.replaceAll(':', '-').replaceAll('.', '-');
     const filename = `${stamp}-${backupId}.json`, key = `backups/daily/${filename}`;
-    await writeVerified(env.R2, key, payload, sha256, backupId);
+    await writeVerified(env.R2, key, payload, sha256, backupId,snapshot.manifest.schema_version);
     const weeklyKey = new Date(exportedAt).getUTCDay() === 0 ? `backups/weekly/${filename}` : null;
-    if (weeklyKey) await writeVerified(env.R2, weeklyKey, payload, sha256, backupId);
+    if (weeklyKey) await writeVerified(env.R2, weeklyKey, payload, sha256, backupId,snapshot.manifest.schema_version);
     const retention = { daily: await prune(env.R2, 'backups/daily/', DAILY_KEEP), weekly: await prune(env.R2, 'backups/weekly/', WEEKLY_KEEP) };
     await emitEvent(db, env, {
       eventType: 'backup.created', entityType: 'backup', entityId: backupId,
-      payload: { backup_id: backupId, key, weekly_key: weeklyKey, counts: snapshot.manifest.counts, schema_version: BACKUP_SCHEMA_VERSION, verified: true, retention_ok: retention.daily.ok && retention.weekly.ok },
+      payload: { backup_id: backupId, key, weekly_key: weeklyKey, counts: snapshot.manifest.counts, schema_version: snapshot.manifest.schema_version, verified: true, retention_ok: retention.daily.ok && retention.weekly.ok },
     });
     return { ok: true, date: snapshot.manifest.date, backupId, key, weeklyKey, counts: snapshot.manifest.counts, sha256, retention };
   } catch (error) {

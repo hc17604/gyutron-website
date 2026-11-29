@@ -22,8 +22,12 @@ function intakeTable(resource) {
 }
 function selectColumns(spec, alias = 'r') { return spec.columns.map(c => `${alias}.${c}`).join(', '); }
 function likePattern(value) { return value; }
-function buildFilters(resource, options = {}, { includeArchived = true } = {}) {
+function buildFilters(resource, options = {}, { includeArchived = true, pinOwner } = {}) {
   const spec = resourceSpec(resource), where = [], binds = [];
+  if (resource==='customers' && String(options.pinned)==='true') {
+    where.push('EXISTS(SELECT 1 FROM crm_customer_pins pin WHERE pin.owner_id=? AND pin.customer_id=r.public_id)');
+    binds.push(pinOwner);
+  }
   if (spec.mutable) {
     if (options.archived === 'true') where.push('r.archived_at IS NOT NULL');
     else if (options.archived === 'all' && includeArchived) { /* explicit all view */ }
@@ -81,12 +85,15 @@ function extraColumns(resource) {
 export async function listWorkspaceRecords(db, resource, options = {}, principal) {
   requirePermission(principal, resource === 'audit' ? 'audit' : 'read');
   const spec = resourceSpec(resource), { page, limit } = pageOptions(options);
-  const { whereSql, binds } = buildFilters(resource, options);
+  const pinScope={pinOwner:principal.id};
+  const { whereSql, binds } = buildFilters(resource, options, pinScope);
   const countStatement = db.prepare(`SELECT COUNT(*) AS total FROM ${spec.table} r${whereSql}`).bind(...binds);
   const sort=options.sort||'id',direction=(options.dir||'desc').toLowerCase();
   if (!['id',...spec.columns].includes(sort) || !['asc','desc'].includes(direction)) throw new WorkspaceError(422,'INVALID_SORT','Select a supported column and sort order.');
   const contactColumns=resource==='customers'&&options.with_contacts==='true'?",(SELECT name FROM crm_contacts contact WHERE contact.customer_id=r.public_id AND contact.archived_at IS NULL ORDER BY is_primary DESC,id LIMIT 1) primary_contact_name,(SELECT email FROM crm_contacts contact WHERE contact.customer_id=r.public_id AND contact.archived_at IS NULL ORDER BY is_primary DESC,id LIMIT 1) primary_contact_email,(SELECT COUNT(*) FROM crm_contacts contact WHERE contact.customer_id=r.public_id AND contact.archived_at IS NULL) contacts_count":'';
-  const pageStatement = db.prepare(`SELECT ${selectColumns(spec)}${extraColumns(resource)}${contactColumns} FROM ${spec.table} r${joinsFor(resource)}${whereSql} ORDER BY r.${sort} ${direction}${sort==='id'?'':', r.id DESC'} LIMIT ? OFFSET ?`).bind(...binds, limit, (page - 1) * limit);
+  const personalList=resource==='customers' && (options.with_contacts==='true'||String(options.pinned)==='true');
+  const pinColumn=personalList?', EXISTS(SELECT 1 FROM crm_customer_pins pin WHERE pin.owner_id=? AND pin.customer_id=r.public_id) AS is_pinned':'';
+  const pageStatement = db.prepare(`SELECT ${selectColumns(spec)}${extraColumns(resource)}${contactColumns}${pinColumn} FROM ${spec.table} r${joinsFor(resource)}${whereSql} ORDER BY ${personalList?'is_pinned DESC, ':''}r.${sort} ${direction}${sort==='id'?'':', r.id DESC'} LIMIT ? OFFSET ?`).bind(...(personalList?[principal.id]:[]), ...binds, limit, (page - 1) * limit);
   let totalRow,result,stageCounts,countryOptions,customerStatusCounts;
   if(resource==='opportunities'){
     // Counts and cards share one filtered snapshot, independent of the loaded page.
@@ -95,9 +102,9 @@ export async function listWorkspaceRecords(db, resource, options = {}, principal
     totalRow=packet[0].results?.[0];result=packet[1];stageCounts=Object.fromEntries(STAGES.map(stage=>[stage,0]));
     for(const row of packet[2].results||[])if(Object.hasOwn(stageCounts,row.stage))stageCounts[row.stage]=Number(row.count);
   }else if(resource==='customers' && options.with_contacts==='true'){
-    const available=buildFilters(resource,{...options,country:''});
+    const available=buildFilters(resource,{...options,country:''},pinScope);
     const countries=db.prepare(`SELECT DISTINCT r.country FROM crm_customers r${available.whereSql}${available.whereSql?' AND':' WHERE'} r.country != '' ORDER BY r.country`).bind(...available.binds);
-    const statusScope=buildFilters(resource,{...options,status:''});
+    const statusScope=buildFilters(resource,{...options,status:''},pinScope);
     const statuses=db.prepare(`SELECT r.status,COUNT(*) AS count FROM crm_customers r${statusScope.whereSql} GROUP BY r.status`).bind(...statusScope.binds);
     const [count,records,regions,groups]=await db.batch([countStatement,pageStatement,countries,statuses]);
     customerStatusCounts=Object.fromEntries(CUSTOMER_STATUSES.map(status=>[status,0]));
@@ -412,7 +419,7 @@ export async function exportWorkspaceRecords(db, resource, options, principal) {
   } else {
     const spec = resourceSpec(resource);
     if (resource === 'audit') requirePermission(principal, 'audit');
-    table = spec.table; columns = spec.columns; alias = ' r'; ({ whereSql, binds } = buildFilters(resource, options));
+    table = spec.table; columns = spec.columns; alias = ' r'; ({ whereSql, binds } = buildFilters(resource, options,{pinOwner:principal.id}));
   }
   const result = await db.prepare(`SELECT ${columns.join(', ')} FROM ${table}${alias}${whereSql} ORDER BY id ${direction} LIMIT 10001`).bind(...binds).all();
   if ((result.results || []).length > 10000) throw new WorkspaceError(422, 'EXPORT_LIMIT', 'This export exceeds 10000 rows. Apply filters and export again.');

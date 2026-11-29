@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { handleWorkspaceExperience } from '../src/api/workspace-experience.mjs';
-import { createWorkspaceRecord, listWorkspaceRecords } from '../src/platform/crm/repository.mjs';
+import { createWorkspaceRecord, exportWorkspaceRecords, listWorkspaceRecords } from '../src/platform/crm/repository.mjs';
 const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
-for(const name of ['0001_init.sql','0002_order_intents.sql','0003_admin_workspace.sql','0004_admin_identity.sql','0005_crm_relation_guards.sql','0006_operations_quotes.sql','0007_operations.sql','0008_intelligence.sql','0009_workspace_experience.sql'])sqlite.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
+for(const name of ['0001_init.sql','0002_order_intents.sql','0003_admin_workspace.sql','0004_admin_identity.sql','0005_crm_relation_guards.sql','0006_operations_quotes.sql','0007_operations.sql','0008_intelligence.sql','0009_workspace_experience.sql','0015_customer_pins.sql'])sqlite.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
 const db={prepare(sql){return{sql,values:[],bind(...v){this.values=v;return this;},async first(){return sqlite.prepare(sql).get(...this.values)||null;},async all(){return{success:true,results:sqlite.prepare(sql).all(...this.values),meta:{changes:0}};},async run(){return{success:true,meta:{changes:Number(sqlite.prepare(sql).run(...this.values).changes)}};}};},async batch(queries){sqlite.exec('BEGIN IMMEDIATE');try{const out=[];for(const q of queries)out.push(/^\s*(SELECT|PRAGMA)\b/i.test(q.sql)?await q.all():await q.run());sqlite.exec('COMMIT');return out;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
 const owner={id:'owner',name:'Shared owner',role:'owner'},viewer={id:'viewer',name:'Viewer',role:'viewer'},other={id:'other',name:'Other',role:'sales'};
 let passed=0;async function test(name,fn){await fn();passed++;process.stdout.write('PASS '+name+'\n');}
@@ -46,5 +46,33 @@ await test('customer countries come from the complete filtered list and website 
  assert.deepEqual(empty.meta.status_counts,{prospect:0,active:0,inactive:1});
  const view=await api('views',{method:'POST',body:{name:'Japan region',resource:'customers',config:{filters:{country:'Japan',status:'active'}}}});
  assert.equal(view.data.config.filters.country,'Japan');
+});
+await test('Customer pins persist independently per actor across pages, filters, retries, saved views and archive',async()=>{
+ const options={with_contacts:'true',limit:1,sort:'name',dir:'asc'},list=(actor,change={})=>listWorkspaceRecords(db,'customers',{...options,...change},actor);
+ const one=await createWorkspaceRecord(db,'customers',{name:'ZZ pinned',country:'Canada',status:'active'},owner);
+ const two=await createWorkspaceRecord(db,'customers',{name:'ZZ second',country:'Canada',status:'active'},owner);
+ const pin=(id,method,actor)=>api('customer-pins/'+id,{method,actor});
+ const snapshot=()=>sqlite.prepare('SELECT version,updated_at FROM crm_customers WHERE public_id=?').get(one.public_id);
+ const original=snapshot();
+ for(const person of [other,viewer]){assert.equal((await pin(one.public_id,'PUT',person)).status,200);assert.equal((await pin(one.public_id,'PUT',person)).data.is_pinned,true);}
+ assert.deepEqual(original,snapshot());assert.equal((await list(other)).data[0].public_id,one.public_id);
+ assert.equal((await list(owner,{pinned:'true'})).meta.total,0);
+  assert.deepEqual((await exportWorkspaceRecords(db,'customers',{pinned:'true'},owner)).rows,[]);
+  await assert.rejects(exportWorkspaceRecords(db,'customers',{pinned:'true'},viewer),error=>error.status===403);
+ assert.equal((await pin(two.public_id,'PUT',other)).status,200);
+ assert.equal((await list(other,{pinned:'true',country:'Canada',page:2})).data[0].public_id,two.public_id);
+ assert.equal((await list(other,{pinned:'true',country:'Canada'})).meta.status_counts.active,2);
+ assert.equal((await list(viewer,{pinned:'true'})).meta.total,1);
+ const view=await api('views',{method:'POST',actor:viewer,body:{name:'My follow-ups',resource:'customers',config:{filters:{country:'Canada',pinned:true}}}});
+ assert.equal(view.status,201);assert.equal(view.data.config.filters.pinned,true);
+ assert.equal((await pin(one.public_id,'DELETE',viewer)).data.is_pinned,false);
+ assert.equal((await list(other,{pinned:'true'})).meta.total,2);
+ assert.equal((await list(other,{pinned:'true',country:'Germany'})).meta.total,0);
+ sqlite.prepare('UPDATE crm_customers SET archived_at=? WHERE public_id=?').run(new Date().toISOString(),one.public_id);
+ assert.equal((await pin(one.public_id,'PUT',other)).status,409);assert.equal((await list(other,{pinned:'true'})).meta.total,1);
+ assert.equal((await list(other,{pinned:'true',archived:'true'})).data[0].public_id,one.public_id);
+ assert.equal((await pin(one.public_id,'DELETE',other)).status,200);assert.equal((await pin(one.public_id,'DELETE',other)).status,200);
+ assert.ok(sqlite.prepare('SELECT archived_at FROM crm_customers WHERE public_id=?').get(one.public_id).archived_at);
+ assert.equal((await pin('missing','PUT',other)).status,404);
 });
 process.stdout.write(JSON.stringify({passed,failed:0})+'\n');

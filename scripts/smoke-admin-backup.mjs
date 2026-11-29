@@ -11,7 +11,7 @@ import { quoteSnapshot } from '../src/platform/quotes/repository.mjs';
 import { renderQuoteDocument } from '../src/platform/quotes/document.mjs';
 import { handleAdminSystem } from '../src/api/admin-system.mjs';
 
-const migrations = ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql', '0006_operations_quotes.sql','0007_operations.sql','0008_intelligence.sql','0009_workspace_experience.sql','0010_workspace_notifications.sql','0011_analytics_observations.sql','0012_catalog_drafts.sql','0013_catalog_trade_terms.sql'];
+const migrations = ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql', '0006_operations_quotes.sql','0007_operations.sql','0008_intelligence.sql','0009_workspace_experience.sql','0010_workspace_notifications.sql','0011_analytics_observations.sql','0012_catalog_drafts.sql','0013_catalog_trade_terms.sql','0014_catalog_draft_media.sql','0015_customer_pins.sql'];
 const stamp = '2026-11-03T05:00:00.000Z';
 const staffPassword = 'Recovery-test-password-only';
 const staffHash = await hashStaffPassword(staffPassword);
@@ -102,8 +102,8 @@ await test('explicit snapshot covers all persistent tables, tracking and schema 
   const fixture = makeDatabase(); const snapshot = await createBackupSnapshot(fixture.db);
   assert.deepEqual(Object.keys(snapshot.tables), [...BACKUP_TABLES, 'd1_migrations']);
   for (const table of BACKUP_TABLES) assert.equal(snapshot.manifest.counts[table], fixture.sqlite.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n);
-  assert.equal(snapshot.manifest.migrations.length, 13); assert.equal(snapshot.manifest.schema_version, 6);
-  assert.equal(snapshot.manifest.migration_version, '0013_catalog_trade_terms.sql');
+  assert.equal(snapshot.manifest.migrations.length, 15); assert.equal(snapshot.manifest.schema_version, 7);
+  assert.equal(snapshot.manifest.migration_version, '0015_customer_pins.sql');
   for (const table of EXCLUDED_BACKUP_TABLES) { assert.equal(snapshot.tables[table], undefined); assert.ok(snapshot.schema.some(row => row.name === table)); }
   assert.equal(fixture.trace.batches.length, 2); assert.ok(fixture.trace.batches[0].every(sql => sql.startsWith('PRAGMA table_info'))); assert.ok(fixture.trace.batches[1][0].includes('sqlite_master'));
   assert.equal(fixture.trace.individualReads.length, 2);
@@ -254,8 +254,8 @@ await test('core format-2 snapshots remain restorable after quote format-3 relea
 await test('formats 3 through 5 restore their historical tables and migration records', async () => {
   const formats = [
     {version: 3, baseline: '0006', next: '0007', removed: EXTENDED_BACKUP_TABLES},
-    {version: 4, baseline: '0010', next: '0011', removed: ['ops_analytics_imports','ops_analytics_observations','catalog_drafts']},
-    {version: 5, baseline: '0011', next: '0012', removed: ['catalog_drafts']},
+    {version: 4, baseline: '0010', next: '0011', removed: ['ops_analytics_imports','ops_analytics_observations','catalog_drafts','crm_customer_pins']},
+    {version: 5, baseline: '0011', next: '0012', removed: ['catalog_drafts','crm_customer_pins']},
   ];
   for (const {version, baseline, next, removed} of formats) {
     const {db,sqlite} = makeDatabase();
@@ -300,18 +300,32 @@ await test('pre-trade format 6 restores with its original schema and upgrades wi
   assert.equal(row.request_hash,legacy.sqlite.prepare("SELECT request_hash FROM catalog_drafts WHERE id='DRAFT-recovery'").get().request_hash);
  }finally{legacy.sqlite.close();recovered.close();}
 });
-await test('format 6 preserves reviewed draft identity, approval state, version and idempotency alongside analytics', async () => {
+await test('format 6 media-era backups restore in their original shape and accept the private-pin migration',async()=>{
+ const {db,sqlite}=makeDatabase({through:14}),restored=new DatabaseSync(':memory:');
+ try{
+  const snapshot=await createBackupSnapshot(db);
+  assert.equal(snapshot.manifest.schema_version,6);assert.equal(snapshot.manifest.application_schema_baseline,'operations-workspace-0014');
+  restored.exec(await backupToSql(snapshot));
+  restored.exec(readFileSync(new URL('../migrations/0015_customer_pins.sql',import.meta.url),'utf8'));
+  assert.equal(restored.prepare('SELECT COUNT(*) n FROM crm_customer_pins').get().n,0);
+ }finally{restored.close();sqlite.close();}
+});
+await test('format 7 preserves private pins, product media, reviewed draft identity, approval state, version and idempotency alongside analytics', async () => {
   const {db,sqlite} = makeDatabase();
+  sqlite.prepare('INSERT INTO crm_customer_pins(owner_id,customer_id) VALUES(?,?)').run('USR-recovery','CUS-recovery');
+  sqlite.prepare('UPDATE catalog_drafts SET media_ids=?').run(JSON.stringify(['gy-a50','gy-a62k']));
   sqlite.prepare("UPDATE catalog_drafts SET sales_unit='set',min_order_qty=20,lead_time_days=0 WHERE id='DRAFT-recovery'").run();
   const snapshot=await createBackupSnapshot(db);
-  assert.equal(snapshot.manifest.application_schema_baseline,'operations-workspace-0013');
-  assert.equal(snapshot.manifest.schema_version, 6);
+  assert.equal(snapshot.manifest.application_schema_baseline,'operations-workspace-0015');
+  assert.equal(snapshot.manifest.schema_version, 7);
   assert.equal(snapshot.manifest.counts.catalog_drafts, 1);
   const recovered = new DatabaseSync(':memory:');
   try {
     recovered.exec('PRAGMA foreign_keys=ON; BEGIN'); recovered.exec(await backupToSql(snapshot)); recovered.exec('COMMIT');
     const row = recovered.prepare('SELECT * FROM catalog_drafts WHERE id=?').get('DRAFT-recovery');
     assert.deepEqual(row, sqlite.prepare('SELECT * FROM catalog_drafts WHERE id=?').get('DRAFT-recovery'));
+    assert.deepEqual(JSON.parse(row.media_ids),['gy-a50','gy-a62k']);
+    assert.equal(recovered.prepare('SELECT owner_id FROM crm_customer_pins WHERE customer_id=?').get('CUS-recovery').owner_id,'USR-recovery');
     assert.equal(row.status, 'approved'); assert.equal(row.version, 4); assert.equal(row.request_hash, 'd'.repeat(64));
     assert.equal(recovered.prepare('SELECT value_exact FROM ops_analytics_observations').get().value_exact,'90071992547409931234567890');
     assert.equal(recovered.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');

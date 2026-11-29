@@ -178,6 +178,21 @@ await test('both mode transitions reload a clean route; denied storage still use
   }
 });
 
+await test('personal demo pins reorder pages, scope exports and reset without sharing another demo session',async()=>{
+ const a=fresh(),b=fresh(),all='customers?with_contacts=true&limit=100',seeded=(await a.api(all)).data;
+ const row=seeded.find(x=>!x.is_pinned);
+ await a.api('workspace/customer-pins/'+row.public_id,{method:'PUT'});
+ const mine=(await a.api('customers?with_contacts=true&pinned=true&limit=100')).data;
+ assert.ok(mine.some(x=>x.public_id===row.public_id));assert.equal(mine.length,4);
+ assert.ok((await a.api('customers?with_contacts=true&limit=1&page=4')).data[0].is_pinned);
+ assert.equal((await b.api('customers?with_contacts=true&pinned=true&limit=100')).data.length,3);
+ const csv=a.exportData('export?resource=customers&pinned=true');
+ assert.ok(csv.content.includes(row.public_id));
+ assert.ok(!csv.content.includes(seeded.find(x=>!x.is_pinned&&x.public_id!==row.public_id).public_id));
+ await a.api('workspace/customer-pins/'+row.public_id,{method:'DELETE'});
+ assert.equal((await a.api('customers?with_contacts=true&pinned=true&limit=100')).data.length,3);
+ assert.equal((await a.api('customers/'+row.public_id)).data.version,row.version);
+});
 await test('mode changes preserve both queues but remove source-specific records and filters',async()=>{
  for(const enabled of [true,false])for(const entry of ['view=trade&queue=orders','view=delivery&queue=fulfillment']){
   let route;
@@ -221,6 +236,11 @@ await test('seeded customer/opportunity/task/activity relations resolve to actua
   for(const row of tasks){assert.ok(TASK_STATUSES.includes(row.status));assert.ok(TASK_PRIORITIES.includes(row.priority));}
   for(const row of activities)assert.ok(ACTIVITY_TYPES.includes(row.type));
   for(const row of [...tasks,...activities]){if(row.customer_id)assert.ok(customerIds.has(row.customer_id));if(row.opportunity_id){assert.ok(opportunityIds.has(row.opportunity_id));const opportunity=opportunities.find(o=>id(o)===row.opportunity_id);if(row.customer_id)assert.equal(row.customer_id,opportunity.customer_id);}}
+  const linkedRequest=(await w.api('intake/rfqs/DEMO-RFQS-14')).data;
+  assert.equal(linkedRequest.conversion.customer_id,linkedRequest.customer_id);
+  assert.equal(linkedRequest.conversion.opportunity_id,linkedRequest.opportunity_id);
+  assert.equal(linkedRequest.quantity,'20–50 pcs');
+  assert.equal((await w.api('intake/rfqs/DEMO-RFQS-0')).data.conversion,null);
   for(const path of ['leads','rfqs','support','downloads']){const rows=(await list(w,'intake?resource='+path+'&limit=25')).data;assert.ok(rows.length>0,path+' needs synthetic examples');const table={leads:'leads',rfqs:'rfqs',support:'support_requests',downloads:'download_requests'}[path];for(const row of rows){assert.ok(STATUS_VALUES[table].includes(row.status),path+' contains a non-production state '+row.status);if(row.customer_id)assert.ok(customerIds.has(row.customer_id));if(row.opportunity_id)assert.equal(opportunities.find(o=>id(o)===row.opportunity_id)?.customer_id,row.customer_id,'Converted inbox item links to a different customer.');}}
 });
 

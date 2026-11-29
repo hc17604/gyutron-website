@@ -1,10 +1,10 @@
 # GYUTRON Operations — 私有备份与隔离恢复
 
-更新于 2026-11-29。适用迁移 0001–0013 和备份格式 6。线上验收记录见 HANDOFF。
+更新于 2026-11-29。适用迁移 0001–0015 和备份格式 7。线上验收记录见 HANDOFF。
 
 ## 1. 内容、一致性与兼容
 
-格式 6 保存下列 46 张持久业务表。
+格式 7 保存下列 47 张持久业务表。
 
 ```text
 leads, rfqs, support_requests, download_requests,
@@ -20,16 +20,16 @@ intel_model_settings, intel_model_usage, intel_conversations,
 intel_messages, intel_runs, intel_memory, intel_documents,
 intel_license_events, intel_instance_state,
 crm_contacts, workspace_views, workspace_notification_receipts,
-ops_analytics_imports, ops_analytics_observations, catalog_drafts
+ops_analytics_imports, ops_analytics_observations, catalog_drafts, crm_customer_pins
 ```
 
-存在 `d1_migrations` 时保存真实迁移记录，共 47 张数据表。manifest含格式、backup_id、UTC时间、实际表清单/行数、迁移记录、schema SHA及baseline（草稿含交易字段时为 `operations-workspace-0013`，旧版为 `operations-workspace-0012`）；baseline不是远程迁移执行证明。
+存在 `d1_migrations` 时保存真实迁移记录，共 48 张数据表。manifest含格式、backup_id、UTC时间、实际表清单/行数、迁移记录、schema SHA及baseline（私有置顶表对应 `operations-workspace-0015`，早期结构依次对应 0014、0013 或 0012）；baseline不是远程迁移执行证明。
 
 `admin_sessions`、`admin_owner_sessions`、`admin_login_attempts`只保存空结构。恢复后必须重新登录。Worker secrets不在快照：包括 `ADMIN_PASSWORD`、`ADMIN_SECRET`、`IP_HASH_SALT`、`WORKSPACE_ENCRYPTION_KEY` 和仓库外签发私钥。D1中的用户hash、模型密文及许可记录仍是敏感数据。
 
-离线恢复支持格式 2（15 张业务表）、3（17 张）、4（43 张）、5（45 张）和 6（46 张）。恢复既有快照后，运行其后的迁移再启动新版。例如从格式 5 恢复后，0012 会创建空的商品草稿表。0013 为既有草稿添加可空的销售单位、起订量和备货天数。对现有实例升级时，先核验恢复点，再依次执行尚未应用的迁移并部署新版应用。
+离线恢复支持格式 2（15 张业务表）、3（17 张）、4（43 张）、5（45 张）、6（46 张）和 7（47 张）。恢复既有快照后，运行其后的迁移再启动新版。例如从格式 5 恢复后，0012 会创建空的商品草稿表。0013 为草稿补齐交易条件，0014 添加有序商品图库，0015 创建按用户和客户关联的私人置顶表。对现有实例升级时，先核验恢复点，再依次执行尚未应用的迁移并部署新版应用。
 
-格式 6 保存商品草稿原文、审核状态、版本、操作人、时间戳和创建请求摘要。2026-11-29 隔离 SQLite 测试逐字段复核已审核版本 4 的样本，并验证旧格式 2 至 5 可恢复。
+格式 6 保存商品草稿原文、审核状态、版本、操作人、时间戳和创建请求摘要。2026-11-29 隔离 SQLite 测试逐字段复核已审核版本 4 的样本，并验证旧格式 2 至 6 可恢复。格式 7 额外保存私人置顶关系，商品主图和图片顺序随草稿一起恢复。
 
 schema、计数、数据和自增序列在同一D1 `db.batch` 事务读取。未知业务表、缺结构、读取不完整或超限明确失败，不能静默漏表；新增持久表须更新清单和恢复检查，不扩大公共Data API白名单。[D1 batch官方说明](https://developers.cloudflare.com/d1/worker-api/d1-database/)
 
@@ -105,6 +105,6 @@ npx wrangler d1 execute DB --local --persist-to .wrangler/admin-recovery-isolate
 
 旧2026.11.03.2曾实测格式3生产R2下载/隔离恢复，只证明当时0006范围，不证明新增表/master secret/新版生产验收。0007–0010已真实remote应用，应用发布与生产检查仍以当前发布记录为准。
 
-生产恢复安排维护/停止写入窗口，保留当前恢复点，先恢复新目标并验应用/迁移/secret相容后切换。禁止自动DROP或覆盖上线后新数据。代码回退须兼容0013/格式6，旧 `.2` 遇新表会拒绝完整快照，不是本版完整回退目标。Worker回退不回滚D1/R2。[Worker版本说明](https://developers.cloudflare.com/workers/versions-and-deployments/)
+生产恢复安排维护/停止写入窗口，保留当前恢复点，先恢复新目标并验应用/迁移/secret相容后切换。禁止自动DROP或覆盖上线后新数据。代码回退须兼容0015/格式7，旧 `.2` 遇新表会拒绝完整快照，不是本版完整回退目标。Worker回退不回滚D1/R2。[Worker版本说明](https://developers.cloudflare.com/workers/versions-and-deployments/)
 
 演练记录至少包含backup_id/可信SHA、目标、应用/迁移/secret版本、计数/全文hash、integrity/外键、空session/staging清除、登录/权限/读写、起止时间和限制。远程恢复、告警接收、RPO/RTO须实际演练，不因步骤存在而宣称通过。

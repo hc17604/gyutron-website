@@ -18,6 +18,28 @@
 
 - **Approved visual reference, November 29.** Use the [English seller overview at 1536 × 729](artifacts/admin-ui-benchmark-20261129/approved-overview-en-1536.png) for admin typography, white work surfaces, spacing, brand purple, and semantic status colors. It is the reference for the local candidate. Product, customer and analytical views retain their task-specific layouts. Compare subsequent changes against the overview and the corresponding seller page, including the narrow-screen interactions.
 
+- **Scope for the independent-store design review.** Use existing merchant screenshots when
+  they cover the workflow. Prioritize the path from product discovery and documentation through
+  a contact or RFQ, customer follow-up, quote, order, fulfillment and after-sales support.
+  Include search and navigation, account-specific traffic, sources and conversion analytics
+  where they support that path. Marketplace RFQ bidding, paid placement enrollment,
+  membership/ratings, platform escrow/withdrawals, complaints to the marketplace, customs
+  agency enrollment and warehouse service agreements are outside the screenshot inventory.
+  CRM administration, audit and restore remain product features with their own functional
+  checks. Compare a new reference page only when an independent-store interaction needs it.
+
+- **Independent-store operations 2026.11.29.8.** Product drafts can pick, order and preview
+  up to six first-party catalogue images. Their primary photo and trade terms survive approval.
+  The distributable Worker serves the same 93 thumbnails. Customer pins belong to the signed-in
+  user and retain list filters across pages. Converted website RFQs can prefill an unsaved quote
+  with the linked buyer and an unambiguous quantity. Ranges and unquoted prices require sales input.
+  Storefront reporting acknowledges a view, cart or RFQ event only after storage succeeds.
+  English and Chinese share the same Test mode workflows. Checks cover SQLite, offline restores,
+  standalone asset requests, actual browser controls and narrow-screen editing. Deployment needs
+  the outstanding additive migrations through 0015 and a verified recovery point. Keep live
+  records when reverting the UI. The last recorded production deployment is .5; consult the
+  production release and recovery records for later deployments.
+
 - **Seller operations review 2026.11.29.7.** The desktop review build includes an English and
   Chinese fulfillment queue with source and status filters, actual order lines and exact amounts.
   Test mode also contains partially fulfilled orders. Unpaid orders have their own state. Customer

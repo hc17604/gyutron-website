@@ -175,5 +175,45 @@ try{
       assert.equal((await call(path,'PATCH',{version:7,min_order_qty:2})).error.code,'INVALID_STATE');
     }
   });
+  await test('official library images survive editing, primary changes, review, replay and the v13 migration in SQLite and Demo',async()=>{
+    const {DRAFT_MEDIA}=await import('../src/platform/catalog-media.mjs');
+    const {readLocalProductCatalogue}=await import('../src/api/products.mjs');
+    const actual=(await readLocalProductCatalogue('en')).products.filter(product=>product.image);
+    assert.deepEqual(DRAFT_MEDIA.map(i=>[i.id,i.model,i.source]),actual.map(p=>[p.id,p.model,p.image]));
+    for(const image of DRAFT_MEDIA){const b=readFileSync(new URL('../public'+image.src,import.meta.url));assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');}
+    const legacy=new DatabaseSync(':memory:');
+    try{
+      legacy.exec(readFileSync(new URL('0012_catalog_drafts.sql',migrations),'utf8'));
+      legacy.exec(readFileSync(new URL('0013_catalog_trade_terms.sql',migrations),'utf8'));
+      legacy.exec("INSERT INTO catalog_drafts(id,title,model,request_hash,created_by,updated_by,created_at,updated_at,sales_unit,min_order_qty,lead_time_days) VALUES ('legacy','Legacy','Z','legacy-key','a','a','now','now','set',3,0)");
+      legacy.exec(readFileSync(new URL('0014_catalog_draft_media.sql',migrations),'utf8'));
+      assert.deepEqual({...legacy.prepare('SELECT request_hash,min_order_qty,lead_time_days,media_ids FROM catalog_drafts').get()},{request_hash:'legacy-key',min_order_qty:3,lead_time_days:0,media_ids:'[]'});
+      assert.throws(()=>legacy.exec("UPDATE catalog_drafts SET media_ids='not JSON'"));
+    }finally{legacy.close();}
+    const {createDemoWorkspace}=await import('data:text/javascript;base64,'+Buffer.from(DEMO_CLIENT).toString('base64'));
+    const demo=createDemoWorkspace(),[a,b,c]=DRAFT_MEDIA.map(i=>i.id);
+    const routes=[
+      (p,m,v,h={})=>request(p,m,v,'owner',h),
+      async(p,method,body,headers={})=>{try{return await demo.api('catalog-drafts'+p,{method,body,headers});}catch(e){return{error:{code:e.code}};}},
+    ];
+    for(const call of routes){
+      const prior={'Idempotency-Key':'catalog-v13-replay'},newKey={'Idempotency-Key':'catalog-v14-replay'},terms={...fields,sales_unit:'set',min_order_qty:3,lead_time_days:0};
+      const old=await call('','POST',terms,prior),replay=await call('','POST',{...terms,media_ids:[]},prior);
+      assert.equal(replay.data.id,old.data.id);assert.deepEqual(replay.data.media_ids,[]);
+      const made=await call('','POST',{...terms,media_ids:[a,b]},newKey),path='/'+made.data.id;
+      assert.deepEqual(made.data.media_ids,[a,b]);assert.equal((await call('','POST',{...terms,media_ids:[a,b]},newKey)).data.id,made.data.id);
+      assert.equal((await call('','POST',{...terms,media_ids:[b,a]},newKey)).error.code,'IDEMPOTENCY_CONFLICT');
+      for(const ids of ['url',null,['https://external.example/p.png'],[a,a],DRAFT_MEDIA.slice(0,7).map(i=>i.id)]){
+        assert.equal((await call(path,'PATCH',{version:1,media_ids:ids})).error.code,'VALIDATION_ERROR');
+      }
+      assert.deepEqual((await call(path,'PATCH',{version:1,title:'Changed name'})).data.media_ids,[a,b]);
+      assert.deepEqual((await call(path,'PATCH',{version:2,media_ids:[b,c]})).data.media_ids,[b,c]);
+      assert.deepEqual((await call(path,'PATCH',{version:3,media_ids:[]})).data.media_ids,[]);
+      await call(path,'PATCH',{version:4,media_ids:[c,a,b]});await call(path+'/submit','POST',{version:5});
+      const final=await call(path+'/approve','POST',{version:6});assert.deepEqual(final.data.media_ids,[c,a,b]);assert.equal(final.data.status,'approved');
+      const reopened=await call(path,'GET');assert.deepEqual(reopened.data.media_ids,[c,a,b]);
+      assert.equal((await call(path,'PATCH',{version:7,media_ids:[]})).error.code,'INVALID_STATE');
+    }
+  });
   console.log(JSON.stringify({suite:'catalog-drafts',passed:n,failed:0,network,production:false}));
 }finally{globalThis.fetch=failFetch;sql.close();}

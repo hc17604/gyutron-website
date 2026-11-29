@@ -6,6 +6,7 @@ import { inflateRawSync } from 'node:zlib';
 import { fileURLToPath,pathToFileURL } from 'node:url';
 import path from 'node:path';
 import {COUNTRY_NAMES} from '../src/admin/country-data.mjs';
+import {DRAFT_MEDIA} from '../src/platform/catalog-media.mjs';
 import {CATALOG_DEMO_ASSETS} from '../src/admin/catalog-demo-assets.mjs';
 
 const TOOL_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -16,23 +17,36 @@ const crcTable=Array.from({length:256},(_,index)=>{let value=index;for(let bit=0
 function crc32(bytes){let value=0xffffffff;for(const byte of bytes)value=crcTable[(value^byte)&255]^(value>>>8);return(value^0xffffffff)>>>0;}
 function safe(value){if(!value||value.startsWith('/')||value.includes('\\')||value.split('/').some(part=>['','..','.'].includes(part))||/^[a-z]:/i.test(value))throw Error('Unsafe artifact path: '+value);return value;}
 async function exists(value){try{await access(value);return true;}catch(error){if(error.code==='ENOENT')return false;throw error;}}
-async function verifyDemoIllustrationRoutes(worker,root){
- let assetCalls=0;
- const paths=new Set(CATALOG_DEMO_ASSETS.map(asset=>asset.path));
- const env={ASSETS:{async fetch(request){assetCalls++;const pathname=new URL(request.url).pathname;if(!paths.has(pathname))throw Error('An unlisted demo image reached the asset binding.');const bytes=await readFile(path.join(root,'public',...pathname.slice(1).split('/')));return new Response(request.method==='HEAD'?null:bytes,{headers:{'content-type':'image/webp'}});}}};
- for(const asset of CATALOG_DEMO_ASSETS)for(const method of ['GET','HEAD','POST']){
+async function verifyImageRoutes(worker,root,assets){
+ const paths=new Set(assets.map(asset=>asset.path));
+ let served=0;
+ const env={ASSETS:{async fetch(request){
+  const pathname=new URL(request.url).pathname;
+  if(!paths.has(pathname))throw Error('Unexpected asset binding call: '+pathname);
+  const bytes=await readFile(path.join(root,'public',...pathname.slice(1).split('/')));
+  served++;
+  return new Response(request.method==='HEAD'?null:bytes,{headers:{'content-type':'image/webp','content-length':String(bytes.length)}});
+ }}};
+ for(const asset of assets)for(const method of ['GET','HEAD','POST']){
   const response=await worker.fetch(new Request('https://catalog-images.example.test'+asset.path,{method}),env,{});
-  if(response.status!==(method==='POST'?404:200))throw Error('The standalone demo image method boundary failed: '+method+' '+asset.path);
-  if(method==='HEAD'&&await response.text()!=='')throw Error('Demo image HEAD must have an empty body.');
-  if(method==='GET'&&(response.headers.get('content-type')!=='image/webp'||sha(Buffer.from(await response.arrayBuffer()))!==asset.sha256))throw Error('Compiled demo image bytes differ from the reviewed registry: '+asset.path);
+  if(response.status!==(method==='POST'?404:200))throw Error('Image route returned '+response.status+' for '+method+' '+asset.path);
+  if(method==='POST')continue;
+  if(response.headers.get('content-type')!=='image/webp')throw Error('Incorrect image MIME type: '+asset.path);
+  const bytes=Buffer.from(await response.arrayBuffer());
+  if(method==='HEAD'?bytes.length!==0:sha(bytes)!==asset.sha256)throw Error('Image response content mismatch: '+method+' '+asset.path);
  }
- if(assetCalls!==18)throw Error('Only nine GET/HEAD image requests may reach the asset binding.');
- for(const pathname of ['/workspace-assets/catalog-demo/unknown.webp','/workspace-assets/catalog-demo/GY-v240-color.webp','/workspace-assets/catalog-demo/%67y-v240-color.webp','/workspace-assets/catalog-demo/gy-v240-color.webp/extra','/workspace-assets/catalog-demo/gy-v240-color.png'])for(const method of ['GET','HEAD','POST']){
-  const response=await worker.fetch(new Request('https://catalog-images.example.test'+pathname,{method}),env,{});if(response.status!==404)throw Error('An unlisted demo image alias was exposed: '+pathname);
+ const invalid=new Set();
+ for(const asset of [assets[0],assets.at(-1)]){
+  const name=asset.path.split('/').at(-1),prefix=asset.path.slice(0,-name.length);
+  for(const bad of ['unknown.webp',name.toUpperCase(),'%'+name.charCodeAt(0).toString(16)+name.slice(1),name+'/extra',name.replace(/\.webp$/,'.png')])invalid.add(prefix+bad);
  }
- if(assetCalls!==18)throw Error('An unlisted image reached the asset binding.');
- console.log('[validation] Compiled demo images: 9 GET/HEAD SHA matches, 9 POST rejections, 15 alias/method rejections.');
- return 9;
+ for(const pathname of invalid)for(const method of ['GET','HEAD','POST']){
+  const res=await worker.fetch(new Request('https://catalog-images.example.test'+pathname,{method}),env,{});
+  if(res.status!==404)throw Error('Unexpected image route: '+method+' '+pathname);
+ }
+ if(served!==2*assets.length)throw Error('Only listed GET/HEAD image requests may reach the asset binding.');
+ console.log('[validation] '+assets.length+' compiled image routes verified for GET, HEAD, POST and unknown paths.');
+ return assets.length;
 }
 async function walk(root,prefix=''){const files=[];for(const entry of await readdir(path.join(root,prefix),{withFileTypes:true})){const relative=prefix?prefix+'/'+entry.name:entry.name;if(entry.isSymbolicLink())throw Error('Artifact contains a symbolic link: '+relative);if(entry.isDirectory())files.push(...await walk(root,relative));else if(entry.isFile())files.push(safe(relative));else throw Error('Unexpected artifact entry: '+relative);}return files;}
 /** Run only the requested validation process, with visible progress and bounded cleanup. */
@@ -98,6 +112,15 @@ async function main(){
  const catalogSources=files.filter(file=>file.startsWith('astro/')).sort();
  if(JSON.stringify(catalogSources)!==JSON.stringify(CATALOG_SOURCES))throw Error('The Operations catalogue must include exactly the three reviewed local product data files and no other Astro sources.');
  for(const file of ['src/api/admin-products.mjs','src/admin/catalog-client.mjs','src/admin/catalog-styles.mjs'])if(!expected.has(file))throw Error('A required catalogue API or UI source is missing: '+file);
+ const mediaFiles=files.filter(file=>file.startsWith('public/workspace-assets/catalog-media/')).sort();
+ const expectedMedia=DRAFT_MEDIA.map(image=>'public'+image.src).sort();
+ if(!expectedMedia.length||JSON.stringify(expectedMedia)!==JSON.stringify(mediaFiles))throw Error('Draft media files must match the official product library.');
+ const mediaAssets=[];
+ for(const image of DRAFT_MEDIA){
+  const filename='public'+image.src,bytes=await readFile(path.join(root,...filename.split('/')));
+  if(bytes.length<16||bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')throw Error('Invalid product image: '+filename);
+  mediaAssets.push({path:image.src,sha256:expected.get(filename)});
+ }
  const demoImages=CATALOG_DEMO_ASSETS.map(asset=>'public'+asset.path).sort(),packagedDemoImages=files.filter(file=>file.startsWith('public/workspace-assets/catalog-demo/')).sort();
  if(demoImages.length!==9||new Set(demoImages).size!==9||JSON.stringify(demoImages)!==JSON.stringify(packagedDemoImages))throw Error('The demo catalogue must include exactly the nine reviewed local illustrations.');
  for(const asset of CATALOG_DEMO_ASSETS){const bytes=await readFile(path.join(root,'public',...asset.path.slice(1).split('/')));if(bytes.length!==asset.bytes||sha(bytes)!==asset.sha256||bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')throw Error('Demo catalogue illustration integrity failed: '+asset.path);}
@@ -126,7 +149,7 @@ async function main(){
   for(const item of manifest.files){if(/\.(ico|png|webp)$/i.test(item.path))continue;const text=await readFile(path.join(root,...item.path.split('/')),'utf8');if(ids.some(value=>text.includes(value)))throw Error('Upstream resource ID leaked into artifact: '+item.path);}
  }
  const archive=options['--archive']?await verifyArchive(options['--archive'],expected):null;
- let scratch=null,demoImageRoutes=0;
+ let scratch=null,demoImageRoutes=0,productImageRoutes=0;
  if(options['--test']||options['--build']||options['--install']){
   const deadline=Date.now()+10*60*1000;
   const execute=(executable,args,cwd,extraEnv={},step={})=>runValidationCommand(executable,args,cwd,extraEnv,{...step,timeoutMs:Math.min(step.timeoutMs||120000,deadline-Date.now())});
@@ -138,7 +161,7 @@ async function main(){
   await writeFile(path.join(local,'empty.npmrc'),'');
   if(options['--install'])await execute(process.execPath,[await npmCli(),'ci','--no-audit','--no-fund','--foreground-scripts','--loglevel=http','--timing','--userconfig',path.join(local,'empty.npmrc'),'--registry','https://registry.npmjs.org'],scratch,childEnv,{label:'npm ci (installation scripts enabled)',timeoutMs:5*60*1000});
   await execute(process.execPath,['scripts/verify-instance.mjs'],scratch,childEnv,{label:'verify-instance.mjs'});
-  if(options['--test']){
+  {
    const instanceChecks=path.join(scratch,'.wrangler','instance-check'),bundles=[];
    for(const entry of await readdir(instanceChecks,{withFileTypes:true}))if(entry.isDirectory()){
     const candidate=path.join(instanceChecks,entry.name,'bundle','worker.js');if(await exists(candidate))bundles.push(candidate);
@@ -148,8 +171,10 @@ async function main(){
    if(!compiledWorker.startsWith(realScratch+path.sep))throw Error('The verified startup bundle escaped its isolated scratch directory.');
    const instanceModule=path.join(path.dirname(path.dirname(compiledWorker)),'compiled-worker.mjs');
    if(sha(await readFile(instanceModule))!==sha(await readFile(compiledWorker)))throw Error('The verified instance module differs from the actual Wrangler bundle.');
-   demoImageRoutes=await verifyDemoIllustrationRoutes((await import(pathToFileURL(instanceModule).href)).default,scratch);
-   for(const script of PORTABLE_SUITES){
+   const compiled=(await import(pathToFileURL(instanceModule).href)).default;
+   demoImageRoutes=await verifyImageRoutes(compiled,scratch,CATALOG_DEMO_ASSETS);
+   productImageRoutes=await verifyImageRoutes(compiled,scratch,mediaAssets);
+   if(options['--test'])for(const script of PORTABLE_SUITES){
     const args=['scripts/'+script];
     if(script==='test-admin-startup.mjs'){
      for(const item of manifest.files)if(item.path.startsWith('src/')||item.path.startsWith('astro/')){
@@ -169,7 +194,7 @@ async function main(){
    await execute(process.execPath,[wrangler,'deploy','--dry-run','--config',localConfig,'--outdir',path.join(local,'bundle')],scratch,childEnv,{label:'Wrangler dry-run (local dummy bindings)'});
   }
  }
- console.log(JSON.stringify({ok:true,source_commit:manifest.source_commit,preview_only:Boolean(manifest.preview_only),files:expected.size,countryFlagsVerified:flagNames.length,countryAssetsVerified:flagAssets.length,catalogDemoImagesVerified:CATALOG_DEMO_ASSETS.length,catalogDemoImageRoutesVerified:demoImageRoutes,archive,scratch,source_directory_unchanged:true,provisioned_resources:false,deployed:false},null,2));
+ console.log(JSON.stringify({ok:true,source_commit:manifest.source_commit,preview_only:Boolean(manifest.preview_only),files:expected.size,countryFlagsVerified:flagNames.length,countryAssetsVerified:flagAssets.length,catalogDemoImagesVerified:CATALOG_DEMO_ASSETS.length,catalogDemoImageRoutesVerified:demoImageRoutes,productImageFilesVerified:mediaAssets.length,productImageRoutesVerified:productImageRoutes,archive,scratch,source_directory_unchanged:true,provisioned_resources:false,deployed:false},null,2));
 }
 const entry=process.argv[1]?path.resolve(process.argv[1]):null,self=fileURLToPath(import.meta.url);
 if(entry&&(process.platform==='win32'?entry.toLowerCase()===self.toLowerCase():entry===self))main().catch(error=>{console.error('Operations distribution verification failed: '+error.message);process.exitCode=1;});

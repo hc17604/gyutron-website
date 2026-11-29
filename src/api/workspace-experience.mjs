@@ -57,7 +57,7 @@ function validateView(input){
  const visibility=input.visibility||'private';if(!['private','team'].includes(visibility))fail(422,'INVALID_VISIBILITY','Select a supported sharing scope.');
  const config=input.config;if(!config||typeof config!=='object'||Array.isArray(config)||JSON.stringify(config).length>12000)fail(422,'INVALID_VIEW','Use a valid view configuration.');
  const columns=RESOURCES[resource]?.columns||(resource==='quotes'?['public_id','quote_number','title','customer_id','opportunity_id','status','currency','total_minor','created_at','updated_at','owner_id','issued_at','recipient_company']:['public_id','name','company','email','status','country','created_at']);
- const filters=new Set([...(RESOURCES[resource]?.filters||[]),'archived','created_from','created_to','updated_from','updated_to',...(resource==='opportunities'?['amount_min','amount_max','closed']:[]),...(resource==='tasks'?['overdue']:[]),...(resource==='quotes'?['status','currency','customer_id','opportunity_id','owner_id']:[]),...(resource==='intake'?['resource','status']:[])]);
+ const filters=new Set([...(RESOURCES[resource]?.filters||[]),'archived','created_from','created_to','updated_from','updated_to',...(resource==='opportunities'?['amount_min','amount_max','closed']:[]),...(resource==='tasks'?['overdue']:[]),...(resource==='customers'?['pinned']:[]),...(resource==='quotes'?['status','currency','customer_id','opportunity_id','owner_id']:[]),...(resource==='intake'?['resource','status']:[])]);
  const allowed=new Set(['q','filters','sort','dir','columns','limit','mode']);if(Object.keys(config).some(k=>!allowed.has(k)))fail(422,'INVALID_VIEW','This view option is not supported.');
  if(config.columns&&(!Array.isArray(config.columns)||!config.columns.length||config.columns.length>30||new Set(config.columns).size!==config.columns.length||config.columns.some(v=>!columns.includes(v))))fail(422,'INVALID_VIEW','Select columns available in this list.');
  if(config.filters&&(!config.filters||typeof config.filters!=='object'||Array.isArray(config.filters)||Object.keys(config.filters).length>30||Object.values(config.filters).some(v=>!['string','number','boolean'].includes(typeof v))))fail(422,'INVALID_VIEW','Use valid filter values.');
@@ -70,7 +70,7 @@ function validateView(input){
   if(!filters.has(key)||String(value).length>200)fail(422,'INVALID_VIEW','This filter is not available for this list.');
   if(/^(created|updated)_(from|to)$/.test(key)&&value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value+'T00:00:00Z'))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)fail(422,'INVALID_VIEW','Use valid calendar dates in this view.');}
   const rule=RESOURCES[resource]?.fields?.[key];if(rule?.enum&&value&&!rule.enum.includes(value))fail(422,'INVALID_VIEW','Select a supported filter value.');
-  if(['closed','overdue'].includes(key)&&!['true','false',true,false].includes(value))fail(422,'INVALID_VIEW','Use a valid boolean filter.');
+  if(['closed','overdue','pinned'].includes(key)&&!['true','false',true,false].includes(value))fail(422,'INVALID_VIEW','Use a valid boolean filter.');
   if(key==='archived'&&!['true','false','all'].includes(String(value)))fail(422,'INVALID_VIEW','Use a supported archive filter.');
   if(['amount_min','amount_max'].includes(key)&&(!Number.isSafeInteger(Number(value))||Number(value)<0||Number(value)>1000000000000))fail(422,'INVALID_VIEW','Use a valid amount filter.');
  }
@@ -121,6 +121,21 @@ async function related(db,p,resource,id){
 export async function handleWorkspaceExperience(request,env,principal,url=new URL(request.url)){
  try{requirePermission(principal);assertWorkspaceOrigin(request);const read=['GET','HEAD'].includes(request.method),throttle=await rateLimit(env,'workspace-experience:'+principal.id+':'+(read?'read':'write'),{limit:read?240:80,windowSeconds:60});if(!throttle.ok)return workspaceJson({error:{code:'RATE_LIMITED',message:'Please wait before trying again.'}},429,{'retry-after':String(throttle.retryAfter||60)});const path=url.pathname.replace(/^\/admin\/api\/workspace\/?/,'').split('/').filter(Boolean).map(decodeURIComponent),db=env.DB;
  if(path[0]==='views'&&path.length<=2)return await views(request,db,principal,path,url);
+ if(path[0]==='customer-pins'&&path.length===2&&['PUT','DELETE'].includes(request.method)){
+  const id=clean(path[1],120),owner=principal.id;
+  if(!owner)fail(403,'FORBIDDEN','A workspace identity is required.');
+  if(request.method==='DELETE'){
+   await db.prepare('DELETE FROM crm_customer_pins WHERE owner_id=? AND customer_id=?').bind(owner,id).run();
+   return workspaceJson({data:{customer_id:id,is_pinned:false}});
+  }
+  const [record]=await db.batch([
+   db.prepare('SELECT archived_at FROM crm_customers WHERE public_id=?').bind(id),
+   db.prepare('INSERT INTO crm_customer_pins(owner_id,customer_id) SELECT ?, public_id FROM crm_customers WHERE public_id=? AND archived_at IS NULL ON CONFLICT(owner_id,customer_id) DO NOTHING').bind(owner,id),
+  ]);
+  if(!record.results?.length)fail(404,'NOT_FOUND','This customer could not be found.');
+  if(record.results[0].archived_at)fail(409,'RECORD_ARCHIVED','This customer has been archived.');
+  return workspaceJson({data:{customer_id:id,is_pinned:true}});
+ }
  if(path[0]==='bulk'&&path.length===1&&request.method==='POST')return await bulk(request,db,principal);
  if(path[0]==='search'&&path.length===1&&request.method==='GET')return workspaceJson(await search(db,principal,url.searchParams.get('q')));
  if(path[0]==='record'&&path.length===3&&request.method==='GET')return workspaceJson({data:await related(db,principal,path[1],path[2])});

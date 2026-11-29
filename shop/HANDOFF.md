@@ -4,7 +4,9 @@
 > 与用户交流用**中文**；GYUTRON 品牌名在可见文案中保持**大写**；i18n key / URL / 文件路径保持原样。
 > 🔄 多代理协作：开工先按根 `docs/AGENT_TAKEOVER.md` 核对 Git 状态，再读本文件；收工更新本文件并 push。
 
-最近更新：2026-11-03（接手时先 `git status -sb`、`git fetch origin`、`npm run agent:status`）
+最近更新：2026-11-29。商城匿名浏览、加购和询价事件由 `src/api/shop-events.mjs` 接收。
+经营分析的 `recorded` 字段反映该次事件是否实际写入。存储失败保持 false，预检返回空的 204。
+本次保留商城页面、结账及买家操作流程。通过 `npm run check:admin-adviser` 检查写入和报表计数。
 
 ---
 

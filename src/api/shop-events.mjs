@@ -15,11 +15,12 @@ const ALLOWED_EVENTS = ["product.viewed", "cart.added", "quote.requested"];
 
 export async function handleShopEvent(request, env) {
   if (request.method === "OPTIONS") {
-    return json({ ok: true }, 204, {
+    return new Response(null, { status: 204, headers: {
       "access-control-allow-origin": "*",
       "access-control-allow-methods": "POST, OPTIONS",
       "access-control-allow-headers": "content-type",
-    });
+      "cache-control": "no-store",
+    } });
   }
   if (request.method !== "POST") return json({ ok: false }, 405, { allow: "POST, OPTIONS" });
 
@@ -40,16 +41,16 @@ export async function handleShopEvent(request, env) {
   if (!rl.ok) return json({ ok: false }, 429);
 
   const db = getDb(env);
-  if (!db) return json({ ok: true, recorded: false }); // graceful before D1
+  if (!db) return json({ ok: true, recorded: false }, 200, { "access-control-allow-origin": "*" }); // graceful before D1
 
   const productHandle = String(payload.product_handle || "").slice(0, 200) || null;
   const locale = String(payload.locale || "").slice(0, 10) || null;
-  await emitEvent(db, env, {
+  const id = await emitEvent(db, env, {
     eventType,
     entityType: "shop_event",
     entityId: productHandle,
     source: "gyutron-shop",
     payload: { product_handle: productHandle, locale },
   });
-  return json({ ok: true, recorded: true }, 200, { "access-control-allow-origin": "*" });
+  return json({ ok: true, recorded: Boolean(id) }, 200, { "access-control-allow-origin": "*" });
 }

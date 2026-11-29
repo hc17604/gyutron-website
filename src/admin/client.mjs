@@ -493,7 +493,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     const boardToggle=tab==='pipeline'?'<div class="view-toggle"><button type="button" data-view="board" aria-pressed="'+(state.pipelineMode==='board')+'">'+esc(t('board'))+'</button><button type="button" data-view="table" aria-pressed="'+(state.pipelineMode==='table')+'">'+esc(t('table'))+'</button></div>':'';
     let content='';
     if(rows.length){if(tab==='pipeline'&&state.pipelineMode==='board')content=renderKanban(rows,meta)+pagination(meta);else content='<div class="data-panel">'+renderTable(tab,rows)+pagination(meta)+'</div>';}
-    else {const filtered=Boolean(state.params.get('q')||state.params.get('status')||state.params.get('stage')||state.params.get('priority')||state.params.get('type')||state.params.get('archived')||(tab==='customers'&&['country','industry','owner_id','created_from','created_to','updated_from'].some(key=>state.params.get(key))));content='<div class="data-panel">'+emptyState(filtered?'noResults':schema[tab].empty,filtered?'noResultsDescription':schema[tab].description,filtered?'<button class="button" type="button" data-clear-filters>'+esc(t('clearFilters'))+'</button>':createButton(tab))+'</div>';}
+    else {const filtered=Boolean(state.params.get('q')||state.params.get('status')||state.params.get('stage')||state.params.get('priority')||state.params.get('type')||state.params.get('archived')||(tab==='customers'&&['country','industry','owner_id','created_from','created_to','updated_from','pinned'].some(key=>state.params.get(key))));content='<div class="data-panel">'+emptyState(filtered?'noResults':schema[tab].empty,filtered?'noResultsDescription':schema[tab].description,filtered?'<button class="button" type="button" data-clear-filters>'+esc(t('clearFilters'))+'</button>':createButton(tab))+'</div>';}
     const distributions={pipeline:['stage',stages],tasks:['status',['open','in_progress','done']],activity:['type',['note','call','email','meeting']]};
     const [dimension,values]=distributions[tab]||[];
     const totals=tab==='pipeline'&&hasStageTotals(rows,meta)?meta.stage_counts:null;
@@ -537,8 +537,10 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   function customerCells(row) {
     const name=String(row.name||recordId(row)||t('none')),status=badge(row.archived_at?'archived':row.status),country=countryLabel(row.country);
     const mark='<span aria-hidden="true" class="customer-account-mark" data-tone="'+String(name.codePointAt(0)%4)+'">'+esc(initials(name))+'</span>';
+    const pinned=Boolean(row.is_pinned),verb=pinned?overviewCopy('Unpin customer','取消置顶'):overviewCopy('Pin customer','置顶客户');
+    const pin=row.archived_at&&!pinned?'':'<button type="button" class="customer-pin" data-customer-pin="'+attr(recordId(row))+'" aria-label="'+attr(verb+' · '+name)+'" title="'+attr(verb)+'" aria-pressed="'+pinned+'"><span aria-hidden="true">'+(pinned?'★':'☆')+'</span></button>';
     const mobileCountry=row.country?'<span class="customer-market">'+country+'</span>':'';
-    const identity='<div class="customer-account">'+mark+'<div class="customer-account-text">'+recordButton('customers',row,name)+'<div class="cell-sub">'+esc(row.industry||row.website||recordId(row))+'</div><div class="customer-mobile-meta">'+mobileCountry+'<span class="customer-state">'+status+'</span></div></div></div>';
+    const identity='<div class="customer-account">'+mark+'<div class="customer-account-text">'+recordButton('customers',row,name)+'<div class="cell-sub">'+esc(row.industry||row.website||recordId(row))+'</div><div class="customer-mobile-meta">'+mobileCountry+'<span class="customer-state">'+status+'</span></div></div>'+pin+'</div>';
     return '<td class="cell-primary">'+identity+'</td><td>'+esc(row.primary_contact_name||row.contact_name||t('none'))+'<div class="cell-sub">'+esc(row.primary_contact_email||row.email||'')+'</div></td><td class="customer-status-cell">'+status+'</td><td class="customer-country-cell">'+country+'</td><td>'+ownerChip(row.owner_id)+'</td><td class="no-wrap">'+esc(date(row.created_at))+'</td>';
   }
   function renderTable(tab,rows) {
@@ -652,7 +654,9 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     let actions='';if(intake&&can('write')&&!row.conversion)actions+='<button class="button" type="button" data-convert-intake>'+esc(t('convertToCrm'))+'</button>';if(can('write')&&!activity&&!archived)actions+='<button class="button button-primary" type="button" data-edit-current>'+esc(t('edit'))+'</button>';if(can('archive')&&!intake&&!activity)actions+='<button class="button '+(archived?'':'button-danger')+'" type="button" '+(archived?'data-restore-current':'data-archive-current')+'>'+esc(t(archived?'restore':'archive'))+'</button>';
     const quoteLinks=['customers','opportunities'].includes(resource)?'<div class="heading-actions dialog-related"><button class="button button-small" type="button" data-view-quotes data-customer="'+attr(resource==='customers'?recordId(row):row.customer_id || '')+'"'+(resource==='opportunities'?' data-opportunity="'+attr(recordId(row))+'"':'')+'>'+esc(t('viewQuotations'))+'</button>'+(resource==='opportunities'&&can('write')?'<button class="button button-small" type="button" data-create-quote data-customer="'+attr(row.customer_id || '')+'" data-opportunity="'+attr(recordId(row))+'">'+icon('plus')+' '+esc(t('createQuotation'))+'</button>':'')+'</div>':'';
     const relatedActions=!intake&&!activity&&!archived&&can('write')?'<div class="heading-actions dialog-related">'+(resource==='customers'?'<button class="button button-small" type="button" data-create="opportunities" data-customer="'+attr(recordId(row))+'">'+icon('plus')+' '+esc(t('addOpportunity'))+'</button>':'')+'<button class="button button-small" type="button" data-create="tasks"'+(resource==='customers'?' data-customer="'+attr(recordId(row))+'"':' data-customer="'+attr(row.customer_id||'')+'" data-opportunity="'+attr(resource==='opportunities'?recordId(row):row.opportunity_id||'')+'"')+'>'+icon('plus')+' '+esc(t('addTask'))+'</button><button class="button button-small" type="button" data-create="activities"'+(resource==='customers'?' data-customer="'+attr(recordId(row))+'"':' data-customer="'+attr(row.customer_id||'')+'" data-opportunity="'+attr(resource==='opportunities'?recordId(row):row.opportunity_id||'')+'"')+'>'+icon('plus')+' '+esc(t('addNote'))+'</button></div>':'';
-    const conversion=row.conversion?'<div class="info-banner"><p>'+esc(t('intakeLinked'))+'</p><div class="heading-actions conversion-links"><button class="button button-small" type="button" data-record="customers" data-id="'+attr(row.conversion.customer_id)+'">'+esc(t('customer'))+icon('chevron-right')+'</button>'+(row.conversion.opportunity_id?'<button class="button button-small" type="button" data-record="opportunities" data-id="'+attr(row.conversion.opportunity_id)+'">'+esc(t('opportunity'))+icon('chevron-right')+'</button>':'')+'</div></div>':'';
+    const requestQuote=resource==='intake/rfqs'&&row.conversion?.customer_id&&row.status!=='spam'&&can('write')
+      ?'<button class="button button-primary button-small" type="button" data-create-quote data-rfq="'+attr(recordId(row))+'">'+icon('plus')+' '+esc(t('createQuotation'))+'</button>':'';
+    const conversion=row.conversion?'<div class="info-banner"><p>'+esc(t('intakeLinked'))+'</p><div class="heading-actions conversion-links"><button class="button button-small" type="button" data-record="customers" data-id="'+attr(row.conversion.customer_id)+'">'+esc(t('customer'))+icon('chevron-right')+'</button>'+(row.conversion.opportunity_id?'<button class="button button-small" type="button" data-record="opportunities" data-id="'+attr(row.conversion.opportunity_id)+'">'+esc(t('opportunity'))+icon('chevron-right')+'</button>':'')+requestQuote+'</div></div>':'';
     showDialog(dialogHeader(title,recordId(row))+'<div class="dialog-body"><div data-detail-error role="alert"></div>'+ (archived?'<div class="info-banner">'+esc(t('archivedHint'))+'</div>':'')+conversion+'<div class="record-actionbar">'+quoteLinks+relatedActions+'</div><dl class="detail-grid">'+details+'</dl>'+(notes?'<div class="detail-notes"><h3>'+esc(t(activity?'body':intake?'message':'notes'))+'</h3><p>'+esc(notes)+'</p></div>':'')+(!intake&&!activity?'<section class="detail-activities"><h3>'+esc(t('history'))+'</h3><div id="detail-history"><p class="section-note">'+esc(t('loading'))+'</p></div></section>':'')+'</div><div class="dialog-footer"><button class="button button-subtle" type="button" data-close-dialog>'+esc(t('close'))+'</button><div class="footer-right">'+actions+'</div></div>');
     if(!intake&&!activity)loadHistory(resource,row);
     if(['customers','opportunities','tasks'].includes(resource)){const context=state.modal;getCrmController().then(controller=>{if(dialog.open&&state.modal===context)controller.decorateRecord({resource,row,dialog,context});}).catch(error=>toast(error.message,true));}
@@ -763,7 +767,28 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   }
   document.addEventListener('click',async(event)=>{
     const el=event.target.closest('button,a');if(!el)return;
-    if(el.hasAttribute('data-create-quote')||el.hasAttribute('data-view-quotes')){if(dialog.open){await closeRecordDialog();if(dialog.open)return;}const params=new URLSearchParams();if(el.dataset.customer)params.set('customer_id',el.dataset.customer);if(el.dataset.opportunity)params.set('opportunity_id',el.dataset.opportunity);if(el.hasAttribute('data-create-quote'))params.set('new','1');navigate('quotes',params);return;}
+    if(el.hasAttribute('data-pin-filter')){
+      const params=new URLSearchParams(state.params);
+      if(params.get('pinned')==='true')params.delete('pinned');else params.set('pinned','true');
+      for(const key of ['page','view_id','record','record_type'])params.delete(key);
+      navigate('customers',params);return;
+    }
+    if(el.hasAttribute('data-customer-pin')){
+      const id=el.dataset.customerPin,unpin=el.getAttribute('aria-pressed')==='true',route=location.hash;
+      el.disabled=true;
+      try{
+        await api('workspace/customer-pins/'+encodeURIComponent(id),{method:unpin?'DELETE':'PUT'});
+        if(location.hash!==route)return;
+        if(unpin&&state.params.get('pinned')==='true'&&page.querySelectorAll('[data-customer-pin]').length===1&&Number(state.params.get('page'))>1){
+          const params=new URLSearchParams(state.params);params.set('page',String(Number(params.get('page'))-1));navigate('customers',params);return;
+        }
+        await loadPage();
+        if(location.hash===route)(Array.from(page.querySelectorAll('[data-customer-pin]')).find(x=>x.dataset.customerPin===id)||page.querySelector('[data-pin-filter]'))?.focus({preventScroll:true});
+      }catch(error){if(location.hash===route)toast(error.message,true);}
+      finally{el.disabled=false;}
+      return;
+    }
+    if(el.hasAttribute('data-create-quote')||el.hasAttribute('data-view-quotes')){if(dialog.open){await closeRecordDialog();if(dialog.open)return;}const params=new URLSearchParams();if(el.dataset.rfq)params.set('rfq_id',el.dataset.rfq);if(el.dataset.customer)params.set('customer_id',el.dataset.customer);if(el.dataset.opportunity)params.set('opportunity_id',el.dataset.opportunity);if(el.hasAttribute('data-create-quote'))params.set('new','1');navigate('quotes',params);return;}
     if(el.hasAttribute('data-confirm-cancel'))return finishConfirmation(false);
     if(el.hasAttribute('data-confirm-accept'))return finishConfirmation(true);
     if(el.hasAttribute('data-overview-jump')&&state.tab==='overview'){
