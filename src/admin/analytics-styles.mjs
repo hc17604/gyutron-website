@@ -779,4 +779,51 @@ export const ANALYTICS_STYLES = String.raw`
 .analytics-content .analytics-guide-step h2{color:var(--analytics-heading)}
 @container analytics-content (min-width:850px){.analytics-content .analytics-guide-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:767px),(pointer:coarse){.analytics-dictionary-sources>.button{min-height:44px}}
+
+/* Shop analysis keeps the range, selectable figures and their plot together. */
+.analytics-content[data-analytics-page-view=shop]>.analytics-shop-range{padding:0 var(--shop-inset);margin:0 0 12px}
+.analytics-shop-range .analytics-filter-main{padding:12px 0;align-items:center;gap:10px;flex-wrap:wrap}
+.analytics-shop-range .analytics-shop-scope .analytics-filter-popover{left:0;right:auto}
+.analytics-shop-range .analytics-filter-detail>summary{background:#f7f7f8;border-color:transparent}
+.analytics-shop-range .analytics-filter-detail[open]>summary,.analytics-shop-range .analytics-filter-detail>summary:hover{background:#eeeaf9}
+.analytics-shop-scope-text{margin-inline-start:auto;max-width:55%;overflow-wrap:anywhere;color:#606576;font-size:12px}
+.analytics-shop-range .analytics-applied-scope{padding:8px 12px;font-size:11px}
+.analytics-shop-performance{padding-top:3px}
+.analytics-shop-toolbar{padding-block:20px 15px}
+.analytics-shop-performance .analytics-kpis>.analytics-kpi{position:relative;min-width:0;border:0;background:#f6f6f8;padding:15px clamp(12px,1.55cqi,22px)}
+.analytics-shop-performance .analytics-kpis>.analytics-kpi[data-chart-active=true]{background:#f0ecfa;box-shadow:inset 0 -2px 0 #7242ba}
+.analytics-shop-performance .analytics-kpi-selector,.analytics-shop-performance .analytics-kpi-label{margin-right:23px;color:#545567}
+.analytics-shop-glyph{position:absolute;inset-block-start:16px;inset-inline-end:12px;display:grid;place-items:center;color:#397caa;pointer-events:none}
+.analytics-shop-glyph>.ui-icon{height:17px;width:17px}
+.analytics-shop-performance [data-metric-key=cart_additions] .analytics-shop-glyph{color:#29755c}
+.analytics-shop-performance [data-metric-key=quote_requests] .analytics-shop-glyph{color:#986324}
+.analytics-shop-performance [data-metric-key=orders] .analytics-shop-glyph{color:#7250a0}
+.analytics-shop-performance .analytics-kpi a{color:#535968;font-size:12px}
+.analytics-shop-performance .analytics-kpi a:hover{color:var(--workspace-action);text-decoration:underline}
+.analytics-shop-performance .analytics-kpi-value{margin-block:6px 2px;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.analytics-shop-performance .analytics-main-chart-panel>.analytics-panel-body{padding-top:20px}
+@container analytics-content (min-width:700px){
+ .analytics-shop-performance .analytics-kpis[data-family-count="4"]>.analytics-kpi{border:0}
+ .analytics-shop-performance .analytics-kpis{gap:2px}
+}
+@container analytics-content (max-width:560px){
+ .analytics-shop-range .analytics-filter-main{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;padding:10px 0}
+ .analytics-shop-range .analytics-date-filter,.analytics-shop-range .analytics-shop-scope{position:static;min-width:0}
+ .analytics-shop-range .analytics-filter-detail>summary{padding:6px;gap:4px;min-height:44px}
+ .analytics-shop-range .analytics-filter-detail>summary .ui-icon{width:12px;height:12px}
+ .analytics-shop-range .analytics-shop-scope-text{grid-column:1/-1;max-width:100%;margin:1px 0 0;font-size:11px}
+ .analytics-shop-range .analytics-filter-detail .analytics-filter-popover{position:absolute;inset-inline:0;top:100%;z-index:35;width:100%;max-width:none}
+ .analytics-shop-range .analytics-advanced-fields{grid-template-columns:1fr 1fr}
+ .analytics-shop-range .analytics-filter-popover select{min-height:44px}
+ .analytics-shop-toolbar{display:block;padding:13px var(--shop-inset) 10px}
+ .analytics-shop-chart-actions{gap:5px;margin-top:9px}
+ .analytics-shop-performance .analytics-kpis,.analytics-shop-performance .analytics-kpis[data-family-count="4"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+ .analytics-shop-performance .analytics-kpis[data-family-count="4"]>.analytics-kpi{border:0;padding:9px 10px}
+ .analytics-shop-performance .analytics-kpi .analytics-kpi-selector,.analytics-shop-performance .analytics-kpi-label{margin-right:17px;min-height:32px;line-height:16px}
+ .analytics-shop-glyph{inset-block-start:15px;inset-inline-end:7px}
+ .analytics-shop-glyph>.ui-icon{width:14px;height:14px}
+ .analytics-shop-performance .analytics-kpi-value{font-size:25px;margin-block:1px}
+ .analytics-shop-performance .analytics-kpi a{min-height:34px;margin:0}
+ .analytics-shop-performance .analytics-main-chart-panel>.analytics-panel-body{padding-top:8px}
+}
 `;

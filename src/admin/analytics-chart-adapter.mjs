@@ -93,7 +93,7 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,date,onDrill,
    const points=series.data.map(point=>decimalCoordinate(point.value_exact));
    return {
     id:series.id,name:series.name,type,animation:false,symbol:'circle',symbolSize:mapSpark?3.5:6,
-    showSymbol:mapSpark||shopTrend||length<70,...(mapSpark||shopTrend?{showAllSymbol:true}:{}),smooth:mapSpark?0.28:false,...(mapSpark?{smoothMonotone:'x'}:{}),connectNulls:false,clip:true,barMaxWidth:30,
+    showSymbol:mapSpark||shopTrend||length<70,...(mapSpark||shopTrend?{showAllSymbol:true}:{}),smooth:mapSpark?0.28:shopTrend?0.2:false,...(mapSpark||shopTrend?{smoothMonotone:'x'}:{}),connectNulls:false,clip:true,barMaxWidth:30,
     itemStyle:{color,borderRadius:0},
     lineStyle:{width:mapSpark?(slot===0?1.8:1.6):shopTrend?(slot===0?2.75:2.35):2,color,...((mapSpark||shopTrend)&&slot===1?{type:'dashed'}:(mapSpark||shopTrend)&&slot===2?{type:[8,3,2,3]}:{})},
     ...(shopTrend&&slot===0?{areaStyle:{color,opacity:.055}}:{}),

@@ -9,6 +9,7 @@ function createCatalogueDrafts({state,page,api,text,esc,attr,icon,button,heading
  const validStatus=status=>statuses.includes(status);
  const statusText=status=>({draft:text('Drafts','草稿箱'),in_review:text('Pending approval','待审核'),approved:text('Approved','已通过')})[status];
  const rowStatus=status=>status==='draft'?text('Draft','草稿'):statusText(status);
+ const stageIcon=status=>icon(({draft:'file-text',in_review:'clock',approved:'check'})[status]);
  const queue=()=>params.get('queue');
  const link=(changes,label,extra='')=>'<a href="'+attr(href(nextParams(changes)))+'" '+extra+'>'+esc(label)+'</a>';
  const tabLink=(status,label,selected)=>link({queue:status||null,draft:null,draft_page:null,draft_q:null,id:null},label,'data-product-queue="'+status+'"'+(selected?' aria-current="page"':''));
@@ -31,7 +32,8 @@ function createCatalogueDrafts({state,page,api,text,esc,attr,icon,button,heading
   const list=entries.length?'<table class="catalog-review-list"><thead><tr>'+[text('Product information','商品资料'),text('Category','分类'),text('Status','状态'),text('Last updated','上次更新')].map(v=>'<th scope="col">'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+entries.map(item=>'<tr><th scope="row">'+recordLink(item.id,item.title)+'<small>'+esc(item.model)+'</small></th><td>'+esc(item.category||'—')+'</td><td><span class="catalog-review-state" data-state="'+attr(item.status)+'">'+esc(rowStatus(item.status))+'</span></td><td>'+esc(date?.(item.updated_at,true)||item.updated_at||'—')+'</td></tr>').join('')+'</tbody></table>':'<div class="catalog-empty"><h3>'+esc(search?text('No matching products','没有匹配的商品'):text('No products in this queue','此队列暂无商品'))+'</h3></div>';
   const pg=Number(meta.page)||1,pages=Math.max(1,Number(meta.pages)||1);
   const pager=pages>1?'<footer class="catalog-pagination">'+(pg>1?link({draft_page:pg-1},text('Previous','上一页')):'')+'<span>'+pg+' / '+pages+'</span>'+(pg<pages?link({draft_page:pg+1},text('Next','下一页')):'')+'</footer>':'';
-  page.innerHTML=shell('<div class="catalog-review-panel">'+searchForm+'<h2 tabindex="-1" data-queue-title>'+esc(headingText)+' <small>'+n+'</small></h2>'+list+pager+'</div>',newLink);
+  const header='<header class="catalog-queue-heading"><div class="catalog-queue-title"><span class="catalog-stage-icon" data-state="'+attr(queue())+'">'+stageIcon(queue())+'</span><h2 tabindex="-1" data-queue-title>'+esc(headingText)+' <small>'+n+'</small></h2></div>'+searchForm+'</header>';
+  page.innerHTML=shell('<div class="catalog-review-panel catalog-queue-panel">'+header+list+pager+'</div>',newLink);
  }
  function editor(){
   const editable=canEdit(),record=row||empty;
@@ -45,7 +47,10 @@ function createCatalogueDrafts({state,page,api,text,esc,attr,icon,button,heading
   if(editable)actions+='<button class="button button-primary" type="submit" data-product-save>'+icon('check')+esc(text('Save draft','保存草稿'))+'</button>';
   if(row?.status==='draft'&&cap.write)actions+=button(text('Submit for approval','提交审核'),'data-product-transition="submit"','arrow-right');
   if(row?.status==='in_review'&&cap.review)actions+=button(text('Approve','通过审核'),'data-product-transition="approve"','check',true)+button(text('Return to drafts','退回草稿箱'),'data-product-transition="return"','arrow-left');
-  page.innerHTML=shell('<article class="catalog-review-panel"><div class="catalog-review-heading">'+back()+'<h2 tabindex="-1" data-queue-title>'+esc(title)+'</h2>'+(row?'<span class="catalog-review-state" data-state="'+attr(row.status)+'">'+esc(rowStatus(row.status))+'</span>':'')+'</div><form data-product-draft-form>'+(editable?'<div class="catalog-review-fields">'+inputs+'</div>':'<dl class="catalog-review-fields">'+inputs+'</dl>')+'<div data-product-draft-error role="alert"></div><p data-product-dirty-note hidden>'+esc(text('Save your changes before submitting.','请先保存修改，再提交审核。'))+'</p><div class="catalog-review-actions">'+actions+'</div></form></article>');
+  const stage=row?.status||'draft';
+  const updated=row?.updated_at?'<small class="catalog-record-time">'+esc(text('Last updated','上次更新'))+' '+esc(date?.(row.updated_at,true)||row.updated_at)+'</small>':'';
+  const header='<header class="catalog-review-heading">'+back()+'<div class="catalog-record-title"><span class="catalog-stage-icon" data-state="'+attr(stage)+'">'+stageIcon(stage)+'</span><div><h2 tabindex="-1" data-queue-title>'+esc(title)+'</h2>'+updated+'</div></div>'+(row?'<span class="catalog-review-state" data-state="'+attr(stage)+'">'+esc(rowStatus(stage))+'</span>':'')+'</header>';
+  page.innerHTML=shell('<article class="catalog-review-panel catalog-editor-panel">'+header+'<form data-product-draft-form>'+(editable?'<div class="catalog-review-fields">'+inputs+'</div>':'<dl class="catalog-review-fields">'+inputs+'</dl>')+'<div data-product-draft-error role="alert"></div><p data-product-dirty-note hidden>'+esc(text('Save your changes before submitting.','请先保存修改，再提交审核。'))+'</p><div class="catalog-review-actions">'+actions+'</div></form></article>');
  }
  function sync(){
   const form=page.querySelector('[data-product-draft-form]');if(!form||!canEdit())return;

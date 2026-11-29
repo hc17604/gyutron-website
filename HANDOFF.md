@@ -16,6 +16,8 @@
 
 ## Fast takeover snapshot
 
+- **Approved visual reference, November 29.** Use the [English seller overview at 1536 × 729](artifacts/admin-ui-benchmark-20261129/approved-overview-en-1536.png) for admin typography, white work surfaces, spacing, brand purple, and semantic status colors. It is the reference for the local candidate. Product, customer and analytical views retain their task-specific layouts. Compare subsequent changes against the overview and the corresponding seller page, including the narrow-screen interactions.
+
 - **Seller workspace candidate 2026.11.29.5, held for page acceptance.** The reference snapshot on
   `origin/main` and the production response on November 29 both identify the .4 release. The local
   candidate is available in isolated Test mode at `http://127.0.0.1:8815/admin?test=1` on the
