@@ -16,6 +16,17 @@
 
 ## Fast takeover snapshot
 
+- **Production release 2026.11.29.8, November 29.** The owner selected the latest
+  independent-store workspace for production. A first visit to the password-only sign-in
+  and the authenticated workspace uses English, including browsers with a Chinese locale.
+  An explicit English or Chinese login selection survives validation errors and the login
+  redirect. A personal language selection remains available within the workspace.
+  The release uses schema 0015 and backup format 7. The last verified pre-upgrade snapshot
+  used .5 / schema 0012, format 6. Release checks for the deployment, the actual public
+  version and bilingual browser behavior live in the local release folder
+  `outputs/gyutron-release-20261129-8`. A Worker rollback retains the additive database
+  migrations. For continued backups, use a Worker supporting the installed schema.
+
 - **Approved visual reference, November 29.** Use the [English seller overview at 1536 × 729](artifacts/admin-ui-benchmark-20261129/approved-overview-en-1536.png) for admin typography, white work surfaces, spacing, brand purple, and semantic status colors. It is the reference for the local candidate. Product, customer and analytical views retain their task-specific layouts. Compare subsequent changes against the overview and the corresponding seller page, including the narrow-screen interactions.
 
 - **Scope for the independent-store design review.** Use existing merchant screenshots when

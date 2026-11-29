@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { handleAdmin } from '../src/api/admin.mjs';
+import { selectWorkspaceLanguage } from '../src/admin/locale-policy.mjs';
 import {
   hashStaffPassword, verifyStaffPassword, createWorkspaceSession, getWorkspacePrincipal,
   revokeWorkspaceSession, workspaceCookie, SESSION_COOKIE, allowLoginAttempt,
@@ -102,6 +103,53 @@ await test('login enforces same-origin and double-submit CSRF', async () => {
   assert.equal((await login('', env.ADMIN_PASSWORD, { origin: 'https://attacker.test' })).response.status, 403);
   assert.equal((await login('', env.ADMIN_PASSWORD, { token: '0'.repeat(64), cookieToken: '1'.repeat(64) })).response.status, 403);
   const valid = await login('', env.ADMIN_PASSWORD); assert.equal(valid.response.status, 303); assert.ok(valid.response.headers.getSetCookie().some(value => value.startsWith('gy_workspace=')));
+});
+await test('sign-in preserves explicit languages and Test mode without overriding a remembered language on a bare entry', async () => {
+  const chineseBrowser = { 'accept-language': 'zh-CN,zh;q=0.9' };
+  const actionOf = page => page.text.match(/<form method="post" action="([^"]+)"/)[1].replaceAll('&amp;', '&').slice('/admin'.length);
+  async function submit(page, email, password) {
+    const token = page.response.headers.getSetCookie().find(value => value.startsWith('gy_workspace_login=')).split(';')[0];
+    return route(actionOf(page), { method: 'POST', csrf: false,
+      body: new URLSearchParams({ email, password, csrf_token: token.split('=')[1] }).toString(),
+      headers: { ...chineseBrowser, 'content-type': 'application/x-www-form-urlencoded', cookie: token, 'cf-connecting-ip': crypto.randomUUID() } });
+  }
+  const previousMode = env.ADMIN_LOGIN_MODE;
+  try {
+    for (const [query, staff] of [['',false],['?lang=en',false],['?lang=zh',false],['?test=1',false],['?lang=zh&test=1',true],['?lang=en&test=1',true]]) {
+      if (staff) env.ADMIN_LOGIN_MODE = 'team';
+      else delete env.ADMIN_LOGIN_MODE;
+      const page = await route(query, { headers: chineseBrowser });
+      const selected = new URLSearchParams(query).get('lang');
+      const demo = query.includes('test=1');
+      assert.ok(page.text.includes('<html lang="'+(selected==='zh'?'zh-CN':'en')+'"'));
+      assert.equal(page.text.includes('name="email"'), staff);
+      assert.equal(actionOf(page), '/auth/login'+query);
+      if (demo) assert.ok(page.text.includes('href="/admin?lang=en&amp;test=1"'));
+      let formPage=page;
+      if (staff) {
+        formPage=await submit(page,'staff-sales@example.test','incorrect-fixture');
+        assert.equal(formPage.response.status,401);
+        assert.equal(actionOf(formPage),actionOf(page));
+        assert.ok(formPage.text.includes('<html lang="'+(selected==='zh'?'zh-CN':'en')+'"'));
+      }
+      const signedIn=await submit(formPage,staff?'staff-sales@example.test':'',staff?staffPassword:env.ADMIN_PASSWORD);
+      const target=signedIn.response.headers.get('location');
+      assert.equal(signedIn.response.status,303);
+      assert.equal(target,'/admin'+query);
+      const sessionCookie=signedIn.response.headers.getSetCookie().find(value=>value.startsWith(SESSION_COOKIE+'=')).split(';')[0];
+      const authenticated = await route(target.slice('/admin'.length), {headers:{...chineseBrowser,cookie:sessionCookie}});
+      assert.equal(authenticated.response.status,200);
+      assert.ok(authenticated.text.includes('id="workspace-bootstrap"'));
+      const boot = JSON.parse(authenticated.text.match(/<script type="application\/json" id="workspace-bootstrap">([^<]+)<\/script>/)[1]);
+      assert.equal(boot.principal.role,staff?'sales':'owner');
+      const settings={query:new URL(target,'https://www.gyutron.test').searchParams.get('lang'),initial:boot.lang};
+      assert.equal(selectWorkspaceLanguage(settings),selected||'en');
+      assert.equal(selectWorkspaceLanguage({...settings,stored:'zh'}),selected||'zh');
+    }
+    assert.equal((await route('/login?test=1&lang=en')).response.headers.get('location'),'/admin?lang=en&test=1');
+  } finally {
+    if(previousMode===undefined)delete env.ADMIN_LOGIN_MODE;else env.ADMIN_LOGIN_MODE=previousMode;
+  }
 });
 await test('staff, disabled staff and unknown emails use explicit login results', async () => {
   assert.equal((await login('staff-sales@example.test', staffPassword)).response.status, 303);

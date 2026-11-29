@@ -16,7 +16,7 @@ import {
   workspaceCookie, clearWorkspaceCookie, sameOrigin, checkCsrf, allowLoginAttempt, verifyStaffPassword,
 } from '../platform/security/workspace-auth.mjs';
 import { timingSafeEqual } from '../platform/security/hash.mjs';
-import { normalizeWorkspaceLanguage } from '../admin/locale-policy.mjs';
+import { normalizeWorkspaceLanguage, workspaceEntryQuery } from '../admin/locale-policy.mjs';
 
 const BUILD = '2026.11.29.8';
 const LOGIN_COOKIE = 'gy_workspace_login';
@@ -47,7 +47,7 @@ function fail(status, code, message) { return workspaceJson({ error: { code, mes
 function langOf(url) { return normalizeWorkspaceLanguage(url.searchParams.get('lang')); }
 function loginPage(env, url, secure, error = '', status = 200) {
   const token = randomToken();
-  return html(renderAdminLogin({ error, lang: langOf(url), csrfToken: token, configured: adminConfigured(env), teamLogin: env.ADMIN_LOGIN_MODE === 'team' }), status,
+  return html(renderAdminLogin({ error, lang: url.searchParams.get('lang'), testMode: url.searchParams.get('test') === '1', csrfToken: token, configured: adminConfigured(env), teamLogin: env.ADMIN_LOGIN_MODE === 'team' }), status,
     [`${LOGIN_COOKIE}=${token}; Path=/admin; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Strict; Max-Age=900`]);
 }
 async function boundedText(request, limit = 8192) {
@@ -81,6 +81,8 @@ async function login(request, env, url, secure) {
   const text = await boundedText(request);
   if (text === null) return fail(413, 'PAYLOAD_TOO_LARGE', 'This sign-in request is too large.');
   const form = new URLSearchParams(text), csrf = cookieValue(request, LOGIN_COOKIE);
+  // Older forms carried their explicit language in a hidden field.
+  if (!url.searchParams.has('lang') && form.get('lang')) url.searchParams.set('lang', normalizeWorkspaceLanguage(form.get('lang')));
   if (!csrf || !/^[a-f0-9]{64}$/.test(csrf) || !(await timingSafeEqual(csrf, form.get('csrf_token') || ''))) {
     return loginPage(env, url, secure, 'The sign-in form expired. Please try again.', 403);
   }
@@ -107,8 +109,7 @@ async function login(request, env, url, secure) {
   const operations = [loginAudit(env.DB, principal, true)];
   if (user) operations.push(env.DB.prepare('UPDATE admin_users SET last_login_at = ? WHERE id = ?').bind(new Date().toISOString(), user.id));
   await env.DB.batch(operations);
-  const lang = normalizeWorkspaceLanguage(form.get('lang'));
-  return redirect(`/admin${lang !== 'en' ? `?lang=${lang}` : ''}`, [workspaceCookie(session.token, secure),
+  return redirect('/admin' + workspaceEntryQuery(url.searchParams.get('lang'), url.searchParams.get('test') === '1'), [workspaceCookie(session.token, secure),
     `${LOGIN_COOKIE}=; Path=/admin; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Strict; Max-Age=0`]);
 }
 async function route(request, env, ctx, url) {
@@ -119,7 +120,7 @@ async function route(request, env, ctx, url) {
   }
   if (path === '/admin/auth/login' || path === '/admin/login') {
     if (request.method === 'POST') return login(request, env, url, secure);
-    if (READ.has(request.method)) return redirect(`/admin${langOf(url) === 'en' ? '' : `?lang=${langOf(url)}`}`);
+    if (READ.has(request.method)) return redirect('/admin' + workspaceEntryQuery(url.searchParams.get('lang'), url.searchParams.get('test') === '1'));
     return fail(405, 'METHOD_NOT_ALLOWED', 'Use the sign-in form.');
   }
   const principal = await getWorkspacePrincipal(request, env, env.DB);

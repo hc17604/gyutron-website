@@ -1,7 +1,7 @@
 import { SAAS_STYLES } from './saas-styles.mjs';
 import { LAYOUT_CLIENT } from './layout-client.mjs';
 import { renderAdminIcon } from './icons.mjs';
-import { normalizeWorkspaceLanguage } from './locale-policy.mjs';
+import { normalizeWorkspaceLanguage, workspaceEntryQuery } from './locale-policy.mjs';
 import { ADMIN_STYLES } from './styles.mjs';
 import { ADMIN_CLIENT } from './client.mjs';
 import { CATALOG_CLIENT } from './catalog-client.mjs';
@@ -81,15 +81,16 @@ export function renderAdminWorkspace({ principal = {}, lang = 'en', csrfToken = 
 <script type="application/json" id="workspace-bootstrap">${json({ principal, lang, csrfToken, workspaceName })}</script><script src="/admin/assets/workspace.js" defer></script><script src="/admin/assets/layout.js" defer></script></body></html>`;
 }
 
-export function renderAdminLogin({ error = '', csrfToken = '', lang = 'en', configured = true, teamLogin = false } = {}) {
+export function renderAdminLogin({ error = '', csrfToken = '', lang = null, testMode = false, configured = true, teamLogin = false } = {}) {
+  const submitQuery = workspaceEntryQuery(lang, testMode);
   lang = normalizeWorkspaceLanguage(lang);
   const copy = LOGIN_COPY[lang];
   const errors = LOGIN_ERRORS[lang];
   const normalizedError = String(error).toLowerCase();
   const errorKey = normalizedError.includes('incorrect') ? 'incorrect' : normalizedError.includes('expired') ? 'expired' : normalizedError.includes('too many') ? 'throttled' : normalizedError.includes('not configured') ? 'unavailable' : 'failed';
   const localizedError = error ? errors[errorKey] : '';
-  return `${head(copy.title, lang)}<body class="login-body"><nav class="login-language" aria-label="Language"><a href="/admin?lang=en"${lang==='en'?' aria-current="page"':''}>English</a><a href="/admin?lang=zh"${lang==='zh'?' aria-current="page"':''}>中文</a></nav><main class="login-layout">
+  return `${head(copy.title, lang)}<body class="login-body"><nav class="login-language" aria-label="Language"><a href="/admin${esc(workspaceEntryQuery('en',testMode))}"${lang==='en'?' aria-current="page"':''}>English</a><a href="/admin${esc(workspaceEntryQuery('zh',testMode))}"${lang==='zh'?' aria-current="page"':''}>中文</a></nav><main class="login-layout">
 <section class="login-brand-panel" aria-label="GYUTRON"><a href="/"><img src="/gyutron-logo-purple.png" width="1550" height="260" alt="GYUTRON"></a><div class="login-brand-copy"><p class="eyebrow">GYUTRON WORKSPACE</p><h1>${copy.slogan}</h1><p>${esc(copy.description)}</p><div class="login-system-lines" aria-hidden="true"><span></span><span></span><span></span></div></div><div class="login-brand-footer"><span>AUTOMATION · VISION · INNOVATION</span><span>01 / OPERATIONS</span></div></section>
-<section class="login-form-panel"><div class="login-form-container"><a href="/" class="login-wordmark" aria-label="GYUTRON"><img src="/gyutron-logo-purple.png" width="1550" height="260" alt="GYUTRON"></a><p class="eyebrow">${esc(copy.access)}</p><h2>${esc(copy.title)}</h2><p class="login-intro">${esc(teamLogin === true ? copy.teamIntro : copy.intro)}</p>${localizedError ? `<div class="error-banner" role="alert">${esc(localizedError)}</div>` : ''}${!configured && !error ? `<div class="error-banner" role="alert">${esc(copy.notConfigured)}</div>` : ''}<form method="post" action="/admin/auth/login?lang=${esc(lang)}" class="login-form"><input type="hidden" name="csrf_token" value="${esc(csrfToken)}"><input type="hidden" name="lang" value="${esc(lang)}">${teamLogin === true ? `<label>${esc(copy.workEmail)}<input name="email" aria-label="${esc(copy.workEmail)}" type="email" autocomplete="username" placeholder="you@company.com"><small>${esc(copy.ownerEmailHint)}</small></label>` : ''}<label>${esc(copy.password)}<input name="password" aria-label="${esc(copy.password)}" type="password" autocomplete="current-password" required autofocus></label><button class="button button-primary login-submit" type="submit"${!configured ? ' disabled' : ''}>${esc(copy.button)}<span aria-hidden="true">→</span></button></form><a class="login-back" href="/">← ${esc(copy.back)}</a></div><div class="login-legal">GYUTRON <span>© ${new Date().getUTCFullYear()}</span></div></section>
+<section class="login-form-panel"><div class="login-form-container"><a href="/" class="login-wordmark" aria-label="GYUTRON"><img src="/gyutron-logo-purple.png" width="1550" height="260" alt="GYUTRON"></a><p class="eyebrow">${esc(copy.access)}</p><h2>${esc(copy.title)}</h2><p class="login-intro">${esc(teamLogin === true ? copy.teamIntro : copy.intro)}</p>${localizedError ? `<div class="error-banner" role="alert">${esc(localizedError)}</div>` : ''}${!configured && !error ? `<div class="error-banner" role="alert">${esc(copy.notConfigured)}</div>` : ''}<form method="post" action="/admin/auth/login${esc(submitQuery)}" class="login-form"><input type="hidden" name="csrf_token" value="${esc(csrfToken)}">${teamLogin === true ? `<label>${esc(copy.workEmail)}<input name="email" aria-label="${esc(copy.workEmail)}" type="email" autocomplete="username" placeholder="you@company.com"><small>${esc(copy.ownerEmailHint)}</small></label>` : ''}<label>${esc(copy.password)}<input name="password" aria-label="${esc(copy.password)}" type="password" autocomplete="current-password" required autofocus></label><button class="button button-primary login-submit" type="submit"${!configured ? ' disabled' : ''}>${esc(copy.button)}<span aria-hidden="true">→</span></button></form><a class="login-back" href="/">← ${esc(copy.back)}</a></div><div class="login-legal">GYUTRON <span>© ${new Date().getUTCFullYear()}</span></div></section>
 </main></body></html>`;
 }

@@ -6,6 +6,13 @@ export function normalizeWorkspaceLanguage(value) {
   return value === 'zh' ? 'zh' : 'en';
 }
 
+export function workspaceEntryQuery(language, testMode = false) {
+  const query = new URLSearchParams();
+  if (language !== null && language !== undefined) query.set('lang', normalizeWorkspaceLanguage(language));
+  if (testMode) query.set('test', '1');
+  return query.size ? '?' + query.toString() : '';
+}
+
 export function selectWorkspaceLanguage({ query, stored, initial } = {}) {
   if (query !== null && query !== undefined) return normalizeWorkspaceLanguage(query);
   if (stored !== null && stored !== undefined) return normalizeWorkspaceLanguage(stored);
