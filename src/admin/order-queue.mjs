@@ -1,6 +1,6 @@
 // Browser source is emitted verbatim, including when the Worker bundle is minified.
 export const ORDER_QUEUE_CLIENT = String.raw`
-function createOrderQueue({text, esc, icon, money, date, href, dateShortcuts,fieldLabel,statusName}) {
+function createOrderQueue({text, esc, icon, money, date, href, dateShortcuts,fieldLabel,statusName,countryLabel=value=>esc(value||'—'),countryChoices=(values,selected)=>[...new Set([...values,...(selected?[selected]:[])])].map(value=>[value,value])}) {
   const filters = ['q', 'source_id', 'currency', 'country', 'from', 'to', 'fulfillment_status'];
   const stages = [
     ['all','All orders','全部订单'],
@@ -64,7 +64,7 @@ function createOrderQueue({text, esc, icon, money, date, href, dateShortcuts,fie
     const formatted=money(amount,row.currency);
     return esc(formatted)+(formatted.includes(row.currency)?'':' <small>'+esc(row.currency)+'</small>');
   }
-  function toolbar(p,sources) {
+  function toolbar(p,sources,countries) {
     const active=stage(p);
     const tabs='<nav class="order-stages" aria-label="'+esc(title(p))+'">'+stageOptions(p).map(([id,en,zh])=>'<a href="'+esc(href(scope(p,{stage:id==='all'?null:id,page:null,order_id:null,fulfillment_status:null})))+'" '+(active===id?'aria-current="page"':'')+'>'+esc(text(en,zh))+'</a>').join('')+'</nav>';
     const input=(name,type,label,extra='')=>'<label><span>'+esc(label)+'</span><input name="'+name+'" type="'+type+'" value="'+esc(p.get(name)||'')+'" '+extra+'></label>';
@@ -73,7 +73,7 @@ function createOrderQueue({text, esc, icon, money, date, href, dateShortcuts,fie
     return tabs+'<form class="order-filters" data-analytics-form="orders">'+
       input('q','search',text('Order number or buyer email','订单号或买家邮箱'),'maxlength="200"')+
       select('source_id',text('Source','来源'),text('All sources','全部来源'),sources.map(s=>[s.id||s.public_id,s.name]))+
-      input('country','search',text('Country / region','国家或地区'),'maxlength="100"')+
+      select('country',text('Country / region','国家或地区'),text('All countries and regions','所有国家和地区'),countryChoices(countries,p.get('country')))+
       '<details class="order-more" '+(['from','to','currency','fulfillment_status'].some(k=>p.has(k))?'open':'')+'><summary>'+esc(text('More filters','更多筛选'))+'</summary><div class="order-advanced">'+
       select('currency',text('Currency','币种'),text('All currencies','全部币种'),currencies.map(c=>[c,c]))+
       (!delivery(p)||active==='all'?select('fulfillment_status',text('Fulfillment','履约状态'),text('Any status','全部状态'),['unfulfilled','partial','fulfilled'].map(k=>[k,word(k)])):'')+
@@ -88,24 +88,22 @@ function createOrderQueue({text, esc, icon, money, date, href, dateShortcuts,fie
     const n=pageOf(p), total=Number(response.meta?.total||0), size=Number(response.meta?.limit||15), last=Math.max(1,Math.ceil(total/size));
     const rows=response.data||[];
     const commonHeaders=[text('Order','订单'),text('Buyer','买家'),text('Product','商品')];
-    const list=table([...commonHeaders,delivery(p)?text('Country / region','国家或地区'):text('Order total','订单金额'),text('Order status','订单状态'),text('Fulfillment','履约状态'),text('Placed','下单时间')],rows.map(r=>[
+    const list=table([...commonHeaders,text('Country / region','国家或地区'),...(delivery(p)?[]:[text('Order total','订单金额')]),text('Order status','订单状态'),text('Fulfillment','履约状态'),text('Placed','下单时间')],rows.map(r=>[
       link(p,{order_id:r.id},esc(r.order_number||r.external_id||r.id),'order-record')+'<small>'+esc(sourceName(r,sources))+'</small>',
-      esc(r.customer_email||r.customer_external_id||'—')+(!delivery(p)&&r.country?'<small>'+esc(r.country)+'</small>':''),esc(r.product_label||'—'),delivery(p)?esc(r.country||'—'):currency(r,'total_minor'),tag(r.status),tag(r.fulfillment_status),esc(date(r.source_created_at,true)),
+      esc(r.customer_email||r.customer_external_id||'—'),esc(r.product_label||'—'),countryLabel(r.country),...(delivery(p)?[]:[currency(r,'total_minor')]),tag(r.status),tag(r.fulfillment_status),esc(date(r.source_created_at,true)),
     ]));
     const nav='<nav class="order-pagination" aria-label="'+esc(text('Order pages','订单分页'))+'">'+
       (n>1?link(p,{page:Math.min(last,n-1)},'‹ '+esc(text('Previous','上一页'))):'')+
       '<span>'+esc(text('Page','页码'))+' '+n+' / '+last+'</span>'+
       (n<last?link(p,{page:n+1},esc(text('Next','下一页'))+' ›'):'')+'</nav>';
-    return shell(p,toolbar(p,sources)+'<header class="order-results"><strong>'+esc(delivery(p)?text('Fulfillment records','履约记录'):text('Orders','订单'))+'</strong><span>'+esc(text(total+' results','共 '+total+' 笔'))+'</span></header>'+
+    return shell(p,toolbar(p,sources,response.meta?.country_options||[])+'<header class="order-results"><strong>'+esc(delivery(p)?text('Fulfillment records','履约记录'):text('Orders','订单'))+'</strong><span>'+esc(text(total+' results','共 '+total+' 笔'))+'</span></header>'+
       (rows.length?list:'<div class="order-empty">'+icon('inbox')+'<strong>'+esc(text('No matching orders','暂无匹配订单'))+'</strong></div>')+nav);
   }
   function detail(p,sources,r) {
     const block=(title,content)=>'<section class="order-detail-section"><h3>'+esc(title)+'</h3>'+content+'</section>';
     const summary=[[text('Order total','订单金额'),currency(r,'total_minor')],[text('Order status','订单状态'),tag(r.status)],[text('Fulfillment','履约状态'),tag(r.fulfillment_status)],[text('Buyer','买家'),esc(r.customer_email||r.customer_external_id||'—')],[text('Source','来源'),esc(sourceName(r,sources))],[text('Placed','下单时间'),esc(date(r.source_created_at,true))]];
-    if(delivery(p)){
-      if(r.country) summary.push([text('Country / region','国家或地区'),esc(r.country)]);
-      if(r.fulfilled_at) summary.push([text('Fulfilled at','履约完成时间'),esc(date(r.fulfilled_at,true))]);
-    }
+    summary.push([text('Country / region','国家或地区'),countryLabel(r.country)]);
+    if(delivery(p)&&r.fulfilled_at)summary.push([text('Fulfilled at','履约完成时间'),esc(date(r.fulfilled_at,true))]);
     const items=r.items||[], payments=r.payments||[];
     return shell(p,link(p,{order_id:null},'‹ '+esc(delivery(p)?text('Back to fulfillment queue','返回履约队列'):text('Back to orders','返回订单列表')),'order-back')+'<h2>'+esc(r.order_number||r.external_id||r.id)+'</h2><dl class="order-summary">'+summary.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'+
       block(text('Line items','订单商品'),items.length?table([text('Product','商品'),text('SKU','货号'),text('Quantity','数量'),text('Unit price','单价'),text('Line total','小计')],items.map(i=>[esc(i.title||i.external_id),esc(i.sku||'—'),esc(String(i.quantity)),currency(i,'unit_price_minor'),currency(i,'line_total_minor')])):'<p>'+esc(text('No line items recorded.','暂无商品明细。'))+'</p>')+

@@ -381,6 +381,10 @@ await test('All orders queues use the imported source, independent payment and f
   const ids=rows=>rows.map(row=>row.id);
   assert.equal((await list({})).length,4);
   assert.deepEqual(ids(await list({country:'jp'})),['ORDER-B1']);
+  const countryScope=await h.api('records?entity=orders&order_queue=1&country=de&source_id=source-a&limit=1');
+  assert.deepEqual(ids(ok(countryScope)),['ORDER-A2']);
+  assert.deepEqual(countryScope.value.meta.country_options,['DE','US']);
+  assert.equal(countryScope.value.meta.total,1);
   assert.equal((await list({q:'SYN-A2'}))[0].product_label,'Synthetic CAM-B');
   assert.deepEqual(ids(await list({status:'pending'})),['ORDER-A3']);
   assert.deepEqual(ids(await list({metric:'paid'})),['ORDER-A2','ORDER-B1','ORDER-A1']);

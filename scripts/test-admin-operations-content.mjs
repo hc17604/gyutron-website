@@ -72,8 +72,23 @@ try{
  await test('report titles are the only per-record detail links and open the exact existing controller route without changing saved scope',async()=>{
   for(const lang of ['en','zh'])for(const testMode of [false,true]){
    const h=await harness({lang,testMode});await h.load();const reportsBefore=structuredClone(h.reports),anchors=[...h.page.innerHTML.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([,source,html])=>({attributes:attrs(source),label:text(html)})).filter(row=>row.attributes.class?.includes('operations-record-name'));
-   assert.equal(anchors.length,h.reports.length);for(const row of h.reports){const anchor=anchors.find(anchor=>anchor.label===row.title);assert.ok(anchor);const route=new URLSearchParams(anchor.attributes.href.split('?')[1]);assert.equal(anchor.attributes.href.split('?')[0],'#reports');assert.equal(route.get('id'),row.id);assert.equal([...h.page.innerHTML.matchAll(/href="([^"]*)"/g)].filter(([,href])=>decode(href)===anchor.attributes.href).length,1);}
-   const row=h.reports.at(-1),anchor=anchors.find(anchor=>anchor.label===row.title);await h.load(anchor.attributes.href.split('?')[1]);assert.ok(h.calls.some(call=>call.path==='operations/reports/'+encodeURIComponent(row.id)));assert.ok(h.page.innerHTML.includes(esc(row.id)));assert.ok(h.page.innerHTML.includes(esc(row.filters.from)));assert.ok(h.page.innerHTML.includes(esc(row.filters.to)));assert.deepEqual(h.reports,reportsBefore);assert.ok(h.calls.every(call=>call.method==='GET'));
+   const reportAnchor=row=>anchors.find(anchor=>new URLSearchParams(anchor.attributes.href.split('?')[1]).get('id')===row.id);
+   assert.equal(anchors.length,h.reports.length);for(const row of h.reports){const anchor=reportAnchor(row);assert.ok(anchor);const expected=testMode?[lang==='zh'?'演示经营简报':'Demo operations briefing',lang==='zh'?{daily:'日报',weekly:'周报',opportunities:'机会报告'}[row.type]:row.type,row.filters.to].join(' · '):row.title;assert.equal(anchor.label,expected);const route=new URLSearchParams(anchor.attributes.href.split('?')[1]);assert.equal(anchor.attributes.href.split('?')[0],'#reports');assert.equal(route.get('id'),row.id);assert.equal([...h.page.innerHTML.matchAll(/href="([^"]*)"/g)].filter(([,href])=>decode(href)===anchor.attributes.href).length,1);}
+   const row=h.reports.at(-1),anchor=reportAnchor(row);await h.load(anchor.attributes.href.split('?')[1]);assert.ok(h.calls.some(call=>call.path==='operations/reports/'+encodeURIComponent(row.id)));assert.ok(h.page.innerHTML.includes(esc(row.id)));assert.ok(h.page.innerHTML.includes(esc(row.filters.from)));assert.ok(h.page.innerHTML.includes(esc(row.filters.to)));assert.deepEqual(h.reports,reportsBefore);assert.ok(h.calls.every(call=>call.method==='GET'));
+  }
+ });
+ await test('a saved weekly briefing displays the interface language while preserving its original language, amounts and text',async()=>{
+  for(const lang of ['en','zh']){
+   const h=await harness({lang,testMode:true});
+   const report=h.reports.find(row=>row.type==='weekly'&&row.language!==lang),snapshot=structuredClone(report);
+   await h.load('id='+encodeURIComponent(report.id));
+   const zh=lang==='zh',body=text(h.page.innerHTML);
+   assert.ok(body.includes(zh?'期间概览':'Period overview'));
+   assert.ok(body.includes((zh?'订单：':'Orders: ')+report.summary.counts.orders));
+   assert.ok(body.includes(zh?'建议行动':'Recommended actions'));
+   assert.ok(body.includes(zh?'此报告仅使用本地虚构数据':'Synthetic local records only.'));
+   assert.ok(!body.includes(zh?'Recommended actions':'建议行动'));
+   assert.deepEqual(report,snapshot);
   }
  });
  await test('the second automation name edits that exact record and kind through the delegated existing action with no duplicate Edit control',async()=>{

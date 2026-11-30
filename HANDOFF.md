@@ -1,5 +1,16 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-11-30 (Codex) — T-005 Part A, admin follow-up.**
+> Scope: shared country labels/selection in orders, fulfillment and customer records;
+> workspace-language rendering for known saved reports and synthetic workspace labels.
+> Authoritative paths: `src/admin/`, `src/platform/operations/analytics.mjs`,
+> and `scripts/test-admin-operations-content.mjs`. Applies to EN/ZH admin.
+> Verification: local Test mode, country choice and retained saved-report regression checks.
+> Deploy: local `accio/t001-defect-cleanup` only. Old local listeners 8793–8795 stopped.
+> Limits: custom report markdown stays with its authoring language.
+> Rollback: revert this commit locally.
+> Next: branch `accio/t005-customers` from this commit for the customer module.
+
 > **2026-11-30 (Codex) — Accio T-001 local admin defect cleanup.**
 > Scope: EN/ZH admin status and CSV headings, order/fulfillment and mobile Activity filters,
 > plus chart inspection across Overview, Data Adviser and report trends.
