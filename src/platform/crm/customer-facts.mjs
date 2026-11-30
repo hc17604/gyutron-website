@@ -37,8 +37,12 @@ const LAST_UPDATE = `MAX(r.updated_at,
   COALESCE((SELECT MAX(p.updated_at) FROM crm_opportunities p WHERE p.customer_id = r.public_id AND p.archived_at IS NULL), ''),
   COALESCE((SELECT MAX(o.updated_at) FROM ops_commerce_orders o WHERE ${ORDER_LINK}), '')
 )`;
+const LAST_CLAIM = `COALESCE(r.pool_claimed_at, (
+  SELECT MAX(a.created_at) FROM crm_audit a
+  WHERE a.entity_type = 'customers' AND a.entity_id = r.public_id AND a.action = 'pool_claimed'
+), '')`;
 const CHURN = `(r.archived_at IS NULL AND r.in_pool = 0 AND r.status = 'active'
-  AND COALESCE(followup.occurred_at, '') < strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days'))`;
+  AND MAX(COALESCE(followup.occurred_at, r.created_at), ${LAST_CLAIM}) <= strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 days'))`;
 export const CUSTOMER_COLUMNS_SQL = `, COALESCE(followup.type, '') AS last_followup_type,
   COALESCE(followup.subject, '') AS last_followup_summary, followup.occurred_at AS last_followup_at,
   ${LAST_UPDATE} AS last_updated_at, ${LAST_SALE} AS last_sale_at, ${CHURN} AS churn,

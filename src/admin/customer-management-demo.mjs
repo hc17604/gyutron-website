@@ -12,6 +12,7 @@ function createCustomerManagementDemo({getDb,now,instant,ago,businessDay,validBu
   const db=getDb(),groupNames=[['Distribution partners','分销合作伙伴'],['Pilot accounts','试点客户'],['Strategic accounts','重点客户'],['Application reviews','应用评估']];
   db.customerGroups=groupNames.map(([en,zh],index)=>({...base('DEMO-GROUP-'+(index+1),28),label:[en,zh],name:text(en,zh)}));
   db.customerGroupMembers=new Map(db.customerGroups.map(group=>[group.id,new Set()]));
+  db.customerPoolClaims=new Map();
   for(const [index,row] of db.customers.entries()){
    const inPool=index>=43;
    Object.assign(row,defaults,{
@@ -22,13 +23,14 @@ function createCustomerManagementDemo({getDb,now,instant,ago,businessDay,validBu
     customer_source:['Website','Trade fair','Distributor referral','Direct outreach'][Math.floor(index/3)%4],
     in_pool:Number(inPool),pool_entered_at:inPool?ago(index%9):null,
    });
+   if([38,39,41].includes(index))row.archived_at=ago(5+index%3);
    const group=db.customerGroups[index%groupNames.length];
    db.customerGroupMembers.get(group.id).add(row.public_id);
    if(index%6===0)db.customerGroupMembers.get(db.customerGroups[(index+1)%groupNames.length].id).add(row.public_id);
   }
  }
  function writes(input){
-  for(const field of ['in_pool','pool_entered_at'])if(Object.hasOwn(input,field))fail(422,'VALIDATION_ERROR','Use the public pool operation.','请使用公海操作。');
+  for(const field of ['in_pool','pool_entered_at','pool_claimed_at'])if(Object.hasOwn(input,field))fail(422,'VALIDATION_ERROR','Use the public pool operation.','请使用公海操作。');
   for(const [field,values] of [['customer_stage',stages],['annual_purchase_band',bands],['purchase_intent',[0,1,2,3]]]){
    if(Object.hasOwn(input,field)&&!values.includes(input[field]))fail(422,'VALIDATION_ERROR','Select a supported customer value.','请选择支持的客户选项。',{[field]:text('Invalid choice.','选项无效。')});
   }
@@ -57,7 +59,10 @@ function createCustomerManagementDemo({getDb,now,instant,ago,businessDay,validBu
   const orders=matchingOrders(row);
   const salesDates=sales(row,orders);
   const relatedDates=[...db.tasks,...db.opportunities].filter(r=>r.customer_id===id&&!r.archived_at).map(r=>r.updated_at);
-  const churn=row.status==='active'&&!row.in_pool&&!row.archived_at&&(!latest||Date.parse(latest.occurred_at)<Number(now())-30*day);
+  const followupStart=Date.parse(latest?.occurred_at||row.created_at);
+  const claimStart=Date.parse(db.customerPoolClaims.get(id));
+  const churnStart=Math.max(followupStart,Number.isFinite(claimStart)?claimStart:followupStart);
+  const churn=row.status==='active'&&!row.in_pool&&!row.archived_at&&churnStart<=Number(now())-30*day;
   return {...defaults,...row,
    last_followup_type:latest?.type||'',last_followup_summary:latest?.subject||'',last_followup_at:latest?.occurred_at||null,
    last_updated_at:[row.updated_at,...activities.map(a=>a.created_at),...relatedDates,...orders.map(order=>order.updated_at)].filter(Boolean).sort(dateOrder)[0]||null,
@@ -120,10 +125,14 @@ function createCustomerManagementDemo({getDb,now,instant,ago,businessDay,validBu
   return batch(input,action,['return','claim'],row=>{
    if(Boolean(row.in_pool)===(action==='return'))fail(409,'POOL_CONFLICT','This customer’s public pool status changed. Reload before retrying.','此客户的公海状态已变更，请刷新后重试。');
    row.in_pool=Number(action==='return');
-   row.pool_entered_at=row.in_pool?instant():null;
-   if(!row.in_pool)row.owner_id='owner';
+   const time=instant();
+   row.pool_entered_at=row.in_pool?time:null;
+   if(!row.in_pool){
+    row.owner_id='owner';
+    getDb().customerPoolClaims.set(row.public_id,time);
+   }
    row.version++;
-   row.updated_at=instant();
+   row.updated_at=time;
    audit(action==='return'?'customer.pool_returned':'customer.pool_claimed','customers',row);
    return enrich(row);
   });

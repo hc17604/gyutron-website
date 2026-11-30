@@ -128,11 +128,11 @@ export async function changeCustomerPool(db, input, principal) {
     const time=new Date().toISOString();
     const [result]=await db.batch([
       db.prepare(`UPDATE crm_customers
-        SET in_pool=?,pool_entered_at=?,owner_id=COALESCE(?,owner_id),updated_at=?,version=version+1
+        SET in_pool=?,pool_entered_at=?,pool_claimed_at=COALESCE(?,pool_claimed_at),owner_id=COALESCE(?,owner_id),updated_at=?,version=version+1
         WHERE public_id=? AND version=? AND archived_at IS NULL AND in_pool=?
         ${onlyOwned?'AND owner_id=?':''}
         ${claim&&principal.id!=='owner'?'AND EXISTS (SELECT 1 FROM admin_users WHERE id=? AND active=1)':''}`)
-        .bind(claim?0:1,claim?null:time,claim?principal.id:null,time,row.id,row.version,claim?1:0,
+        .bind(claim?0:1,claim?null:time,claim?time:null,claim?principal.id:null,time,row.id,row.version,claim?1:0,
           ...(onlyOwned || claim&&principal.id!=='owner'?[principal.id]:[])),
       auditStatement(db,principal,claim?'pool_claimed':'pool_returned','customers',row.id,
         claim?'Claimed customer from the pool':'Returned customer to the pool',{previous_version:row.version},{conditional:true}),

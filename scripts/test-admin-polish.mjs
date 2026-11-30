@@ -53,6 +53,7 @@ await test('customer fields persist independently of status and advanced filters
   }
   const filters={status:'active',customer_stage:'inquiry',purchase_intent:0,annual_purchase_band:'10k_50k',industry:'Automation',
    owner_id:'owner',country:'JP',purchase_category:'Sensors',customer_source:'Website',followup_type:'none',churn:'true',no_sale_days:'never'};
+  h.sqlite.prepare("UPDATE crm_customers SET created_at=strftime('%Y-%m-%dT%H:%M:%fZ','now','-31 days') WHERE public_id=?").run(customer.public_id);
   const visible=ok(await h.api('customers?'+query({...filters,with_contacts:'true',limit:1})));
   assert.equal(visible.meta.total,1);
   assert.equal(visible.data[0].public_id,customer.public_id);
@@ -72,6 +73,31 @@ await test('customer fields persist independently of status and advanced filters
   }
   const view=ok(await workspaceCall(h,'views',{method:'POST',body:{name:'Recent inquiries',resource:'customers',config:{columns:['name','customer_stage','last_updated_at','purchase_intent'],filters:{last_updated_from:'2026-11-01',purchase_intent:0},sort:'last_updated_at'}}}),201);
   assert.equal(view.data.config.filters.purchase_intent,0);
+ }finally{h.close();}
+});
+await test('churn uses follow-up or creation age and restarts at the latest pool claim',async()=>{
+ const h=harness(),ago=days=>new Date(Date.now()-days*86400000).toISOString();
+ try{
+  const fresh=ok(await h.api('customers',{method:'POST',body:{name:'New and unfollowed',status:'active'}}),201).data;
+  for(const [id,days] of [['AGED-NONE',31],['AGED-ACTIVITY',60],['RECENT-ACTIVITY',60],['LEGACY-CLAIM',60]])h.insert('crm_customers',{
+   public_id:id,name:id,owner_id:'owner',status:'active',created_at:ago(days),updated_at:ago(days),
+  });
+  for(const [suffix,customer_id,days] of [['OLD','AGED-ACTIVITY',31],['RECENT','RECENT-ACTIVITY',5],['LEGACY','LEGACY-CLAIM',31]])h.insert('crm_activities',{
+   public_id:'ACT-'+suffix,customer_id,type:'call',subject:'Follow-up',actor_id:'owner',actor_name:'Owner',occurred_at:ago(days),created_at:ago(days),
+  });
+  h.insert('crm_audit',{public_id:'AUD-OLD-CLAIM',actor_id:'owner',actor_name:'Owner',actor_role:'owner',action:'pool_claimed',
+   entity_type:'customers',entity_id:'LEGACY-CLAIM',summary:'Claimed before migration',created_at:ago(5)});
+  const read=async id=>ok(await h.api('customers/'+id)).data;
+  assert.deepEqual(await Promise.all([fresh.public_id,'AGED-NONE','AGED-ACTIVITY','RECENT-ACTIVITY','LEGACY-CLAIM'].map(async id=>(await read(id)).churn)),[0,1,1,0,0]);
+  const warningIds=async()=>ok(await h.api('customers?churn=true')).data.map(row=>row.public_id).sort();
+  assert.deepEqual(await warningIds(),['AGED-ACTIVITY','AGED-NONE']);
+  const claim=async(action,version)=>ok(await workspaceCall(h,'customer-pool',{method:'POST',body:{action,records:[{id:'AGED-NONE',version}]}})).data[0];
+  assert.equal((await claim('return',1)).ok,true);
+  assert.equal((await claim('claim',2)).ok,true);
+  assert.ok(h.sqlite.prepare("SELECT pool_claimed_at FROM crm_customers WHERE public_id='AGED-NONE'").get().pool_claimed_at);
+  assert.equal((await read('AGED-NONE')).churn,0);
+  assert.deepEqual(await warningIds(),['AGED-ACTIVITY']);
+  assert.equal(ok(await workspaceCall(h,'customer-overview')).data.churn_count,1);
  }finally{h.close();}
 });
 await test('customer group membership and pool transitions are scoped and versioned',async()=>{
@@ -212,6 +238,21 @@ await test('late form option failures cannot reopen a dismissed editor or overwr
 await test('actual emitted pipeline renders loaded versus complete filtered stage totals and labels incomplete metadata as this page only',async()=>{const h=harness();try{pipelineFixture(h);const packet=ok(await h.api('opportunities?limit=25'));for(const lang of ['en','zh']){const{core}=coreHarness(lang);core.state.tab='pipeline';const tree=parseMarkup(core.renderKanban(packet.data,packet.meta)),columns=tree.querySelectorAll('.kanban-column');assert.equal(columns.length,6);assert.equal(tree.querySelectorAll('.deal-card').length,25);for(const[index,column]of columns.entries())assert.equal(column.querySelector('.kanban-count').textContent,packet.data.filter(row=>row.stage===STAGES[index]).length+' / '+packet.meta.stage_counts[STAGES[index]]);const summary=parseMarkup(core.pipelineScopeSummary(packet.data,packet.meta));assert.ok(summary.textContent.includes('25'));assert.ok(summary.textContent.includes('57'));for(const invalid of [{...packet.meta,stage_counts:undefined},{...packet.meta,stage_counts:{...packet.meta.stage_counts,proposal:-1}},{...packet.meta,stage_counts:{...packet.meta.stage_counts,qualification:0}}]){assert.equal(core.hasStageTotals(packet.data,invalid),false);assert.ok(parseMarkup(core.pipelineScopeSummary(packet.data,invalid)).textContent.includes(lang==='zh'?'仅代表当前页':'this page only'));assert.ok(parseMarkup(core.renderKanban(packet.data,invalid)).querySelectorAll('.kanban-count').every(node=>!node.textContent.includes('/')));}const beyond=ok(await h.api('opportunities?limit=25&page=99'));assert.ok(parseMarkup(core.renderKanban(beyond.data,beyond.meta)).textContent.includes(core.t('pipelineNotOnPage')));}}finally{h.close();}});
 await test('actual emitted Activity default query uses the accepted split sort syntax without overriding an explicit user sort',()=>{for(const lang of ['en','zh']){const{core}=coreHarness(lang);core.state.tab='activity';core.state.params=new URLSearchParams('q=laser&record=ACT-X');const query=new URLSearchParams(core.listQuery());assert.equal(query.get('sort'),'occurred_at');assert.equal(query.get('dir'),'desc');assert.equal(query.get('q'),'laser');assert.equal(query.has('record'),false);core.state.params=new URLSearchParams('sort=created_at&dir=asc');const explicit=new URLSearchParams(core.listQuery());assert.equal(explicit.get('sort'),'created_at');assert.equal(explicit.get('dir'),'asc');}});
 
+await test('customer rows show a meaningful second line and keep the internal reference only on controls',()=>{
+ for(const lang of ['en','zh'])for(const scope of ['', 'pool=true','archived=true']){
+  const {core}=coreHarness(lang);core.state.tab='customers';core.state.params=new URLSearchParams(scope);
+  const customer={public_id:'CUS-20261130-3DCEEA515E2640929F48A54ABEF54AB7',name:'Customer subtitle fixture',owner_id:'owner',status:'active'};
+  for(const [fields,expected] of [[{website:'https://fixture.test',contact_name:'Casey',email:'casey@fixture.test'},'https://fixture.test'],[{primary_contact_name:'Primary Casey',contact_name:'Casey',email:'casey@fixture.test'},'Primary Casey'],[{email:'casey@fixture.test'},'casey@fixture.test'],[{},'']]){
+   const tree=parseMarkup(core.renderTable('customers',[{...customer,...fields}])),identity=tree.querySelector('.customer-account-text');
+   assert.equal(identity.querySelector('.cell-sub')?.textContent||'',expected);
+   assert.equal(identity.querySelector('[data-record=customers]').getAttribute('data-id'),customer.public_id);
+   assert.ok(!tree.textContent.includes(customer.public_id));
+  }
+  const related=parseMarkup(core.renderTable('pipeline',[{public_id:'OPP-001',title:'Related opportunity',customer_id:customer.public_id,stage:'qualification'}]));
+  assert.ok(!related.textContent.includes(customer.public_id));
+ }
+});
+
 await test('the former custom dashboard link keeps indicator scope on Overview while drill and import remain direct routes',()=>{
  const{core}=coreHarness();core.state.tab='overview';core.state.params=new URLSearchParams('work=quotes&metrics=pipeline');
  const hash=core.workspaceHash('analytics',new URLSearchParams('view=map&metrics=orders,ctr&mode=table&currency=USD&source_id=source-a'));
@@ -302,6 +343,12 @@ await test('customer workbench exposes its required columns and applies real ver
    h.rows[0].last_updated_at=new Date(asOf-3*86400000-1000).toISOString();
    h.rows[1].last_updated_at=new Date(asOf-21*86400000).toISOString();
    await h.load('status=active&customer_stage=inquiry&purchase_intent=0');
+   const warning=h.page.querySelector('[data-customer-churn]');
+   const rule=warning.getAttribute('title');
+   for(const reference of lang==='zh'?['满 30 天','最近一次跟进','创建','领取']:['30 full days','last follow-up','creation','claim date'])assert.ok(rule.includes(reference),reference);
+   assert.equal(h.page.textContent.includes(rule),false);
+   assert.equal(h.page.querySelector('th[data-customer-column=owner_id]').textContent,lang==='zh'?'负责人':'Owner');
+   const previousOwner=h.page.querySelector('td[data-customer-column=owner_id]').textContent;
    assert.deepEqual(h.page.querySelectorAll('thead th[data-customer-column]').filter(th=>!th.hidden).map(th=>th.dataset.customerColumn),['name','owner_id','customer_stage','last_followup_type','last_updated_at','purchase_intent']);
    assert.equal(h.page.querySelector('[data-customer-column=country]').hidden,true);
    assert.ok(h.page.querySelector('td[data-customer-column=last_followup_type]').textContent.includes('Follow-up note'));
@@ -322,19 +369,53 @@ await test('customer workbench exposes its required columns and applies real ver
    assert.deepEqual(updates.at(-1),{path:'customers/CRM-IDENTITY-1',method:'PATCH',body:{version:1,customer_stage:'won'}});
    const star=h.page.querySelector('[data-customer-inline=purchase_intent][data-rating=3]');await h.fire(star);
    assert.deepEqual(updates.at(-1),{path:'customers/CRM-IDENTITY-1',method:'PATCH',body:{version:1,purchase_intent:3}});
+   const writesBeforeConfirmation=updates.length;
+   h.rows[0].name='Named <em>customer</em>';
+   await h.fire(h.page.querySelector('[data-customer-return]'));
+   const prompt=h.tool.querySelector('.dialog-body p');
+   assert.ok(prompt.textContent.includes(h.rows[0].name));
+   assert.equal(prompt.querySelector('em'),null);
+   assert.match(prompt.textContent,lang==='zh'?/退回公海/:/Return .* to the pool/);
+   await h.fire(h.tool.querySelector('[data-crm-close]'));
+   assert.equal(updates.length,writesBeforeConfirmation);
    const selectPage=h.page.querySelector('[data-crm-select-page]');selectPage.checked=true;await h.fire(selectPage,'change');
    const keys=h.rows.map(row=>({id:row.public_id,version:row.version}));
    for(const action of ['group-add','group-remove','pool-return']){
     await h.fire(h.page.querySelector('[data-customer-bulk='+action+']'));
     assert.equal(h.tool.open,true);
+    if(action==='pool-return'){
+     const prompt=h.tool.querySelector('.dialog-body p').textContent;
+     assert.match(prompt,lang==='zh'?/2 位客户/:/\(2 selected\)/);
+     assert.equal(prompt.includes(h.rows[0].name),false);
+    }
     await h.fire(h.tool.querySelector('form'),'submit');
     const expected=action==='pool-return'?{path:'workspace/customer-pool',action:'return'}:{path:'workspace/customer-groups/CUSTOMER-GROUP/members',action:action.slice(6)};
     assert.deepEqual(updates.at(-1),{path:expected.path,method:'POST',body:{action:expected.action,records:keys}});
     await h.fire(h.tool.querySelector('[data-crm-close]'));
    }
-   await h.load('pool=true');await h.fire(h.page.querySelector('[data-customer-claim]'));
+   await h.load('pool=true');
+   assert.equal(h.page.querySelector('th[data-customer-column=owner_id]').textContent,lang==='zh'?'原负责人':'Previous owner');
+   assert.equal(h.page.querySelector('td[data-customer-column=owner_id]').textContent,previousOwner);
+   await h.fire(h.page.querySelector('[data-customer-claim]'));
    assert.deepEqual(updates.at(-1),{path:'workspace/customer-pool',method:'POST',body:{action:'claim',records:keys.slice(0,1)}});
   }finally{h.close();}
+ }
+});
+await test('the archived customer empty state uses its own bilingual message and preserves filtered recovery without a creation prompt',async()=>{
+ for(const lang of ['en','zh']){
+  const h=coreHarness(lang,{fetchResult:async()=>new Response(JSON.stringify({data:[],meta:{total:0,page:1,limit:25}}),{status:200})});
+  h.core.state.tab='customers';
+  h.core.state.params=new URLSearchParams('archived=true');
+  await h.core.loadPage();
+  const page=h.getNode('workspace-page');
+  assert.equal(page.querySelector('.empty-state h2').textContent,lang==='zh'?'暂无已归档客户。':'No archived customers.');
+  assert.equal(page.querySelector('.empty-state p').textContent,'');
+  assert.equal(page.querySelector('[data-create=customers]'),null);
+  h.core.state.params.set('q','Nothing here');
+  await h.core.loadPage();
+  assert.equal(page.querySelector('.empty-state h2').textContent,h.core.t('noResults'));
+  assert.ok(page.querySelector('.empty-state [data-clear-filters]'));
+  assert.equal(page.querySelector('[data-create=customers]'),null);
  }
 });
 await test('actual emitted CRM native checkbox labels activate exactly the intended record and update bulk selection without network writes',async()=>{for(const lang of ['en','zh'])for(const resource of ['customers','tasks']){const h=await crmListHarness({lang,resource,demo:true});try{await h.load();const labels=h.page.querySelectorAll('tbody .crm-select-target'),inputs=labels.map(label=>label.querySelector('input[type=checkbox]')),before=h.requests.length;assert.equal(labels.length,2);assert.ok(inputs[0].getAttribute('aria-label').includes(h.rows[0][resource==='customers'?'name':'title']));labels[0].click();assert.equal(inputs[0].checked,true);assert.equal(inputs[1].checked,false);assert.ok(h.page.querySelector('[data-crm-selection-count]').textContent.startsWith('1 '));const pageInput=h.page.querySelector('[data-crm-select-page]');pageInput.closest('label').click();assert.ok(inputs.every(input=>input.checked));assert.ok(h.page.querySelector('[data-crm-selection-count]').textContent.startsWith('2 '));labels[0].click();assert.equal(inputs[0].checked,false);assert.equal(inputs[1].checked,true);assert.equal(pageInput.indeterminate,true);assert.ok(h.page.querySelector('[data-crm-selection-count]').textContent.startsWith('1 '));assert.equal(h.requests.length,before);}finally{h.close();}}const viewer=await crmListHarness({role:'viewer'});try{await viewer.load();assert.equal(viewer.page.querySelector('.crm-select-target'),null);}finally{viewer.close();}});

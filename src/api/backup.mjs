@@ -98,9 +98,11 @@ export async function createBackupSnapshot(db, { exportedAt = new Date().toISOSt
   if (Object.values(counts).reduce((sum, value) => sum + value, 0) > MAX_BACKUP_ROWS) throw fail('BACKUP_ROW_LIMIT');
   const sequences = names.has('sqlite_sequence') ? (result[sequenceIndex].results || []).filter(row => tableNames.includes(row.name)) : [];
   const draftColumns=columnInfo[tableNames.indexOf('catalog_drafts')].results.map(column=>column.name);
+  const hasClaim=columnInfo[tableNames.indexOf('crm_customers')].results.some(column=>column.name==='pool_claimed_at');
   if(!hasPins&&(tables.d1_migrations||[]).some(row=>String(row.name).startsWith('0015_')))throw fail('BACKUP_SCHEMA_INCOMPLETE');
   if(!hasGroups&&(tables.d1_migrations||[]).some(row=>String(row.name).startsWith('0016_')))throw fail('BACKUP_SCHEMA_INCOMPLETE');
-  const baseline=hasGroups?'0016':hasPins?'0015':draftColumns.includes('media_ids')?'0014':draftColumns.includes('sales_unit')?'0013':'0012';
+  if(!hasClaim&&(tables.d1_migrations||[]).some(row=>String(row.name).startsWith('0017_')))throw fail('BACKUP_SCHEMA_INCOMPLETE');
+  const baseline=hasClaim?'0017':hasGroups?'0016':hasPins?'0015':draftColumns.includes('media_ids')?'0014':draftColumns.includes('sales_unit')?'0013':'0012';
   const snapshot = {
     manifest: {
       schema_version: hasPins?BACKUP_SCHEMA_VERSION:6, application_schema_baseline: 'operations-workspace-'+baseline,
@@ -213,7 +215,7 @@ function textParts(value){const parts=[];for(let start=0;start<value.length;){le
 /** Offline recovery helper. Output is for a NEW isolated DB, never an HTTP route. */
 export async function backupToSql(snapshot) {
   const manifest = snapshot?.manifest;
-  const formatTables = manifest?.schema_version === BACKUP_SCHEMA_VERSION && manifest.application_schema_baseline === 'operations-workspace-0016'
+  const formatTables = manifest?.schema_version === BACKUP_SCHEMA_VERSION && ['operations-workspace-0016','operations-workspace-0017'].includes(manifest.application_schema_baseline)
     ? BACKUP_TABLES : RESTORE_TABLES.get(manifest?.schema_version);
   if (!formatTables || !Array.isArray(snapshot.schema) || !snapshot.tables || typeof snapshot.tables !== 'object') throw fail('RESTORE_UNSUPPORTED_FORMAT');
   const restorePermitted = new Set([...formatTables, ...EXCLUDED_BACKUP_TABLES, ...optionalTables]);

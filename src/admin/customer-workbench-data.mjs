@@ -36,12 +36,17 @@ export const CUSTOMER_COPY = Object.freeze({
   customerGroups: ['Customer groups','客户分组'], customerArchived: ['Archived customers','已归档客户'],
   customerSearch: ['Company, website, or contact','公司、网站或联系人'],
   customerReturn: ['Return to pool','退回公海'], customerClaim: ['Claim','领取'],
+  customerPreviousOwner: ['Previous owner','原负责人'],
   customerPoolEntered: ['Entered pool','进入公海时间'],
   customerChurn: ['Churn warning','流失预警'],
-  customerChurnRule: ['Active customers with no follow-up activity in the last 30 days.','状态为合作中且最近 30 天没有跟进活动的客户。'],
+  customerChurnRule: [
+    'Active customers enter the warning after 30 full days from their last follow-up, or from creation if there is no follow-up. If the customer was claimed from the pool, use the claim date when it is later.',
+    '合作中的客户，自最近一次跟进起满 30 天进入预警。从未跟进的客户从创建时算起。若客户从公海领取，则从领取时间和上述起点中较晚的时间算起。',
+  ],
   customerNoFollowup: ['No follow-up','暂无跟进'], customerNoSale: ['Time without a sale','未成交时长'],
   customerUpdatedThrough: ['Updated through','更新结束日期'],
   customerRowsPerPage: ['Rows per page','每页条数'], customerNoPool: ['No customers in the pool.','公海暂无客户。'],
+  customerNoArchived: ['No archived customers.','暂无已归档客户。'],
 });
 
 export const CUSTOMER_FILTERS = Object.freeze([
@@ -49,3 +54,10 @@ export const CUSTOMER_FILTERS = Object.freeze([
   'customer_stage','purchase_intent','followup_type','annual_purchase_band','purchase_category',
   'customer_source','last_updated_from','last_updated_to','no_sale_days','group_id',
 ]);
+
+// Keep identifiers in API records and machine exports. Downloads made for the UI
+// use display columns, including when a customer is related to a different record.
+export const CUSTOMER_CSV_REFERENCE_COLUMNS = Object.freeze({
+  customers:['id','public_id'], opportunities:['customer_id'], tasks:['customer_id'],
+  activities:['customer_id'], quotes:['customer_id'],
+});

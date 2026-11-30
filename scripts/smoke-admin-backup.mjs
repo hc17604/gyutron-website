@@ -11,7 +11,7 @@ import { quoteSnapshot } from '../src/platform/quotes/repository.mjs';
 import { renderQuoteDocument } from '../src/platform/quotes/document.mjs';
 import { handleAdminSystem } from '../src/api/admin-system.mjs';
 
-const migrations = ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql', '0006_operations_quotes.sql','0007_operations.sql','0008_intelligence.sql','0009_workspace_experience.sql','0010_workspace_notifications.sql','0011_analytics_observations.sql','0012_catalog_drafts.sql','0013_catalog_trade_terms.sql','0014_catalog_draft_media.sql','0015_customer_pins.sql','0016_customer_management.sql'];
+const migrations = ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql', '0006_operations_quotes.sql','0007_operations.sql','0008_intelligence.sql','0009_workspace_experience.sql','0010_workspace_notifications.sql','0011_analytics_observations.sql','0012_catalog_drafts.sql','0013_catalog_trade_terms.sql','0014_catalog_draft_media.sql','0015_customer_pins.sql','0016_customer_management.sql','0017_customer_pool_claimed_at.sql'];
 const stamp = '2026-11-03T05:00:00.000Z';
 const staffPassword = 'Recovery-test-password-only';
 const staffHash = await hashStaffPassword(staffPassword);
@@ -102,8 +102,8 @@ await test('explicit snapshot covers all persistent tables, tracking and schema 
   const fixture = makeDatabase(); const snapshot = await createBackupSnapshot(fixture.db);
   assert.deepEqual(Object.keys(snapshot.tables), [...BACKUP_TABLES, 'd1_migrations']);
   for (const table of BACKUP_TABLES) assert.equal(snapshot.manifest.counts[table], fixture.sqlite.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n);
-  assert.equal(snapshot.manifest.migrations.length, 16); assert.equal(snapshot.manifest.schema_version, 7);
-  assert.equal(snapshot.manifest.migration_version, '0016_customer_management.sql');
+  assert.equal(snapshot.manifest.migrations.length, 17); assert.equal(snapshot.manifest.schema_version, 7);
+  assert.equal(snapshot.manifest.migration_version, '0017_customer_pool_claimed_at.sql');
   for (const table of EXCLUDED_BACKUP_TABLES) { assert.equal(snapshot.tables[table], undefined); assert.ok(snapshot.schema.some(row => row.name === table)); }
   assert.equal(fixture.trace.batches.length, 2); assert.ok(fixture.trace.batches[0].every(sql => sql.startsWith('PRAGMA table_info'))); assert.ok(fixture.trace.batches[1][0].includes('sqlite_master'));
   assert.equal(fixture.trace.individualReads.length, 2);
@@ -357,6 +357,19 @@ await test('customer management upgrades format 7 without changing legacy custom
 await test('session table schema is required even though its live rows are excluded', async () => {
   const { db, sqlite } = makeDatabase(); sqlite.exec('DROP TABLE admin_owner_sessions');
   await assert.rejects(createBackupSnapshot(db), /BACKUP_SCHEMA_INCOMPLETE/);
+});
+await test('format 7 preserves the claim timestamp added after 0016',async()=>{
+ const {db,sqlite}=makeDatabase(),restored=new DatabaseSync(':memory:');
+ try{
+  const stamp='2026-11-29T01:00:00.000Z';
+  sqlite.prepare("UPDATE crm_customers SET pool_claimed_at=? WHERE public_id='CUS-recovery'").run(stamp);
+  const snapshot=await createBackupSnapshot(db);
+  assert.equal(snapshot.manifest.schema_version,7);
+  assert.equal(snapshot.manifest.application_schema_baseline,'operations-workspace-0017');
+  restored.exec('PRAGMA foreign_keys=ON; BEGIN'); restored.exec(await backupToSql(snapshot)); restored.exec('COMMIT');
+  assert.equal(restored.prepare("SELECT pool_claimed_at FROM crm_customers WHERE public_id='CUS-recovery'").get().pool_claimed_at,stamp);
+  assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(),[]);
+ }finally{restored.close();sqlite.close();}
 });
 await test('retention failure remains visible without invalidating a verified new snapshot', async () => {
   const { db } = makeDatabase(), bucket = makeBucket({ listFailure: true });

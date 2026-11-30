@@ -1,5 +1,17 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-11-30 (Codex) — T-005 round 2, customer acceptance fixes.**
+> Scope: elapsed follow-up and claim timing, representative demo sales and archives,
+> customer references in UI/CSV, and fixed actions, pool labels and confirmations.
+> Authoritative paths: `migrations/0017_customer_pool_claimed_at.sql`, CRM facts and
+> workflows, customer demo and admin presentation, and focused regression suites.
+> Verification: bilingual local browser in both modes, claim-age and backup SQL tests,
+> admin gates and Astro build/verification. R8 explained with a frozen-clock comparison.
+> Deploy: local `accio/t005-customers`; app version 2026.11.30.2.
+> Limits: for pre-0017 claims, the timestamp comes from recorded pool-claim audit events.
+> Rollback: revert the code commit locally and keep the additive migration and records.
+> Next: review round 2 in the T-005 report against the existing 127.0.0.1:8801 preview.
+
 > **2026-11-30 (Codex) — T-005 Part B, customer workspace.**
 > Scope: EN/ZH customer overview, directory filters and inline edits,
 > public pool, groups, CSV, archive navigation and Test mode fixtures.

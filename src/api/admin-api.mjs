@@ -6,6 +6,7 @@ import { getDb } from '../platform/db/client.mjs';
 import { rateLimit } from '../platform/security/ratelimit.mjs';
 import { workspaceTimeZone } from '../platform/crm/time.mjs';
 import { workspaceFieldLabel } from '../admin/extension-locales.mjs';
+import { CUSTOMER_CSV_REFERENCE_COLUMNS } from '../admin/customer-workbench-data.mjs';
 import {
   RESOURCES, STAGES, CURRENCIES, CUSTOMER_STATUSES, TASK_STATUSES, TASK_PRIORITIES, ACTIVITY_TYPES,
   WorkspaceError, permissionsFor, requirePermission,
@@ -112,7 +113,9 @@ export async function handleAdminApi(request, env, ctx, url = new URL(request.ur
       if (request.method !== 'GET') return methodError(['GET']);
       const resource = options.resource || 'customers';
       const { rows, columns } = await exportWorkspaceRecords(db, resource, options, principal);
-      return new Response(workspaceCsv(rows, columns, {language:options.language}), { headers: { ...HEADERS, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${resource}-${new Date().toISOString().slice(0, 10)}.csv"`, 'x-export-row-count': String(rows.length) } });
+      const excluded = options.language === 'en' || options.language === 'zh' ? CUSTOMER_CSV_REFERENCE_COLUMNS[resource] : null;
+      const fields = excluded ? columns.filter(key => !excluded.includes(key)) : columns;
+      return new Response(workspaceCsv(rows, fields, {language:options.language}), { headers: { ...HEADERS, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${resource}-${new Date().toISOString().slice(0, 10)}.csv"`, 'x-export-row-count': String(rows.length) } });
     }
     if (path[0] === 'intake') {
       const resource = path[1] || options.resource || 'leads';

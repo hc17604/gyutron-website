@@ -69,7 +69,7 @@ await test('customer status counts cover all pages and preserve the selected mar
 
 function liveDemoParityFixture(){
   const sqlite=new DatabaseSync(':memory:');
-  for(const name of ['0001_init','0002_order_intents','0003_admin_workspace','0004_admin_identity','0005_crm_relation_guards','0006_operations_quotes','0007_operations','0009_workspace_experience','0016_customer_management'])sqlite.exec(readFileSync(new URL('../migrations/'+name+'.sql',import.meta.url),'utf8'));
+  for(const name of ['0001_init','0002_order_intents','0003_admin_workspace','0004_admin_identity','0005_crm_relation_guards','0006_operations_quotes','0007_operations','0009_workspace_experience','0016_customer_management','0017_customer_pool_claimed_at'])sqlite.exec(readFileSync(new URL('../migrations/'+name+'.sql',import.meta.url),'utf8'));
   const db={prepare(sql){return{sql,values:[],bind(...values){this.values=values;return this;},async first(){return sqlite.prepare(sql).get(...this.values)||null;},async all(){return{success:true,results:sqlite.prepare(sql).all(...this.values)};},async run(){return{success:true,meta:{changes:Number(sqlite.prepare(sql).run(...this.values).changes)}};}};},async batch(statements){sqlite.exec('BEGIN');try{const results=statements.map(statement=>/^\s*(SELECT|PRAGMA)\b/i.test(statement.sql)?{success:true,results:sqlite.prepare(statement.sql).all(...statement.values)}:{success:true,meta:{changes:Number(sqlite.prepare(statement.sql).run(...statement.values).changes)}});sqlite.exec('COMMIT');return results;}catch(error){sqlite.exec('ROLLBACK');throw error;}}};
   return{db,sqlite,owner:{id:'owner',name:'Synthetic owner',role:'owner'},close:()=>sqlite.close()};
 }
@@ -203,9 +203,13 @@ await test('personal demo pins reorder pages, scope exports and reset without sh
  assert.equal((await a.api('customers/'+row.public_id)).data.version,row.version);
 });
 await test('customer management demo exposes all fixture distributions and real scope filters',async()=>{
- const w=fresh(),active=(await list(w,'customers?with_contacts=true&limit=100')).data;
+ let clock=now();
+ const w=createDemoWorkspace({now:()=>clock}),active=(await list(w,'customers?with_contacts=true&limit=100')).data;
  const pooled=(await list(w,'customers?with_contacts=true&pool=true&limit=100')).data;
- assert.equal(active.length+pooled.length,48);
+ const archived=(await list(w,'customers?archived=true&limit=100')).data;
+ assert.equal(archived.length,3);
+ assert.ok(archived.every(row=>row.archived_at&&!row.in_pool));
+ assert.equal(active.length+pooled.length+archived.length,48);
  assert.ok(pooled.length>=3&&pooled.every(row=>row.in_pool&&row.pool_entered_at&&row.owner_id));
  assert.ok(active.every(row=>!row.in_pool));
  for(const name of ['customer_stage','purchase_intent','annual_purchase_band','purchase_category','customer_source']){
@@ -222,6 +226,45 @@ await test('customer management demo exposes all fixture distributions and real 
  assert.equal(Object.values(overview.stage_counts).reduce((sum,value)=>sum+value,0),active.length);
  assert.ok(Object.hasOwn(overview.followups,'previous'));
  assert.ok(overview.followups.current>0);
+ assert.ok(overview.followups.previous>0);
+ assert.ok(overview.won_customers.current>0&&overview.won_customers.current<active.length/2);
+ assert.ok(warnings.data.filter(row=>row.last_followup_at).length>=2);
+ assert.ok(warnings.data.filter(row=>!row.last_followup_at).length>=2);
+ for(const tier of ['never','30','60','90','180','365']){
+  const match=await list(w,'customers?no_sale_days='+tier+'&limit=100');
+  const expected=active.filter(row=>tier==='never'?!row.last_sale_at:row.last_sale_at&&Date.parse(row.last_sale_at)<now()-Number(tier)*86400000);
+  assert.ok(match.meta.total>0&&match.meta.total<active.length,tier);
+  assert.deepEqual(match.data.map(id).sort(),expected.map(id).sort(),tier);
+  clock+=60000;
+  const shortlyAfter=await list(w,'customers?no_sale_days='+tier+'&limit=100');
+  clock-=60000;
+  assert.deepEqual(shortlyAfter.data.map(id).sort(),match.data.map(id).sort(),'Seeded duration filter is stable while inspecting '+tier);
+ }
+});
+
+await test('demo churn matches follow-up and creation ages and restarts after claiming',async()=>{
+ const end=now(),day=86400000;
+ let clock=end-31*day;
+ const w=createDemoWorkspace({now:()=>clock});
+ const make=async name=>(await send(w,'customers','POST',{name,status:'active'})).data;
+ const follow=async row=>send(w,'activities','POST',{customer_id:id(row),type:'call',subject:'Fixture follow-up'});
+ const oldNone=await make('QA old unfollowed'),oldFollow=await make('QA old follow-up'),recentFollow=await make('QA recent follow-up');
+ await follow(oldFollow);
+ clock=end-5*day;
+ await follow(recentFollow);
+ clock=end;
+ const fresh=await make('QA newly created');
+ const customers=[fresh,oldNone,oldFollow,recentFollow];
+ const values=await Promise.all(customers.map(async row=>(await one(w,'customers/'+id(row))).churn));
+ assert.deepEqual(values,[0,1,1,0]);
+ const returned=(await send(w,'workspace/customer-pool','POST',{action:'return',records:[{id:id(oldNone),version:oldNone.version}]})).data[0];
+ assert.equal(returned.ok,true);
+ const claimed=(await send(w,'workspace/customer-pool','POST',{action:'claim',records:[{id:id(oldNone),version:returned.data.version}]})).data[0];
+ assert.equal(claimed.ok,true);
+ assert.equal((await one(w,'customers/'+id(oldNone))).churn,0);
+ assert.ok(!(await list(w,'customers?churn=true&limit=100')).data.some(row=>id(row)===id(oldNone)));
+ clock=end+30*day;
+ assert.equal((await one(w,'customers/'+id(oldNone))).churn,1,'Exactly thirty days after the claim qualifies.');
 });
 
 await test('customer stage, interest, group membership, pool and localized export share the same demo records',async()=>{
@@ -287,8 +330,10 @@ await test('module execution and all controller endpoints use zero network or pe
 });
 
 await test('seeded customer/opportunity/task/activity relations resolve to actual records',async()=>{
-  const w=fresh(),assigned=(await list(w,'customers?limit=100')).data,pool=(await list(w,'customers?pool=true&limit=100')).data,customers=[...assigned,...pool],opportunities=(await list(w,'opportunities?limit=100')).data;
-  assert.equal(new Set(customers.map(id)).size,48,'The two list scopes must account for all 48 seeded customers without overlap.');
+  const w=fresh(),assigned=(await list(w,'customers?limit=100')).data,pool=(await list(w,'customers?pool=true&limit=100')).data,
+   archived=(await list(w,'customers?archived=true&limit=100')).data,customers=[...assigned,...pool,...archived],opportunities=(await list(w,'opportunities?limit=100')).data;
+  assert.equal(customers.length,48);
+  assert.equal(new Set(customers.map(id)).size,48,'The three list scopes must account for all 48 seeded customers without overlap.');
   assert.ok(customers.length>=40);assert.ok(opportunities.length>=60);
   const customerIds=new Set(customers.map(id)),opportunityIds=new Set(opportunities.map(id));
   const auditTargets={customers:customerIds,opportunities:opportunityIds,quotation:new Set((await list(w,'quotes?limit=100')).data.map(id)),
@@ -453,9 +498,14 @@ await test('issuing freezes quote data, revisions preserve linkage, and local pr
 await test('local export artifacts contain demo records only and cannot fetch live backups',async()=>{
   const w=fresh();const csv=w.exportData('export?resource=customers');assert.equal(typeof csv.content,'string');assert.match(csv.mime,/csv/);assert.ok(csv.content.split('\n').length>20);
   const [rawHeader,...rawRows]=csv.content.trimStart().split('\r\n');assert.match(rawHeader,/"public_id"/);
-  for(const [language,reference] of [['en','Record reference'],['zh','记录编号']]){
+  const cells=line=>line.match(/"(?:[^"]|"")*"/g)||[];
+  const referenceColumns=new Set(cells(rawHeader).flatMap((key,index)=>['"id"','"public_id"'].includes(key)?[index]:[]));
+  const expectedRows=rawRows.map(row=>cells(row).filter((_,index)=>!referenceColumns.has(index)).join(','));
+  for(const [language,caption] of [['en','Name'],['zh','名称']]){
     const [header,...rows]=w.exportData('export?resource=customers&language='+language).content.trimStart().split('\r\n');
-    assert.ok(header.includes('"'+reference+'"'));assert.doesNotMatch(header,/_/);assert.deepEqual(rows,rawRows);
+    assert.ok(header.includes('"'+caption+'"'));assert.doesNotMatch(header,/_|Record reference|记录编号/);
+    assert.deepEqual(rows,expectedRows);
+    assert.ok(rows.every(row=>!row.includes('DEMO-CUS-')));
   }
   const history=(await list(w,'system/backups')).data;assert.ok(history.length);
   for(const suffix of ['sql','json']){const artifact=w.exportData('system/backups/'+encodeURIComponent(history[0].filename)+'/'+suffix);assert.equal(typeof artifact.content,'string');assert.match(artifact.content,/demo|synthetic|test|fictional/i);}
