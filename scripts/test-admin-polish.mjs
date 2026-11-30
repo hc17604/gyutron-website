@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import {handleAdminApi} from '../src/api/admin-api.mjs';
 import {handleOperationsApi} from '../src/api/operations-api.mjs';
 import {STAGES} from '../src/platform/crm/schema.mjs';
+import {customerOverview} from '../src/platform/crm/customer-facts.mjs';
 import {ADMIN_CLIENT} from '../src/admin/client.mjs';
 import {DEMO_CLIENT} from '../src/admin/demo-client.mjs';
 import {OPERATIONS_CLIENT} from '../src/admin/operations-client.mjs';
@@ -36,7 +37,123 @@ function harness(){
  return{sqlite,db,env,trace,insert,api,afterNextRead(action){afterRead=action;},close(){sqlite.close();}};
 }
 function ok(result,status=200){assert.equal(result.status,status,JSON.stringify(result.value));return result.value;}
-async function workspaceCall(store,path,{method='GET',body}={}){const url=new URL('https://polish.synthetic.test/admin/api/workspace/'+path),request=new Request(url,{method,headers:{origin:url.origin,...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),response=await handleWorkspaceExperience(request,store.env,owner,url);return{status:response.status,value:await response.json()};}
+async function workspaceCall(store,path,{method='GET',body,actor=owner}={}){const url=new URL('https://polish.synthetic.test/admin/api/workspace/'+path),request=new Request(url,{method,headers:{origin:url.origin,...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),response=await handleWorkspaceExperience(request,store.env,actor,url);return{status:response.status,value:await response.json()};}
+await test('customer fields persist independently of status and advanced filters compose with contact search and CSV', async()=>{
+ const h=harness();
+ try{
+  const customer=ok(await h.api('customers',{method:'POST',body:{
+   name:'Apex Sensor Company',website:'https://apex-sensors.example',status:'active',country:'JP',industry:'Automation',
+   customer_stage:'inquiry',purchase_intent:0,annual_purchase_band:'10k_50k',purchase_category:'Sensors',customer_source:'Website',
+  }}),201).data;
+  ok(await h.api('customers',{method:'POST',body:{name:'Other supplier',customer_stage:'inquiry',purchase_intent:2}}),201);
+  ok(await workspaceCall(h,'contacts',{method:'POST',body:{customer_id:customer.public_id,name:'Melanie Fischer'}}),201);
+  for(const term of ['Apex Sensor','apex-sensors.example','Melanie Fischer']){
+   const result=ok(await h.api('customers?'+query({q:term,purchase_intent:0,with_contacts:'true'})));
+   assert.deepEqual(result.data.map(row=>row.public_id),[customer.public_id]);
+  }
+  const filters={status:'active',customer_stage:'inquiry',purchase_intent:0,annual_purchase_band:'10k_50k',industry:'Automation',
+   owner_id:'owner',country:'JP',purchase_category:'Sensors',customer_source:'Website',followup_type:'none',churn:'true',no_sale_days:'never'};
+  const visible=ok(await h.api('customers?'+query({...filters,with_contacts:'true',limit:1})));
+  assert.equal(visible.meta.total,1);
+  assert.equal(visible.data[0].public_id,customer.public_id);
+  assert.deepEqual(visible.meta.customer_filter_options,{industries:['Automation'],purchase_categories:['Sensors'],customer_sources:['Website']});
+  const updated=ok(await h.api('customers/'+customer.public_id,{method:'PATCH',body:{version:1,customer_stage:'sample_order',purchase_intent:3}})).data;
+  assert.equal(updated.status,'active');
+  assert.equal(updated.customer_stage,'sample_order');
+  assert.equal(updated.purchase_intent,3);
+  assert.equal((await h.api('customers/'+customer.public_id,{method:'PATCH',body:{version:1,purchase_intent:1}})).status,409);
+  assert.equal((await h.api('customers/'+customer.public_id,{method:'PATCH',body:{version:2,purchase_intent:4}})).status,422);
+  assert.equal((await h.api('customers/'+customer.public_id,{method:'PATCH',body:{version:2,in_pool:1}})).status,422);
+  for(const [language,headers] of [['en',/Customer stage,Purchase intent,Annual purchase band/],['zh',/客户阶段,采购意向,年采购额/]]){
+   const csv=ok(await h.api('export?'+query({resource:'customers',q:'Melanie Fischer',customer_stage:'sample_order',with_contacts:'true',language})));
+   assert.match(csv.split('\r\n')[0],headers);
+   assert.match(csv,/Apex Sensor Company/);
+   assert.doesNotMatch(csv,/Other supplier/);
+  }
+  const view=ok(await workspaceCall(h,'views',{method:'POST',body:{name:'Recent inquiries',resource:'customers',config:{columns:['name','customer_stage','last_updated_at','purchase_intent'],filters:{last_updated_from:'2026-11-01',purchase_intent:0},sort:'last_updated_at'}}}),201);
+  assert.equal(view.data.config.filters.purchase_intent,0);
+ }finally{h.close();}
+});
+await test('customer group membership and pool transitions are scoped and versioned',async()=>{
+ const h=harness();
+ try{
+  const principal={id:'SALES-CLAIM',name:'Local sales user',role:'sales'};
+  h.insert('admin_users',{id:principal.id,name:principal.name,email:'claim@example.test',role:'sales',password_hash:'fixture',active:1,created_at:'2026-10-01T00:00:00.000Z',updated_at:'2026-10-01T00:00:00.000Z'});
+  const a=ok(await h.api('customers',{method:'POST',body:{name:'Claimable'}}),201).data;
+  const b=ok(await h.api('customers',{method:'POST',body:{name:'Another customer'}}),201).data;
+  const group=ok(await workspaceCall(h,'customer-groups',{method:'POST',body:{name:'Precision buyers'}}),201).data;
+  assert.equal((await workspaceCall(h,'customer-groups',{method:'POST',body:{name:'PRECISION BUYERS'}})).status,409);
+  const members='customer-groups/'+group.id+'/members';
+  const result=ok(await workspaceCall(h,members,{method:'POST',body:{action:'add',records:[{id:a.public_id,version:1},{id:b.public_id,version:99}]}}));
+  assert.equal(result.data[0].ok,true);
+  assert.equal(result.data[0].data.version,2);
+  assert.equal(result.data[1].error.code,'VERSION_CONFLICT');
+  assert.deepEqual(ok(await h.api('customers?group_id='+group.id)).data.map(row=>row.public_id),[a.public_id]);
+  assert.equal(ok(await workspaceCall(h,'customer-groups')).data[0].customer_count,1);
+  const forbidden=ok(await workspaceCall(h,'customer-pool',{method:'POST',actor:principal,body:{action:'return',records:[{id:a.public_id,version:2}]}}));
+  assert.equal(forbidden.data[0].error.code,'FORBIDDEN');
+  const returned=ok(await workspaceCall(h,'customer-pool',{method:'POST',body:{action:'return',records:[{id:a.public_id,version:2}]}})).data[0].data;
+  assert.equal(returned.owner_id,'owner');
+  assert.ok(returned.pool_entered_at);
+  assert.ok(!ok(await h.api('customers')).data.some(row=>row.public_id===a.public_id));
+  assert.equal(ok(await h.api('customers?pool=true')).data[0].public_id,a.public_id);
+  assert.equal(ok(await workspaceCall(h,'customer-groups')).data[0].customer_count,0);
+  const claim={method:'POST',actor:principal,body:{action:'claim',records:[{id:a.public_id,version:3}]}};
+  assert.equal((await workspaceCall(h,'customer-pool',{...claim,actor:viewer})).status,403);
+  const [first,second]=await Promise.all([workspaceCall(h,'customer-pool',claim),workspaceCall(h,'customer-pool',claim)]);
+  assert.equal([first,second].filter(packet=>packet.value.data[0].ok).length,1);
+  const live=ok(await h.api('customers/'+a.public_id)).data;
+  assert.equal(live.owner_id,principal.id);
+  assert.equal(live.in_pool,0);
+  assert.equal(live.pool_entered_at,null);
+  assert.equal(live.version,4);
+  const renamed=ok(await workspaceCall(h,'customer-groups/'+group.id,{method:'PATCH',body:{name:'Updated group',version:1}})).data;
+  assert.equal(renamed.name,'Updated group');
+  assert.equal((await workspaceCall(h,'customer-groups/'+group.id,{method:'DELETE',body:{version:1}})).status,409);
+  ok(await workspaceCall(h,'customer-groups/'+group.id,{method:'DELETE',body:{version:2}}));
+  assert.equal(ok(await h.api('customers?group_id='+group.id)).meta.total,0);
+  assert.equal(ok(await h.api('customers/'+a.public_id)).data.owner_id,principal.id);
+  assert.deepEqual(h.sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
+ }finally{h.close();}
+});
+await test('customer overview compares local calendar months and records reliable sale history',async()=>{
+ const h=harness();
+ try{
+  const before='2026-10-31T15:59:59.900Z', boundary='2026-10-31T16:00:00.000Z', next='2026-11-02T01:00:00.000Z';
+  for(const [index,date] of [before,boundary,next].entries())h.insert('crm_customers',{
+   public_id:'BIZ-'+index,name:'Customer '+index,email:'buyer'+index+'@example.test',status:'active',owner_id:'owner',
+   customer_stage:index?'won':'inquiry',created_at:date,updated_at:date,
+  });
+  h.insert('crm_activities',{public_id:'ACT-PREV',customer_id:'BIZ-1',type:'email',subject:'Requirements received',occurred_at:before,created_at:boundary,actor_id:'owner',actor_name:'Owner'});
+  h.insert('crm_activities',{public_id:'ACT-CURR',customer_id:'BIZ-1',type:'meeting',subject:'Reviewed sample',occurred_at:next,created_at:next,actor_id:'owner',actor_name:'Owner'});
+  h.insert('crm_opportunities',{public_id:'OPP-WON',customer_id:'BIZ-1',stage:'won',title:'Direct sale',owner_id:'owner',created_at:before,updated_at:before});
+  h.insert('crm_audit',{public_id:'AUD-LEGACY',actor_id:'owner',actor_name:'Owner',actor_role:'owner',action:'updated',
+   entity_type:'opportunities',entity_id:'OPP-WON',summary:'Historical edit',metadata_json:'{',created_at:next});
+  h.insert('crm_opportunities',{public_id:'OPP-WIN-EDIT',customer_id:'BIZ-1',stage:'won',version:3,title:'Recorded win',
+   owner_id:'owner',created_at:before,updated_at:next});
+  h.insert('crm_audit',{public_id:'AUD-WON',actor_id:'owner',actor_name:'Owner',actor_role:'owner',action:'updated',
+   entity_type:'opportunities',entity_id:'OPP-WIN-EDIT',summary:'Stage change',
+   metadata_json:JSON.stringify({before:{stage:'proposal'},after:{stage:'won'}}),created_at:boundary});
+  h.insert('ops_data_sources',{id:'source-probe',name:'Order test source',kind:'csv_generic',created_at:before,updated_at:before});
+  for(const [id,email,paid_at] of [['unique','BUYER1@example.test',next],['repeat','buyer1@example.test',next],['undated','buyer2@example.test',null]])h.insert('ops_commerce_orders',{
+   id,external_id:id,source_id:'source-probe',customer_email:email,status:'paid',currency:'USD',total_minor:99,
+   paid_at,source_created_at:next,created_at:next,updated_at:next,
+  });
+  h.insert('ops_commerce_orders',{id:'explicit-order',external_id:'explicit-order',source_id:'source-probe',customer_external_id:'BIZ-1',
+   customer_email:'buyer0@example.test',status:'paid',currency:'USD',total_minor:99,paid_at:next,source_created_at:next,created_at:next,updated_at:next});
+  const snapshot=await customerOverview(h.db,owner,{timeZone:'Asia/Singapore',date:new Date('2026-11-08T01:00:00.000Z')});
+  assert.deepEqual(snapshot.new_customers,{current:2,previous:1,direction:'up'});
+  assert.deepEqual(snapshot.followups,{current:1,previous:1,direction:'flat'});
+  assert.deepEqual(snapshot.won_customers,{current:1,previous:1,direction:'flat'});
+  assert.deepEqual(snapshot.stage_counts,{unset:0,inquiry:1,sample_order:0,won:2,repeat:0});
+  const ids=ok(await h.api('customers?followup_type=meeting&last_updated_from=2026-11-02&last_updated_to=2026-11-02')).data;
+  assert.equal(ids[0].public_id,'BIZ-1');
+  assert.equal(ids[0].last_followup_summary,'Reviewed sample');
+  assert.equal(ids[0].last_sale_at,next);
+  assert.ok(ok(await h.api('customers?no_sale_days=never')).data.some(row=>row.public_id==='BIZ-2'));
+  assert.ok(!ok(await h.api('customers?no_sale_days=never')).data.some(row=>row.public_id==='BIZ-1'));
+ }finally{h.close();}
+});
 function zeros(){return Object.fromEntries(STAGES.map(stage=>[stage,0]));}
 function expectedCounts(rows){const counts=zeros();for(const row of rows)counts[row.stage]++;return counts;}
 function assertCounts(packet,expected){assert.deepEqual(packet.meta.stage_counts,expectedCounts(expected));assert.equal(Object.values(packet.meta.stage_counts).reduce((sum,n)=>sum+n,0),packet.meta.total);assert.equal(packet.meta.total,expected.length);}
@@ -163,8 +280,63 @@ await test('real SQL and emitted Test mode search active contact names and email
 await test('real SQL and emitted Test-mode imported customer and repeat-order identities stay local to each source',async()=>{const store=harness();try{const{createDemoWorkspace}=await import(moduleUrl(DEMO_CLIENT)),demo=createDemoWorkspace({now:()=>Date.parse('2026-11-04T08:00:00.000Z')}),live=async(path,options={})=>ok(await store.api(path,{...options,operations:true}),options.method==='POST'&&['sources','imports/preview'].includes(path)?201:200);for(const raw of [live,(path,options)=>demo.api('operations/'+path,options)]){const a=(await raw('sources',{method:'POST',body:{name:'Isolated parity source A',kind:'csv_generic'}})).data,b=(await raw('sources',{method:'POST',body:{name:'Isolated parity source B',kind:'csv_generic'}})).data;async function upload(source,entity,csv){const preview=(await raw('imports/preview',{method:'POST',body:{source_id:source.id,entity,csv}})).data;assert.equal(preview.batch.valid_rows,1);const completed=(await raw('imports/'+preview.batch.id+'/commit',{method:'POST',body:{version:preview.batch.version}})).data;assert.equal(completed.imported_rows,1);assert.equal(completed.failed_rows,0);}for(const[source,country,currency,order]of [[a,'US','USD','PARITY-A1'],[b,'DE','EUR','PARITY-B1']]){await upload(source,'customers','external_id,name,company,email,country,created_at\nSHARED-1,Source local customer,Parity company,parity@synthetic.invalid,'+country+',2026-11-01T00:00:00Z');await upload(source,'orders','external_id,customer_id,status,currency,total,created_at\n'+order+',SHARED-1,paid,'+currency+',10,2026-11-01T00:00:00Z');await upload(source,'order_items','external_id,order_external_id,sku,title,quantity,unit_price,currency\nITEM-'+order+','+order+',PARITY-ISOLATED-SKU,Synthetic source scoped item,1,10,'+currency);}const base={view:'profiles',from:'2026-11-01',to:'2026-11-04',product:'PARITY-ISOLATED-SKU',metrics:'customer_records,repeat_order_customers'},read=async extra=>(await raw('adviser?'+query({...base,...extra}))).data,value=(packet,key)=>packet.metrics.find(metric=>metric.key===key).value_exact;let packet=await read({currency:'USD'});assert.equal(value(packet,'customer_records'),'1',raw===live?'SQL USD profile must match source-local order':'Demo USD profile must match source-local order');assert.equal(value(await read({}), 'repeat_order_customers'),'0','One order in each of two sources is not a repeat customer in either source.');await upload(a,'orders','external_id,customer_id,status,currency,total,created_at\nPARITY-A2,SHARED-1,paid,USD,20,2026-11-02T00:00:00Z');await upload(a,'order_items','external_id,order_external_id,sku,title,quantity,unit_price,currency\nITEM-PARITY-A2,PARITY-A2,PARITY-ISOLATED-SKU,Synthetic repeated source item,1,20,USD');assert.equal(value(await read({}),'repeat_order_customers'),'1');assert.equal(value(await read({source_id:a.id}),'repeat_order_customers'),'1');assert.equal(value(await read({source_id:b.id}),'repeat_order_customers'),'0');assert.equal(value(await read({source_id:b.id,currency:'USD'}),'customer_records'),'0');}}finally{store.close();}});
 
 const {createCrmExperienceController}=await import(moduleUrl(CRM_EXPERIENCE_CLIENT));
-async function crmListHarness({lang='en',resource='customers',demo=false,storage=new Map(),role='owner',iconMarkup=()=>''}={}){const previous={document:globalThis.document,FormData:globalThis.FormData,localStorage:globalThis.localStorage},document=new HtmlNode('document'),body=new HtmlNode('body'),page=new HtmlNode(),tool=new HtmlNode('dialog'),requests=[],navigations=[],storageCalls=[],core=coreHarness(lang,{role}).core;tool.setAttribute('id','crm-tool-dialog');tool.className='crm-tool-dialog';document.body=body;document.append(body);body.append(page,tool);document.createElement=tag=>new HtmlNode(tag);document.getElementById=id=>document.querySelector('#'+id);document.activeElement=body;globalThis.document=document;globalThis.localStorage={getItem:key=>{storageCalls.push({type:'get',key});return storage.get(key)??null;},setItem:(key,value)=>{storageCalls.push({type:'set',key});storage.set(key,String(value));}};globalThis.FormData=class{constructor(form){this.rows=form.querySelectorAll('input,select,textarea').filter(node=>node.name&&!node.disabled&&(!['checkbox','radio'].includes(node.getAttribute('type'))||node.checked)).map(node=>[node.name,node.tagName==='select'&&!node.value?(node.querySelectorAll('option').find(option=>option.selected)||node.querySelector('option'))?.value||'':node.value]);}get(key){return this.rows.find(([name])=>name===key)?.[1]??null;}getAll(key){return this.rows.filter(([name])=>name===key).map(([,value])=>value);}[Symbol.iterator](){return this.rows.values();}};const state=core.state;state.tab=resource==='customers'?'customers':'tasks';state.params=new URLSearchParams();state.testMode=demo;state.principal={id:'owner',name:'Synthetic owner',role};const rows=[1,2].map(index=>({public_id:'CRM-IDENTITY-'+index,name:resource==='customers'?'Named customer '+index:undefined,title:resource==='tasks'?'Named task '+index:undefined,status:resource==='customers'?'active':'open',priority:'normal',version:1,owner_id:'owner',created_at:'2026-11-01T00:00:00.000Z'})),legacy={id:'LEGACY-'+resource,name:'Legacy owner-only view',resource,owner_id:'owner',visibility:'private',version:1,config:{columns:['owner_id','owner_id'],sort:'created_at',dir:'desc'}};const controller=createCrmExperienceController({state,api:async(path,options={})=>{requests.push({path,options});if(path.startsWith('workspace/views?'))return{data:[structuredClone(legacy)]};if(path==='workspace/views'&&options.method==='POST')return{data:{id:'SAVED-'+resource,owner_id:'owner',version:1,...structuredClone(options.body)}};throw Error('Unexpected synthetic CRM view request '+path);},esc:value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),t:core.t,money:String,date:String,icon:iconMarkup,navigate:(tab,params)=>navigations.push({tab,params:new URLSearchParams(params)}),toast(){},can:permission=>role!=='viewer'||permission==='read',confirmAction:async()=>true,openRecord(){}});return{state,page,tool,document,rows,requests,navigations,storageCalls,async load(params=''){state.params=new URLSearchParams(params);page.innerHTML='<div class="data-panel">'+core.renderTable(state.tab,rows)+'</div>';await controller.decorateList({tab:state.tab,resource,result:{data:rows,meta:{total:2}},page});},async fire(node,type='click'){const event=node.dispatch(type);await Promise.all(event.pending);await new Promise(resolve=>setImmediate(resolve));return event;},close(){controller.discardChanges();for(const[key,value]of Object.entries(previous)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}};}
+async function crmListHarness({lang='en',resource='customers',demo=false,storage=new Map(),role='owner',iconMarkup=()=>'',respond,meta={}}={}){const previous={document:globalThis.document,FormData:globalThis.FormData,localStorage:globalThis.localStorage},document=new HtmlNode('document'),body=new HtmlNode('body'),page=new HtmlNode(),tool=new HtmlNode('dialog'),requests=[],navigations=[],storageCalls=[],core=coreHarness(lang,{role}).core;tool.setAttribute('id','crm-tool-dialog');tool.className='crm-tool-dialog';document.body=body;document.append(body);body.append(page,tool);document.createElement=tag=>new HtmlNode(tag);document.getElementById=id=>document.querySelector('#'+id);document.activeElement=body;globalThis.document=document;globalThis.localStorage={getItem:key=>{storageCalls.push({type:'get',key});return storage.get(key)??null;},setItem:(key,value)=>{storageCalls.push({type:'set',key});storage.set(key,String(value));}};globalThis.FormData=class{constructor(form){this.rows=form.querySelectorAll('input,select,textarea').filter(node=>node.name&&!node.disabled&&(!['checkbox','radio'].includes(node.getAttribute('type'))||node.checked)).map(node=>[node.name,node.tagName==='select'&&!node.value?(node.querySelectorAll('option').find(option=>option.selected)||node.querySelector('option'))?.value||'':node.value]);}get(key){return this.rows.find(([name])=>name===key)?.[1]??null;}getAll(key){return this.rows.filter(([name])=>name===key).map(([,value])=>value);}[Symbol.iterator](){return this.rows.values();}};const state=core.state;state.tab=resource==='customers'?'customers':'tasks';state.params=new URLSearchParams();state.testMode=demo;state.principal={id:'owner',name:'Synthetic owner',role};const rows=[1,2].map(index=>({public_id:'CRM-IDENTITY-'+index,name:resource==='customers'?'Named customer '+index:undefined,title:resource==='tasks'?'Named task '+index:undefined,status:resource==='customers'?'active':'open',priority:'normal',version:1,owner_id:'owner',created_at:'2026-11-01T00:00:00.000Z'})),legacy={id:'LEGACY-'+resource,name:'Legacy owner-only view',resource,owner_id:'owner',visibility:'private',version:1,config:{columns:['owner_id','owner_id'],sort:'created_at',dir:'desc'}};const controller=createCrmExperienceController({state,api:async(path,options={})=>{requests.push({path,options});const response=await respond?.(path,options);if(response!==undefined)return response;if(path.startsWith('workspace/views?'))return{data:[structuredClone(legacy)]};if(path==='workspace/views'&&options.method==='POST')return{data:{id:'SAVED-'+resource,owner_id:'owner',version:1,...structuredClone(options.body)}};throw Error('Unexpected synthetic CRM view request '+path);},esc:value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),t:core.t,money:String,date:String,icon:iconMarkup,countryChoices:values=>values.map(value=>[value,value]),navigate:(tab,params)=>navigations.push({tab,params:new URLSearchParams(params)}),toast(){},can:permission=>role!=='viewer'||permission==='read',confirmAction:async()=>true,openRecord(){}});return{state,page,tool,document,rows,requests,navigations,storageCalls,async load(params=''){state.params=new URLSearchParams(params);page.innerHTML='<div class="data-panel">'+core.renderTable(state.tab,rows)+'</div>';await controller.decorateList({tab:state.tab,resource,result:{data:rows,meta:{total:2,...meta}},page});},async fire(node,type='click'){const event=node.dispatch(type);await Promise.all(event.pending);await new Promise(resolve=>setImmediate(resolve));return event;},close(){controller.discardChanges();for(const[key,value]of Object.entries(previous)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}};}
 await test('actual emitted CRM columns keep record identity through legacy preferences, saved views, owner-only or empty submissions and saved configuration',async()=>{for(const lang of ['en','zh'])for(const resource of ['customers','tasks']){const key='gyutron.crm.columns.owner.'+resource,storage=new Map([[key,JSON.stringify(['owner_id','owner_id'])]]),primary=resource==='customers'?'name':'title';for(const demo of [false,true]){const snapshot=JSON.stringify([...storage]),h=await crmListHarness({lang,resource,demo,storage});try{await h.load();const assertIdentity=()=>{const cells=h.page.querySelectorAll('tbody tr').map(row=>row.querySelector('.record-list-identity'));assert.equal(cells.length,2);cells.forEach((cell,index)=>{assert.ok(cell);assert.equal(cell.hidden,false);assert.ok(cell.textContent.includes(h.rows[index][primary]));});};assertIdentity();await h.fire(h.page.querySelector('[data-crm-view=LEGACY-'+resource+']'));await h.load(h.navigations.at(-1).params);assertIdentity();for(const empty of [false,true]){await h.fire(h.page.querySelector('[data-crm-columns]'));const form=h.tool.querySelector('form'),locked=form.querySelector('[name=column][value='+primary+']');assert.equal(locked.checked,true);assert.equal(locked.disabled,true);assert.ok(locked.parentNode.textContent.includes(lang==='zh'?'始终显示':'Always visible'));for(const input of form.querySelectorAll('[name=column]'))if(!input.disabled)input.checked=!empty&&input.value==='owner_id';await h.fire(form,'submit');assert.equal(h.tool.open,false);assertIdentity();}await h.fire(h.page.querySelector('[data-crm-save-view]'));const form=h.tool.querySelector('form');form.querySelector('[name=name]').value='Synthetic normalized identity view';await h.fire(form,'submit');const saved=h.requests.findLast(request=>request.path==='workspace/views'&&request.options.method==='POST');assert.ok(saved);assert.deepEqual(saved.options.body.config.columns,[primary]);assert.ok(h.requests.every(request=>request.path.startsWith('workspace/views')));if(demo){assert.deepEqual(h.storageCalls,[]);assert.equal(JSON.stringify([...storage]),snapshot);}else{assert.deepEqual(JSON.parse(storage.get(key)),[primary]);assert.ok(h.storageCalls.some(call=>call.type==='set'));}}finally{h.close();}}}});
+await test('customer workbench exposes its required columns and applies real versioned inline, group and pool actions in both languages',async()=>{
+ for(const lang of ['en','zh']){
+  const group={id:'CUSTOMER-GROUP',name:'Pilot accounts',version:1,customer_count:2};
+  const updates=[];
+  const h=await crmListHarness({lang,meta:{customer_filter_options:{industries:['Optics'],purchase_categories:['Cameras'],customer_sources:['Referral']},country_options:['DE']},respond:(path,options)=>{
+   if(path==='workspace/customer-groups')return {data:[group]};
+   if((path.startsWith('customers/')||path.startsWith('workspace/customer-groups/')||path==='workspace/customer-pool')&&options.method){
+    updates.push({path,method:options.method,body:structuredClone(options.body)});
+    return {data:options.body.records?.map(row=>({id:row.id,ok:true}))||{}};
+   }
+  }});
+  try{
+   h.rows[0].customer_stage='inquiry';
+   h.rows[0].purchase_intent=2;
+   h.rows[0].last_followup_type='call';
+   h.rows[0].last_followup_summary='Follow-up note';
+   const locale=lang==='zh'?'zh-CN':'en-GB',asOf=Date.now();
+   h.rows[0].last_updated_at=new Date(asOf-3*86400000-1000).toISOString();
+   h.rows[1].last_updated_at=new Date(asOf-21*86400000).toISOString();
+   await h.load('status=active&customer_stage=inquiry&purchase_intent=0');
+   assert.deepEqual(h.page.querySelectorAll('thead th[data-customer-column]').filter(th=>!th.hidden).map(th=>th.dataset.customerColumn),['name','owner_id','customer_stage','last_followup_type','last_updated_at','purchase_intent']);
+   assert.equal(h.page.querySelector('[data-customer-column=country]').hidden,true);
+   assert.ok(h.page.querySelector('td[data-customer-column=last_followup_type]').textContent.includes('Follow-up note'));
+   const [recent,older]=h.page.querySelectorAll('td[data-customer-column=last_updated_at] time');
+   assert.equal(recent.textContent,new Intl.RelativeTimeFormat(locale,{numeric:'always'}).format(-3,'day'));
+   assert.equal(older.textContent,new Intl.DateTimeFormat(locale,{year:'numeric',month:'short',day:'numeric'}).format(new Date(h.rows[1].last_updated_at)));
+   assert.equal(older.getAttribute('datetime'),h.rows[1].last_updated_at);
+   assert.equal(h.page.querySelector('.customer-filter-count').textContent,'2');
+   const advance=h.page.querySelector('[data-crm-advanced]');await h.fire(advance);
+   const form=h.tool.querySelector('form');
+   assert.equal(form.querySelector('[name=purchase_intent]').value,'0');
+   assert.equal(form.querySelector('[name=purchase_category]').querySelector('option[value=Cameras]').value,'Cameras');
+   form.querySelector('[name=customer_stage]').value='sample_order';
+   form.querySelector('[name=no_sale_days]').value='60';
+   await h.fire(form,'submit');
+   assert.deepEqual(Object.fromEntries(h.navigations.at(-1).params),{status:'active',customer_stage:'sample_order',purchase_intent:'0',no_sale_days:'60'});
+   const stage=h.page.querySelector('[data-customer-inline=customer_stage]');stage.value='won';await h.fire(stage,'change');
+   assert.deepEqual(updates.at(-1),{path:'customers/CRM-IDENTITY-1',method:'PATCH',body:{version:1,customer_stage:'won'}});
+   const star=h.page.querySelector('[data-customer-inline=purchase_intent][data-rating=3]');await h.fire(star);
+   assert.deepEqual(updates.at(-1),{path:'customers/CRM-IDENTITY-1',method:'PATCH',body:{version:1,purchase_intent:3}});
+   const selectPage=h.page.querySelector('[data-crm-select-page]');selectPage.checked=true;await h.fire(selectPage,'change');
+   const keys=h.rows.map(row=>({id:row.public_id,version:row.version}));
+   for(const action of ['group-add','group-remove','pool-return']){
+    await h.fire(h.page.querySelector('[data-customer-bulk='+action+']'));
+    assert.equal(h.tool.open,true);
+    await h.fire(h.tool.querySelector('form'),'submit');
+    const expected=action==='pool-return'?{path:'workspace/customer-pool',action:'return'}:{path:'workspace/customer-groups/CUSTOMER-GROUP/members',action:action.slice(6)};
+    assert.deepEqual(updates.at(-1),{path:expected.path,method:'POST',body:{action:expected.action,records:keys}});
+    await h.fire(h.tool.querySelector('[data-crm-close]'));
+   }
+   await h.load('pool=true');await h.fire(h.page.querySelector('[data-customer-claim]'));
+   assert.deepEqual(updates.at(-1),{path:'workspace/customer-pool',method:'POST',body:{action:'claim',records:keys.slice(0,1)}});
+  }finally{h.close();}
+ }
+});
 await test('actual emitted CRM native checkbox labels activate exactly the intended record and update bulk selection without network writes',async()=>{for(const lang of ['en','zh'])for(const resource of ['customers','tasks']){const h=await crmListHarness({lang,resource,demo:true});try{await h.load();const labels=h.page.querySelectorAll('tbody .crm-select-target'),inputs=labels.map(label=>label.querySelector('input[type=checkbox]')),before=h.requests.length;assert.equal(labels.length,2);assert.ok(inputs[0].getAttribute('aria-label').includes(h.rows[0][resource==='customers'?'name':'title']));labels[0].click();assert.equal(inputs[0].checked,true);assert.equal(inputs[1].checked,false);assert.ok(h.page.querySelector('[data-crm-selection-count]').textContent.startsWith('1 '));const pageInput=h.page.querySelector('[data-crm-select-page]');pageInput.closest('label').click();assert.ok(inputs.every(input=>input.checked));assert.ok(h.page.querySelector('[data-crm-selection-count]').textContent.startsWith('2 '));labels[0].click();assert.equal(inputs[0].checked,false);assert.equal(inputs[1].checked,true);assert.equal(pageInput.indeterminate,true);assert.ok(h.page.querySelector('[data-crm-selection-count]').textContent.startsWith('1 '));assert.equal(h.requests.length,before);}finally{h.close();}}const viewer=await crmListHarness({role:'viewer'});try{await viewer.load();assert.equal(viewer.page.querySelector('.crm-select-target'),null);}finally{viewer.close();}});
 
 await test('actual emitted New quotation retains only accepted customer and opportunity scope without writing or reusing list filters',async()=>{

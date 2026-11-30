@@ -1,5 +1,17 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-11-30 (Codex) — T-005 Part B, customer workspace.**
+> Scope: EN/ZH customer overview, directory filters and inline edits,
+> public pool, groups, CSV, archive navigation and Test mode fixtures.
+> Authoritative paths: `migrations/0016_customer_management.sql`,
+> `src/platform/crm/`, the workspace API and admin CRM clients.
+> Verification: bilingual browser walkthrough, local D1 create/update/group/return/claim,
+> archive and restore after reload, plus repository gates and legacy backup regression.
+> Deploy: local `accio/t005-customers` based on Part A; version 2026.11.30.2.
+> Limits: prior sale dates require a dated matched order or recorded win.
+> Rollback: revert code locally. The migration is additive; keep existing rows and new columns.
+> Next: review in the existing 127.0.0.1:8801 preview with the T-005 completion report.
+
 > **2026-11-30 (Codex) — T-005 Part A, admin follow-up.**
 > Scope: shared country labels/selection in orders, fulfillment and customer records;
 > workspace-language rendering for known saved reports and synthetic workspace labels.

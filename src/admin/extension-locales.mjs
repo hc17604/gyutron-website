@@ -853,6 +853,20 @@ export const WORKSPACE_STATUS_COPY = {
 };
 
 export const WORKSPACE_FIELD_COPY = {
+  customer_stage: ['Customer stage', '客户阶段'],
+  purchase_intent: ['Purchase intent', '采购意向'],
+  annual_purchase_band: ['Annual purchase band (USD)', '年采购额（美元）'],
+  purchase_category: ['Purchase category', '采购品类'],
+  customer_source: ['Customer source', '客户来源'],
+  in_pool: ['In customer pool', '在公海'],
+  pool_entered_at: ['Entered pool at', '进入公海时间'],
+  last_followup_type: ['Latest follow-up type', '最近跟进类型'],
+  last_followup_summary: ['Latest follow-up summary', '最近跟进摘要'],
+  last_followup_at: ['Latest follow-up at', '最近跟进时间'],
+  last_updated_at: ['Last updated at', '最近更新时间'],
+  last_sale_at: ['Last recorded sale at', '最近记录的成交时间'],
+  customer_groups: ['Customer groups', '客户分组'],
+  churn: ['At risk', '流失预警'],
   id: ['ID', '编号'],
   public_id: ['Record reference', '记录编号'],
   contact_name: ['Contact name', '联系人'],

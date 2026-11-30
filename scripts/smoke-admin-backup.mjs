@@ -11,7 +11,7 @@ import { quoteSnapshot } from '../src/platform/quotes/repository.mjs';
 import { renderQuoteDocument } from '../src/platform/quotes/document.mjs';
 import { handleAdminSystem } from '../src/api/admin-system.mjs';
 
-const migrations = ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql', '0006_operations_quotes.sql','0007_operations.sql','0008_intelligence.sql','0009_workspace_experience.sql','0010_workspace_notifications.sql','0011_analytics_observations.sql','0012_catalog_drafts.sql','0013_catalog_trade_terms.sql','0014_catalog_draft_media.sql','0015_customer_pins.sql'];
+const migrations = ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql', '0006_operations_quotes.sql','0007_operations.sql','0008_intelligence.sql','0009_workspace_experience.sql','0010_workspace_notifications.sql','0011_analytics_observations.sql','0012_catalog_drafts.sql','0013_catalog_trade_terms.sql','0014_catalog_draft_media.sql','0015_customer_pins.sql','0016_customer_management.sql'];
 const stamp = '2026-11-03T05:00:00.000Z';
 const staffPassword = 'Recovery-test-password-only';
 const staffHash = await hashStaffPassword(staffPassword);
@@ -102,8 +102,8 @@ await test('explicit snapshot covers all persistent tables, tracking and schema 
   const fixture = makeDatabase(); const snapshot = await createBackupSnapshot(fixture.db);
   assert.deepEqual(Object.keys(snapshot.tables), [...BACKUP_TABLES, 'd1_migrations']);
   for (const table of BACKUP_TABLES) assert.equal(snapshot.manifest.counts[table], fixture.sqlite.prepare(`SELECT COUNT(*) n FROM ${table}`).get().n);
-  assert.equal(snapshot.manifest.migrations.length, 15); assert.equal(snapshot.manifest.schema_version, 7);
-  assert.equal(snapshot.manifest.migration_version, '0015_customer_pins.sql');
+  assert.equal(snapshot.manifest.migrations.length, 16); assert.equal(snapshot.manifest.schema_version, 7);
+  assert.equal(snapshot.manifest.migration_version, '0016_customer_management.sql');
   for (const table of EXCLUDED_BACKUP_TABLES) { assert.equal(snapshot.tables[table], undefined); assert.ok(snapshot.schema.some(row => row.name === table)); }
   assert.equal(fixture.trace.batches.length, 2); assert.ok(fixture.trace.batches[0].every(sql => sql.startsWith('PRAGMA table_info'))); assert.ok(fixture.trace.batches[1][0].includes('sqlite_master'));
   assert.equal(fixture.trace.individualReads.length, 2);
@@ -258,7 +258,7 @@ await test('formats 3 through 5 restore their historical tables and migration re
     {version: 5, baseline: '0011', next: '0012', removed: ['catalog_drafts','crm_customer_pins']},
   ];
   for (const {version, baseline, next, removed} of formats) {
-    const {db,sqlite} = makeDatabase();
+    const {db,sqlite} = makeDatabase({through:15});
     const legacy = await createBackupSnapshot(db);
     legacy.manifest.schema_version = version;
     legacy.manifest.application_schema_baseline = 'operations-workspace-' + baseline;
@@ -311,7 +311,7 @@ await test('format 6 media-era backups restore in their original shape and accep
  }finally{restored.close();sqlite.close();}
 });
 await test('format 7 preserves private pins, product media, reviewed draft identity, approval state, version and idempotency alongside analytics', async () => {
-  const {db,sqlite} = makeDatabase();
+  const {db,sqlite} = makeDatabase({through:15});
   sqlite.prepare('INSERT INTO crm_customer_pins(owner_id,customer_id) VALUES(?,?)').run('USR-recovery','CUS-recovery');
   sqlite.prepare('UPDATE catalog_drafts SET media_ids=?').run(JSON.stringify(['gy-a50','gy-a62k']));
   sqlite.prepare("UPDATE catalog_drafts SET sales_unit='set',min_order_qty=20,lead_time_days=0 WHERE id='DRAFT-recovery'").run();
@@ -331,6 +331,28 @@ await test('format 7 preserves private pins, product media, reviewed draft ident
     assert.equal(recovered.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
     assert.deepEqual(recovered.prepare('PRAGMA foreign_key_check').all(), []);
   } finally { recovered.close(); sqlite.close(); }
+});
+await test('customer management upgrades format 7 without changing legacy customers and restores group membership', async () => {
+  const old=makeDatabase({through:15}), restored=new DatabaseSync(':memory:');
+  try {
+    const before=old.sqlite.prepare("SELECT status,owner_id FROM crm_customers WHERE public_id='CUS-recovery'").get();
+    old.sqlite.exec(readFileSync(new URL('../migrations/0016_customer_management.sql',import.meta.url),'utf8'));
+    const defaults=old.sqlite.prepare("SELECT status,owner_id,customer_stage,purchase_intent,in_pool FROM crm_customers WHERE public_id='CUS-recovery'").get();
+    assert.deepEqual({...defaults},{...before,customer_stage:'unset',purchase_intent:0,in_pool:0});
+    old.sqlite.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run('0016_customer_management.sql');
+    old.sqlite.prepare("INSERT INTO crm_customer_groups (id,name,created_at,updated_at) VALUES ('REC-GROUP','Sensors','2026-11-04','2026-11-04')").run();
+    old.sqlite.prepare("INSERT INTO crm_customer_group_members (group_id,customer_id) VALUES ('REC-GROUP','CUS-recovery')").run();
+    old.sqlite.prepare("UPDATE crm_customers SET customer_stage='sample_order',purchase_intent=3,in_pool=1,pool_entered_at='2026-11-04' WHERE public_id='CUS-recovery'").run();
+    const snapshot=await createBackupSnapshot(old.db);
+    assert.equal(snapshot.manifest.schema_version,7);
+    assert.equal(snapshot.manifest.application_schema_baseline,'operations-workspace-0016');
+    assert.equal(snapshot.manifest.counts.crm_customer_group_members,1);
+    restored.exec('PRAGMA foreign_keys=ON; BEGIN'); restored.exec(await backupToSql(snapshot)); restored.exec('COMMIT');
+    const data=restored.prepare("SELECT customer_stage,purchase_intent,in_pool,pool_entered_at FROM crm_customers WHERE public_id='CUS-recovery'").get();
+    assert.deepEqual({...data},{customer_stage:'sample_order',purchase_intent:3,in_pool:1,pool_entered_at:'2026-11-04'});
+    assert.equal(restored.prepare("SELECT customer_id FROM crm_customer_group_members WHERE group_id='REC-GROUP'").get().customer_id,'CUS-recovery');
+    assert.deepEqual(restored.prepare('PRAGMA foreign_key_check').all(),[]);
+  } finally { old.sqlite.close(); restored.close(); }
 });
 await test('session table schema is required even though its live rows are excluded', async () => {
   const { db, sqlite } = makeDatabase(); sqlite.exec('DROP TABLE admin_owner_sessions');

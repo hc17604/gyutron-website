@@ -34,9 +34,10 @@ export const WORKSPACE_NAVIGATION_MENUS = Object.freeze({
     ['#catalog?queue=approved', 'Approved', '已通过'],
   ])]),
   customers: menu('Customers', '客户', [group('Customer records', '客户记录', [
-    ['#customers', 'All customers', '全部客户'],
-    ['#customers?status=active', 'Active customers', '活跃客户'],
-    ['#customers?status=prospect', 'Prospective customers', '潜在客户'],
+    ['#customers?view=overview', 'Customer overview', '客户总览'],
+    ['#customers', 'Customer list', '客户列表'],
+    ['#customers?pool=true', 'Customer pool', '公海客户'],
+    ['#customers?view=groups', 'Customer groups', '客户分组'],
     ['#customers?archived=true', 'Archived customers', '已归档客户'],
   ])]),
   pipeline: menu('Sales pipeline', '销售管道', [group('Opportunities', '商机', [

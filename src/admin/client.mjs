@@ -5,12 +5,19 @@ import { COUNTRY_CLIENT_SOURCE } from './country-presentation.mjs';
 import { ADMIN_ICON_HTML } from './icons.mjs';
 import { CHARTS_RUNTIME_ASSET } from './charts-runtime-url.mjs';
 import { WORKSPACE_STATUS_COPY } from './extension-locales.mjs';
+import { CUSTOMER_COLUMNS, DEFAULT_CUSTOMER_COLUMNS, CUSTOMER_OPTIONS, CUSTOMER_COPY, CUSTOMER_FILTERS } from './customer-workbench-data.mjs';
 
 export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   'use strict';
   const commandSubpages = ${JSON.stringify(Object.entries(WORKSPACE_NAVIGATION_MENUS).flatMap(([tab,menu]) => menu.groups.flatMap(group => group.items.filter(item => item.href.startsWith('#'+tab+'?')).map(item => [tab,item.href,item.en,item.zh]))))};
   const ICONS = ${JSON.stringify(ADMIN_ICON_HTML)};
   const orderStatusCopy = ${JSON.stringify(WORKSPACE_STATUS_COPY)};
+  const customerColumns = ${JSON.stringify(CUSTOMER_COLUMNS)};
+  const defaultCustomerColumns = ${JSON.stringify(DEFAULT_CUSTOMER_COLUMNS)};
+  const customerOptionValues = ${JSON.stringify(CUSTOMER_OPTIONS)};
+  const customerCopy = ${JSON.stringify(CUSTOMER_COPY)};
+  const customerFilterKeys = ${JSON.stringify(CUSTOMER_FILTERS)};
+  const customerNavItems = ${JSON.stringify(WORKSPACE_NAVIGATION_MENUS.customers.groups.flatMap(group=>group.items))};
   const icon = (name) => Object.hasOwn(ICONS,name) ? ICONS[name] : ICONS['circle-help'];
   const boot = JSON.parse(document.getElementById('workspace-bootstrap').textContent);
   const normalizeWorkspaceLanguage = ${normalizeWorkspaceLanguage.toString()};
@@ -77,9 +84,11 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     activity: { title: 'logActivity', empty: 'noActivities', description: 'noActivitiesDescription', resource: 'activities' },
   };
   const intakeStatuses = { leads:['new','reviewing','replied','closed','spam'],rfqs:['new','reviewing','waiting_for_info','quoted','won','lost','spam'],support:['new','reviewing','replied','closed','spam'],downloads:['new','approved','rejected','fulfilled','spam'] };
-  const labels = {public_id:'reference',name:'name',company:'customer',contact_name:'contactName',email:'email',phone:'phone',country:'country',industry:'industry',website:'website',status:'status',owner_id:'owner',notes:'notes',title:'title',customer_id:'customer',customer_name:'customer',stage:'stage',amount_minor:'amount',currency:'currency',probability:'probability',expected_close_date:'expectedClose',due_date:'dueDate',priority:'priority',description:'description',opportunity_id:'opportunity',type:'type',subject:'subject',body:'body',occurred_at:'occurredAt',created_at:'createdAt',updated_at:'updatedAt',actor_name:'actor',actor_id:'actor',action:'action',entity_type:'type',entity_id:'reference',summary:'summary',internal_note:'internalNote',message:'message',application_description:'description',product_interest:'product',product_category:'product',product_model:'product',requested_file:'product',quantity:'quantity',event_type:'action',event_id:'reference',source:'source',version:'version',serial_number:'serialNumber',issue_type:'issueType',timeline:'timeline',locale:'locale',access_type:'accessType',source_page:'sourcePage',utm_source:'utmSource',utm_medium:'utmMedium',utm_campaign:'utmCampaign',ip_country:'ipCountry'};
+  const labels = {public_id:'reference',name:'name',company:'customer',contact_name:'contactName',email:'email',phone:'phone',country:'country',industry:'industry',website:'website',status:'status',owner_id:'owner',customer_stage:'customerStage',purchase_intent:'customerIntent',annual_purchase_band:'customerAnnualPurchase',purchase_category:'customerPurchaseCategory',customer_source:'customerSource',pool_entered_at:'customerPoolEntered',notes:'notes',title:'title',customer_id:'customer',customer_name:'customer',stage:'stage',amount_minor:'amount',currency:'currency',probability:'probability',expected_close_date:'expectedClose',due_date:'dueDate',priority:'priority',description:'description',opportunity_id:'opportunity',type:'type',subject:'subject',body:'body',occurred_at:'occurredAt',created_at:'createdAt',updated_at:'updatedAt',actor_name:'actor',actor_id:'actor',action:'action',entity_type:'type',entity_id:'reference',summary:'summary',internal_note:'internalNote',message:'message',application_description:'description',product_interest:'product',product_category:'product',product_model:'product',requested_file:'product',quantity:'quantity',event_type:'action',event_id:'reference',source:'source',version:'version',serial_number:'serialNumber',issue_type:'issueType',timeline:'timeline',locale:'locale',access_type:'accessType',source_page:'sourcePage',utm_source:'utmSource',utm_medium:'utmMedium',utm_campaign:'utmCampaign',ip_country:'ipCountry'};
   const demoCopy={backupNow:['Create sample snapshot','创建演示快照'],backupCreated:['Sample snapshot created in Test mode.','已在演示模式创建模拟快照。'],passwordReset:['Password change simulated. No live credentials changed.','口令修改已模拟，真实凭据未改变。'],verified:['Simulated verification','模拟校验'],connected:['Demo ready','演示就绪'],retentionOk:['Sample retention policy','模拟保留策略'],current:['Sample current','演示有效']};
-  const t = (key) => (state.testMode&&demoCopy[key]?demoCopy[key][state.lang==='zh'?1:0]:null) || localeData.core[state.lang]?.[key] || (state.lang==='zh'?zh[key]:en[key]) || en[key] || key;
+  const t = (key) => (state.testMode&&demoCopy[key]?demoCopy[key][state.lang==='zh'?1:0]:null) || localeData.core[state.lang]?.[key] || customerCopy[key]?.[state.lang==='zh'?1:0] || (state.lang==='zh'?zh[key]:en[key]) || en[key] || key;
+  const customerChoices=(field)=>customerOptionValues[field].map(([key,en,zh])=>[key,state.lang==='zh'?zh:en]);
+  const customerChoice=(field,value)=>customerChoices(field).find(([key])=>key===String(value))?.[1]||t('none');
   const localeCode=()=>({en:'en-GB',zh:'zh-CN'}[state.lang] || 'en-GB');
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const human = (value) => {const key='status.'+value,translated=t(key);return translated!==key?translated:Object.hasOwn(orderStatusCopy,value)?orderStatusCopy[value][state.lang==='zh'?1:0]:String(value||'').replace(/_/g,' ');};
@@ -151,6 +160,22 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   let toastTimer;
   function toast(message,error) { const el=document.getElementById('workspace-toast'); clearTimeout(toastTimer); el.textContent=(state.testMode?t('testModeDemo')+' · ':'')+message; el.classList.toggle('toast-error',Boolean(error)); el.hidden=false; toastTimer=setTimeout(()=>{el.hidden=true;},6500); }
   function heading(title,description,actions) { return '<div class="page-heading"><div><p class="eyebrow">'+esc((state.tab==='settings'||state.tab==='audit'?t('management'):t('workspaceNav'))+(state.testMode?' · '+t('testModeDemo'):''))+'</p><h1>'+esc(title)+'</h1><p class="page-description">'+esc(description)+'</p></div><div class="heading-actions">'+(actions||'')+'</div></div>'; }
+  const customerPageKind=()=>state.params.get('archived')==='true'?'archive':state.params.get('pool')==='true'?'pool':state.params.get('view')==='overview'?'overview':state.params.get('view')==='groups'?'groups':'list';
+  const customerTitles={overview:'customerOverview',list:'customerList',pool:'customerPool',groups:'customerGroups',archive:'customerArchived'};
+  function customerHeading(actions=''){
+    const selected=customerPageKind();
+    const nav='<nav class="customer-section-nav" aria-label="'+attr(t('nav.customers'))+'">'+customerNavItems.map((item,index)=>'<a href="'+attr(item.href)+'"'+(['overview','list','pool','groups','archive'][index]===selected?' aria-current="page"':'')+'>'+esc(state.lang==='zh'?item.zh:item.en)+'</a>').join('')+'</nav>';
+    return heading(t(customerTitles[selected]),'',actions)+nav;
+  }
+  function customerFilterScope(){
+    const params=new URLSearchParams(state.params);
+    for(const key of [...customerFilterKeys,'page','view_id','record','record_type'])params.delete(key);
+    return params;
+  }
+  function customerPagination(meta){
+    const limit=String(meta.limit||25),sizes=[...new Set(['10','25','50','100',limit])].sort((a,b)=>Number(a)-Number(b));
+    return '<div class="customer-pagination">'+pagination(meta)+'<label>'+esc(t('customerRowsPerPage'))+'<select data-filter="limit">'+sizes.map(size=>'<option value="'+attr(size)+'"'+(limit===size?' selected':'')+'>'+esc(size)+'</option>').join('')+'</select></label></div>';
+  }
   const createButton=(tab,context)=>can('write') && schema[tab]?'<button class="button button-primary" type="button" data-create="'+attr(schema[tab].resource)+'"'+(context||'')+'>'+icon('plus')+esc(t(schema[tab].title))+'</button>':'';
   function emptyState(title,description,action) { return '<div class="empty-state"><h2>'+esc(t(title))+'</h2><p>'+esc(t(description))+'</p>'+(action||'')+'</div>'; }
   const viewLink=(tab,label)=>'<a class="text-link" href="#'+attr(tab)+'">'+esc(t(label||'viewAll'))+icon('arrow-right')+'</a>';
@@ -162,22 +187,26 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   const extensionControllers={};const extensionPromises={};
   let chartsRuntimePromise;
   async function loadChartsRuntime(){if(!chartsRuntimePromise)chartsRuntimePromise=import(${JSON.stringify(CHARTS_RUNTIME_ASSET)}).catch(error=>{chartsRuntimePromise=null;throw error;});return chartsRuntimePromise;}
-  const extensionDeps=()=>({state,page,api,esc,t,icon,countryLabel,countryName,countryChoices,toast,navigate,workspaceHash,can,confirmAction,money,date,heading,pagination,showDialog,dialogHeader,dialog,showFormError,setFormBusy,openRecord,recordButton,localeData,loadPage,closeRecordDialog,reload:loadPage,openMemberForm,openPasswordForm,openBackupForm,loadChartsRuntime});
+  const extensionDeps=()=>({state,page,api,esc,t,icon,countryLabel,countryName,countryChoices,toast,navigate,workspaceHash,can,confirmAction,money,date,heading,pagination,showDialog,dialogHeader,dialog,showFormError,setFormBusy,openRecord,recordButton,localeData,loadPage,closeRecordDialog,reload:loadPage,openMemberForm,openPasswordForm,openBackupForm,loadChartsRuntime,customerHeading,customerFilterScope,loadCustomerCharts});
   const extensionFactories={
     analytics:'createAnalyticsController',
     catalog:'createCatalogController',
     operations:'createOperationsController',
     intelligence:'createIntelligenceController',
   };
-  async function getExtensionController(kind){
-    if(extensionControllers[kind])return extensionControllers[kind];
-    if(['analytics','catalog'].includes(kind)&&!document.querySelector('link[data-'+kind+'-styles]')){
+  function ensureExtensionStyles(kind){
+    if(!document.querySelector('link[data-'+kind+'-styles]')){
       const link=document.createElement('link');
       link.rel='stylesheet';
       link.href='/admin/assets/'+kind+'.css';
       link.setAttribute('data-'+kind+'-styles','true');
       document.head.appendChild(link);
     }
+  }
+  function loadCustomerCharts(){ensureExtensionStyles('analytics');return import('/admin/assets/analytics-charts.js');}
+  async function getExtensionController(kind){
+    if(extensionControllers[kind])return extensionControllers[kind];
+    if(['analytics','catalog'].includes(kind))ensureExtensionStyles(kind);
     if(!extensionPromises[kind]){
       extensionPromises[kind]=import('/admin/assets/'+kind+'.js')
         .then(module=>extensionControllers[kind]=module[extensionFactories[kind]](extensionDeps()))
@@ -256,11 +285,11 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(tab==='activity')filters=filterSelect('type',['note','call','email','meeting'],'allTypes');
     if(tab==='inbox')filters=inboxFilters();
     if(tab==='activity'&&(!state.params.get('sort')||state.params.get('sort')==='occurred_at')&&(!state.params.get('dir')||state.params.get('dir')==='desc'))extra=(extra||'')+'<span class="filter-order-hint">'+icon('clock')+esc(t('mostRecentActivity'))+'</span>';
-    return '<div class="filter-toolbar"><form class="filter-group" data-filter-form><label class="search-field"><span class="sr-only">'+esc(t('search'))+'</span>'+iconSearch+'<input name="q" type="search" value="'+attr(state.params.get('q')||'')+'" placeholder="'+attr(t('searchPlaceholder'))+'"></label>'+filters+'<button class="button button-small filter-submit" type="submit" title="'+attr(t('search'))+'" aria-label="'+attr(t('search'))+'">'+icon('search')+'<span class="filter-submit-label">'+esc(t('search'))+'</span></button></form>'+(extra||'')+'</div>'+((tab==='tasks'&&state.params.get('overdue')==='true')||(tab==='pipeline'&&state.params.get('closed')==='false')?'<div class="filter-context">'+icon('filter')+'<strong>'+esc(t(tab==='tasks'?'overdueTasks':'openOpportunities'))+'</strong><button class="text-link" type="button" data-clear-filters>'+esc(t('clearFilters'))+'</button></div>':'');
+    return '<div class="filter-toolbar"><form class="filter-group" data-filter-form><label class="search-field"><span class="sr-only">'+esc(t('search'))+'</span>'+iconSearch+'<input name="q" type="search" value="'+attr(state.params.get('q')||'')+'" placeholder="'+attr(t(tab==='customers'?'customerSearch':'searchPlaceholder'))+'"></label>'+filters+'<button class="button button-small filter-submit" type="submit" title="'+attr(t('search'))+'" aria-label="'+attr(t('search'))+'">'+icon('search')+'<span class="filter-submit-label">'+esc(t('search'))+'</span></button></form>'+(extra||'')+'</div>'+((tab==='tasks'&&state.params.get('overdue')==='true')||(tab==='pipeline'&&state.params.get('closed')==='false')?'<div class="filter-context">'+icon('filter')+'<strong>'+esc(t(tab==='tasks'?'overdueTasks':'openOpportunities'))+'</strong><button class="text-link" type="button" data-clear-filters>'+esc(t('clearFilters'))+'</button></div>':'');
   }
   function filterSelect(name,values,placeholder) { const selected=state.params.get(name);return '<label><span class="sr-only">'+esc(t(name))+'</span><select class="filter-select" data-filter="'+attr(name)+'" title="'+attr(values.includes(selected)?human(selected):t(placeholder))+'"><option value="">'+esc(t(placeholder))+'</option>'+values.map((value)=>'<option value="'+attr(value)+'"'+(selected===value?' selected':'')+'>'+esc(human(value))+'</option>').join('')+'</select></label>'; }
   function listQuery() { const params=new URLSearchParams(state.params);if(state.tab==='customers')params.set('with_contacts','true');if(state.tab==='activity'&&!params.has('sort')){params.set('sort','occurred_at');if(!params.has('dir'))params.set('dir','desc');}params.delete('record');params.delete('record_type'); if(!params.has('limit'))params.set('limit','25'); return params.toString(); }
-  function exportButton(resource) { if(!can('export'))return ''; const params=new URLSearchParams(state.params);params.delete('page');params.delete('limit');params.delete('record');params.delete('record_type');params.set('resource',resource);params.set('language',state.lang); return state.testMode?'<button class="button" type="button" data-demo-action="export" data-demo-path="export?'+attr(params.toString())+'">'+icon('download')+' '+esc(t('export'))+'</button>':'<a class="button" href="/admin/api/export?'+attr(params.toString())+'">'+icon('download')+' '+esc(t('export'))+'</a>'; }
+  function exportButton(resource) { if(!can('export'))return ''; const params=new URLSearchParams(state.params);params.delete('page');params.delete('limit');params.delete('record');params.delete('record_type');params.set('resource',resource);params.set('language',state.lang);if(resource==='customers')params.set('with_contacts','true');return state.testMode?'<button class="button" type="button" data-demo-action="export" data-demo-path="export?'+attr(params.toString())+'">'+icon('download')+' '+esc(t('export'))+'</button>':'<a class="button" href="/admin/api/export?'+attr(params.toString())+'">'+icon('download')+' '+esc(t('export'))+'</a>'; }
   async function loadPage() {
     const id=++state.loadId; if(state.controller)state.controller.abort();state.controller=new AbortController();
     page.setAttribute('aria-busy','true');
@@ -268,6 +297,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     else if(!((state.tab==='analytics'&&page.querySelector('.analytics-workspace'))||(state.tab==='catalog'&&page.querySelector('.catalog-workspace'))))page.innerHTML=heading(t('nav.'+state.tab),t('description.'+state.tab))+'<div class="loading-state"><span class="loading-bar" aria-label="'+attr(t('loading'))+'"></span></div>';
     try {
       if(state.tab==='overview'){const result=await api('dashboard',{signal:state.controller.signal});if(id!==state.loadId)return;state.pageData=unwrap(result);renderOverview(state.pageData);loadOverviewAdviser(id);}
+      else if(state.tab==='customers'&&['overview','groups'].includes(customerPageKind())){const controller=await getCrmController();if(id!==state.loadId)return;await controller.loadCustomerView({page,params:new URLSearchParams(state.params),signal:state.controller.signal});}
       else if(state.tab==='settings'){await loadSettings(id);}
       else if(state.tab==='quotes'){const controller=await getQuotesController();if(id!==state.loadId)return;await controller.loadPage(new URLSearchParams(state.params),state.controller.signal);if(id!==state.loadId)return;}
       else if(extensionTabs.includes(state.tab)){const kind=['analytics','catalog'].includes(state.tab)?state.tab:['sources','reports','automations','rules'].includes(state.tab)?'operations':'intelligence';const controller=await getExtensionController(kind);if(id!==state.loadId)return;await controller.loadPage(new URLSearchParams(state.params),state.controller.signal);if(id!==state.loadId)return;}
@@ -498,14 +528,23 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   function renderList(tab,result) {
     const rows=Array.isArray(result.data)?result.data:[];const meta=result.meta || {total:rows.length,page:1,limit:25};const resource=schema[tab].resource;
     const boardToggle=tab==='pipeline'?'<div class="view-toggle"><button type="button" data-view="board" aria-pressed="'+(state.pipelineMode==='board')+'">'+esc(t('board'))+'</button><button type="button" data-view="table" aria-pressed="'+(state.pipelineMode==='table')+'">'+esc(t('table'))+'</button></div>':'';
+    const customerList=tab==='customers',pool=customerList&&customerPageKind()==='pool';
+    const isArchive=state.params.get('archived')==='true';
+    const listFooter=customerList?customerPagination(meta):pagination(meta);
+    const panelClass='data-panel'+(customerList?' customer-list-panel':'');
     let content='';
-    if(rows.length){if(tab==='pipeline'&&state.pipelineMode==='board')content=renderKanban(rows,meta)+pagination(meta);else content='<div class="data-panel">'+renderTable(tab,rows)+pagination(meta)+'</div>';}
-    else {const filtered=Boolean(state.params.get('q')||state.params.get('status')||state.params.get('stage')||state.params.get('priority')||state.params.get('type')||state.params.get('archived')||(tab==='customers'&&['country','industry','owner_id','created_from','created_to','updated_from','pinned'].some(key=>state.params.get(key))));content='<div class="data-panel">'+emptyState(filtered?'noResults':schema[tab].empty,filtered?'noResultsDescription':schema[tab].description,filtered?'<button class="button" type="button" data-clear-filters>'+esc(t('clearFilters'))+'</button>':createButton(tab))+'</div>';}
+    if(rows.length){if(tab==='pipeline'&&state.pipelineMode==='board')content=renderKanban(rows,meta)+pagination(meta);else content='<div class="'+panelClass+'">'+renderTable(tab,rows)+listFooter+'</div>';}
+    else {
+      const filtered=(customerList?customerFilterKeys:['q','status','stage','priority','type','archived']).some(key=>state.params.has(key));
+      const emptyTitle=filtered?'noResults':pool?'customerNoPool':schema[tab].empty;
+      content='<div class="'+panelClass+'">'+emptyState(emptyTitle,filtered?'noResultsDescription':pool?'':schema[tab].description,filtered?'<button class="button" type="button" data-clear-filters>'+esc(t('clearFilters'))+'</button>':pool||isArchive?'':createButton(tab))+(customerList?listFooter:'')+'</div>';
+    }
     const distributions={pipeline:['stage',stages],tasks:['status',['open','in_progress','done']],activity:['type',['note','call','email','meeting']]};
     const [dimension,values]=distributions[tab]||[];
     const totals=tab==='pipeline'&&hasStageTotals(rows,meta)?meta.stage_counts:null;
-    page.innerHTML=heading(t('nav.'+tab),t('description.'+tab),exportButton(resource)+createButton(tab))+(tab==='customers'?customerDirectorySummary(rows,meta):'')+filterToolbar(tab,boardToggle)+(state.params.get('archived')==='true'?'<div class="info-banner">'+esc(t('archivedHint'))+'</div>':'')+(tab==='pipeline'?pipelineScopeSummary(rows,meta):'')+(dimension&&state.params.get('archived')!=='true'?recordDistribution(rows,dimension,values,totals):'')+content;
-    if(can('archive')&&['customers','pipeline','tasks'].includes(tab)){const actions=document.querySelector('.heading-actions');actions.insertAdjacentHTML('afterbegin','<button class="button button-subtle" type="button" data-toggle-archived>'+esc(state.params.get('archived')==='true'?t('activeRecords'):t('archivedRecords'))+'</button>');}
+    const actions=exportButton(resource)+(pool||customerList&&isArchive?'':createButton(tab));
+    page.innerHTML=(customerList?customerHeading(actions):heading(t('nav.'+tab),t('description.'+tab),actions))+filterToolbar(tab,boardToggle)+(isArchive&&!customerList?'<div class="info-banner">'+esc(t('archivedHint'))+'</div>':'')+(tab==='pipeline'?pipelineScopeSummary(rows,meta):'')+(dimension&&state.params.get('archived')!=='true'?recordDistribution(rows,dimension,values,totals):'')+content;
+    if(can('archive')&&['pipeline','tasks'].includes(tab)){const actions=document.querySelector('.heading-actions');actions.insertAdjacentHTML('afterbegin','<button class="button button-subtle" type="button" data-toggle-archived>'+esc(state.params.get('archived')==='true'?t('activeRecords'):t('archivedRecords'))+'</button>');}
     if(['customers','pipeline','tasks'].includes(tab)){const loadId=state.loadId;getCrmController().then(controller=>{if(loadId===state.loadId)controller.decorateList({tab,resource,result,page});}).catch(error=>toast(error.message,true));}
   }
   function recordDistribution(rows,dimension,values,totals=null){
@@ -529,40 +568,67 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     });
     return '<section class="record-distribution" aria-label="'+attr(title)+'"><div class="record-distribution-title">'+icon('analytics')+'<h2>'+esc(title)+'</h2><span>'+esc(totals?overviewCopy('All matching records','全部匹配记录'):overviewCopy('This page','当前页'))+'</span></div><svg class="record-distribution-track" viewBox="0 0 '+offset+' 7" preserveAspectRatio="none" aria-hidden="true" focusable="false">'+segments.join('')+'</svg><div class="record-distribution-legend">'+links.join('')+'</div></section>';
   }
-  function customerDirectorySummary(rows,meta) {
-    const archived=state.params.get('archived')==='true',label=archived?overviewCopy('Archived customers','已归档客户'):overviewCopy('Matching customers','匹配客户');
-    const total='<div class="customer-directory-total"><span class="customer-total-icon" aria-hidden="true">'+icon('customers')+'</span><div><span>'+esc(label)+'</span><strong>'+esc(overviewNumber(meta.total))+'</strong></div></div>';
-    const counts={active:0,prospect:0,inactive:0};
-    const allStatuses=Object.keys(counts).every(key=>Number.isSafeInteger(meta.status_counts?.[key])&&meta.status_counts[key]>=0);
-    if(allStatuses){for(const status of Object.keys(counts))counts[status]=meta.status_counts[status];}
-    else for(const row of rows)if(Object.hasOwn(counts,row.status))counts[row.status]++;
-    if(archived||!Object.values(counts).some(Boolean))return '<section class="customer-directory-summary">'+total+'</section>';
-    const links=Object.entries(counts).map(([status,count])=>{
-      const scope=new URLSearchParams(state.params);
-      scope.set('status',status);for(const key of ['page','record','record_type','view_id'])scope.delete(key);
-      return '<a class="customer-status-item" data-customer-status="'+status+'" href="'+attr(workspaceHash('customers',scope))+'"'+(state.params.get('status')===status?' aria-current="true"':'')+'><span>'+esc(human(status))+'</span><strong>'+esc(overviewNumber(count))+'</strong></a>';
+  function customerTime(value) {
+    const time=new Date(value||'').valueOf();
+    if(!Number.isFinite(time))return '—';
+    const days=Math.floor((Date.now()-time)/86400000);
+    const display=days>=0&&days<14?(days===0?overviewCopy('Today','今天'):new Intl.RelativeTimeFormat(localeCode(),{numeric:'always'}).format(-days,'day')):date(value);
+    return '<time datetime="'+attr(value)+'" title="'+attr(date(value,true))+'">'+esc(display)+'</time>';
+  }
+  function customerStageCell(row,editable) {
+    const choices=customerChoices('customer_stage'),stage=row.customer_stage||'unset',label=t('customerStage');
+    if(!editable)return esc(customerChoice('customer_stage',stage));
+    return '<select class="customer-stage-select" data-customer-inline="customer_stage" data-customer-id="'+attr(recordId(row))+'" aria-label="'+attr(label+' · '+row.name)+'">'+choices.map(([value,caption])=>'<option value="'+attr(value)+'"'+(stage===value?' selected':'')+'>'+esc(caption)+'</option>').join('')+'</select>';
+  }
+  function customerIntentCell(row,editable) {
+    const level=Number(row.purchase_intent)||0,name=t('customerIntent')+' · '+row.name,choices=customerChoices('purchase_intent');
+    const stars=[1,2,3].map(value=>{
+      const active=value<=level,selected=level===value,description=selected?overviewCopy('Clear purchase intent','清除采购意向'):choices[value][1];
+      return editable?'<button type="button" class="customer-intent-star" aria-pressed="'+selected+'" data-filled="'+active+'" data-customer-inline="purchase_intent" data-customer-id="'+attr(recordId(row))+'" data-rating="'+(selected?0:value)+'" aria-label="'+attr(name+' · '+description)+'" title="'+attr(description)+'"><span aria-hidden="true">★</span></button>':'<span class="customer-intent-star" data-filled="'+active+'" aria-hidden="true">★</span>';
     }).join('');
-    return '<section class="customer-directory-summary" aria-label="'+attr(t('nav.customers'))+'">'+total+'<div class="customer-directory-mix"><span>'+esc(allStatuses?overviewCopy('Customers by status','各状态客户数'):overviewCopy('Status on this page','当前页客户状态'))+'</span><div class="customer-status-items">'+links+'</div></div></section>';
+    return '<div class="customer-intent" '+(editable?'role="group"':'role="img"')+' aria-label="'+attr(name+' · '+choices[level][1])+'">'+stars+'</div>';
   }
   function customerCells(row) {
-    const name=String(row.name||recordId(row)||t('none')),status=badge(row.archived_at?'archived':row.status),country=countryLabel(row.country);
+    const name=String(row.name||recordId(row)||t('none'));
+    const status=badge(row.archived_at?'archived':row.status),country=countryLabel(row.country);
     const mark='<span aria-hidden="true" class="customer-account-mark" data-tone="'+String(name.codePointAt(0)%4)+'">'+esc(initials(name))+'</span>';
-    const pinned=Boolean(row.is_pinned),verb=pinned?overviewCopy('Unpin customer','取消置顶'):overviewCopy('Pin customer','置顶客户');
-    const pin=row.archived_at&&!pinned?'':'<button type="button" class="customer-pin" data-customer-pin="'+attr(recordId(row))+'" aria-label="'+attr(verb+' · '+name)+'" title="'+attr(verb)+'" aria-pressed="'+pinned+'"><span aria-hidden="true">'+(pinned?'★':'☆')+'</span></button>';
-    const mobileCountry=row.country?'<span class="customer-market">'+country+'</span>':'';
-    const identity='<div class="customer-account">'+mark+'<div class="customer-account-text">'+recordButton('customers',row,name)+'<div class="cell-sub">'+esc(row.industry||row.website||recordId(row))+'</div><div class="customer-mobile-meta">'+mobileCountry+'<span class="customer-state">'+status+'</span></div></div>'+pin+'</div>';
-    return '<td class="cell-primary">'+identity+'</td><td>'+esc(row.primary_contact_name||row.contact_name||t('none'))+'<div class="cell-sub">'+esc(row.primary_contact_email||row.email||'')+'</div></td><td class="customer-status-cell">'+status+'</td><td class="customer-country-cell">'+country+'</td><td>'+ownerChip(row.owner_id)+'</td><td class="no-wrap">'+esc(date(row.created_at))+'</td>';
+    const identity='<div class="customer-account">'+mark+'<div class="customer-account-text">'+recordButton('customers',row,name)+'<div class="cell-sub">'+esc(row.website||recordId(row))+'</div></div></div>';
+    const followup=row.last_followup_type?'<strong>'+esc(human(row.last_followup_type))+'</strong>'+(row.last_followup_summary?'<small title="'+attr(row.last_followup_summary)+'">'+esc(row.last_followup_summary)+'</small>':''):'<span>'+esc(t('customerNoFollowup'))+'</span>';
+    const editable=can('write')&&!row.archived_at&&!row.in_pool;
+    const cells={
+      name:identity, contact_name:esc(row.primary_contact_name||row.contact_name||t('none'))+'<div class="cell-sub">'+esc(row.primary_contact_email||row.email||'')+'</div>',
+      status, country, owner_id:ownerChip(row.owner_id), created_at:esc(date(row.created_at)),
+      customer_stage:customerStageCell(row,editable), last_followup_type:followup,
+      last_updated_at:customerTime(row.last_updated_at||row.updated_at), purchase_intent:customerIntentCell(row,editable),
+      annual_purchase_band:esc(customerChoice('annual_purchase_band',row.annual_purchase_band||'unset')),
+      purchase_category:esc(row.purchase_category||t('none')), customer_source:esc(row.customer_source||t('none')),
+    };
+    return customerColumns.map(([field])=>'<td data-customer-column="'+field+'"'+(field==='name'?' class="cell-primary"':'')+(defaultCustomerColumns.includes(field)?'':' hidden')+'>'+cells[field]+'</td>').join('');
+  }
+  function customerRowActions(row){
+    const id=attr(recordId(row)),name=String(row.name||recordId(row));
+    if(row.in_pool||customerPageKind()==='pool')return can('write')?'<button class="customer-row-link" type="button" data-customer-claim="'+id+'" aria-label="'+attr(t('customerClaim')+' · '+name)+'">'+esc(t('customerClaim'))+'</button>':'—';
+    const edit=can('write')&&!row.archived_at,label=edit?overviewCopy('Quick edit','快捷编辑'):t('details');
+    const record='<button class="customer-row-link" type="button" data-record="customers" data-id="'+id+'"'+(edit?' data-quick-edit':'')+' aria-label="'+attr(label+' · '+name)+'">'+esc(label)+'</button>';
+    if(!edit)return record;
+    const pinned=Boolean(row.is_pinned),pinVerb=pinned?overviewCopy('Unpin customer','取消置顶'):overviewCopy('Pin customer','置顶客户');
+    const pin='<button class="customer-row-link" type="button" data-customer-pin="'+id+'" aria-label="'+attr(pinVerb+' · '+name)+'" title="'+attr(pinVerb)+'" aria-pressed="'+pinned+'">'+esc(pinned?overviewCopy('Unpin','取消置顶'):overviewCopy('Pin','置顶'))+'</button>';
+    const mayReturn=state.principal.role!=='sales'||row.owner_id===state.principal.id;
+    return pin+record+(mayReturn?'<button class="customer-row-link" type="button" data-customer-return="'+id+'" aria-label="'+attr(t('customerReturn')+' · '+name)+'">'+esc(t('customerReturn'))+'</button>':'');
+  }
+  function renderCustomerTable(rows){
+    const heads=customerColumns.map(([field,label],index)=>'<th scope="col" data-customer-column="'+field+'"'+(index===0?' class="record-list-identity"':'')+(defaultCustomerColumns.includes(field)?'':' hidden')+'>'+esc(t(label))+'</th>').join('');
+    return '<div class="table-wrap record-list-scroll customer-list-scroll" tabindex="0" role="region" aria-label="'+attr(t(customerTitles[customerPageKind()]))+'"><table class="customer-list-table"><thead><tr>'+heads+'<th class="customer-list-actions" scope="col">'+esc(t('action'))+'</th></tr></thead><tbody>'+rows.map(row=>'<tr>'+customerCells(row)+'<td class="cell-actions customer-list-actions"><div>'+customerRowActions(row)+'</div></td></tr>').join('')+'</tbody></table></div>';
   }
   function renderTable(tab,rows) {
-    const columns=tab==='customers'?['customer','contactName','status','country','owner','createdAt']:tab==='pipeline'?['opportunity','customer','stage','amount','expectedClose','owner']:tab==='tasks'?['title','status','priority','customer','dueDate','owner']:['subject','type','customer','actor','occurredAt'];
+    if(tab==='customers')return renderCustomerTable(rows);
+    const columns=tab==='pipeline'?['opportunity','customer','stage','amount','expectedClose','owner']:tab==='tasks'?['title','status','priority','customer','dueDate','owner']:['subject','type','customer','actor','occurredAt'];
     return '<div class="table-wrap record-list-scroll" tabindex="0" role="region" aria-label="'+attr(t('nav.'+tab))+'"><table><thead><tr>'+columns.map((column,index)=>'<th scope="col"'+(index===0?' class="record-list-identity"':'')+'>'+esc(t(column))+'</th>').join('')+'<th scope="col"><span class="sr-only">'+esc(t('action'))+'</span></th></tr></thead><tbody>'+rows.map((row)=>{const resource=schema[tab].resource;let cells='';
-      if(tab==='customers')cells=customerCells(row);
       if(tab==='pipeline')cells='<td class="cell-primary">'+recordButton(resource,row,row.title)+'<div class="cell-sub cell-mono">'+esc(recordId(row))+'</div></td><td>'+esc(row.customer_name || row.customer_id || t('none'))+'</td><td>'+badge(row.archived_at?'archived':row.stage)+'</td><td class="cell-amount">'+esc(money(row.amount_minor,row.currency))+'</td><td class="no-wrap">'+esc(date(row.expected_close_date))+'</td><td>'+ownerChip(row.owner_id)+'</td>';
       if(tab==='tasks')cells='<td class="cell-primary"><div class="status-inline">'+(can('write')&&!row.archived_at?'<button class="icon-button task-completion-action" type="button" data-task-toggle="'+attr(recordId(row))+'" data-version="'+attr(row.version)+'" data-status="'+attr(row.status)+'" title="'+attr(t(row.status==='done'?'reopenTaskAction':'completeTaskAction'))+'" aria-label="'+attr(t(row.status==='done'?'reopenTaskAction':'completeTaskAction')+': '+row.title)+'" aria-pressed="'+(row.status==='done')+'">'+icon(row.status==='done'?'refresh-cw':'check')+'<span class="task-completion-label">'+esc(t(row.status==='done'?'reopenTaskShort':'completeTaskShort'))+'</span></button>':'')+recordButton(resource,row,row.title,'table-task-title '+(row.status==='done'?'is-done':''))+'</div><div class="cell-sub cell-mono">'+esc(recordId(row))+'</div></td><td>'+badge(row.archived_at?'archived':row.status)+'</td><td>'+badge(row.priority)+'</td><td>'+esc(row.customer_name || row.customer_id || t('none'))+'</td><td class="no-wrap '+(isOverdue(row)?'due-overdue':'')+'">'+esc(date(row.due_date))+(isOverdue(row)?'<div class="cell-sub due-overdue">'+esc(t('overdue'))+'</div>':'')+'</td><td>'+ownerChip(row.owner_id)+'</td>';
       if(tab==='activity')cells='<td class="cell-primary">'+recordButton(resource,row,row.subject)+'<div class="cell-sub">'+esc((row.body||'').slice(0,85))+'</div></td><td><span class="activity-type-label">'+activityTypeIcon(row.type)+esc(human(row.type))+'</span></td><td>'+esc(row.customer_name || row.customer_id || t('none'))+'</td><td>'+esc(actorName(row) || t('none'))+'</td><td class="no-wrap activity-date">'+activityDate(row)+'</td>';
-      const editCustomer=tab==='customers'&&can('write')&&!row.archived_at;
-      const editLabel=overviewCopy('Quick edit','快捷编辑'),actionLabel=editCustomer?editLabel+' · '+row.name:t('viewRecord');
-      return '<tr>'+cells+'<td class="cell-actions"><button class="icon-button" type="button" data-record="'+attr(resource)+'" data-id="'+attr(recordId(row))+'"'+(editCustomer?' data-quick-edit':'')+' title="'+attr(actionLabel)+'" aria-label="'+attr(actionLabel)+'">'+icon(editCustomer?'pencil':'chevron-right')+(editCustomer?'<span class="customer-edit-label">'+esc(editLabel)+'</span>':'')+'</button></td></tr>';
+      const actionLabel=t('viewRecord');
+      return '<tr>'+cells+'<td class="cell-actions"><button class="icon-button" type="button" data-record="'+attr(resource)+'" data-id="'+attr(recordId(row))+'" title="'+attr(actionLabel)+'" aria-label="'+attr(actionLabel)+'">'+icon('chevron-right')+'</button></td></tr>';
     }).join('')+'</tbody></table></div>';
   }
   const countLabel=(key,values)=>t(key).replace(/\{(loaded|total|page|pages)\}/g,(_,name)=>new Intl.NumberFormat(localeCode()).format(values[name]));
@@ -705,14 +771,14 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   }
   function renderDetail(resource,row) {
     const intake=resource.startsWith('intake/');const activity=resource==='activities';const archived=Boolean(row.archived_at);const title=row.name || row.title || row.subject || row.company || row.email || recordId(row);
-    let fields=resource==='customers'?['contact_name','email','phone','country','industry','website','status','owner_id','created_at','updated_at']:resource==='opportunities'?['customer_name','stage','amount_minor','probability','expected_close_date','owner_id','created_at','updated_at']:resource==='tasks'?['customer_name','opportunity_id','status','priority','due_date','owner_id','created_at','updated_at']:resource==='activities'?['type','customer_name','opportunity_id','actor_name','occurred_at','created_at']:Object.keys(row).filter((key)=>!['id','public_id','internal_note','message','application_description','user_agent','ip_hash','idempotency_key_hash','request_fingerprint','version','conversion'].includes(key));
+    let fields=resource==='customers'?['contact_name','email','phone','country','industry','website','status','owner_id','customer_stage','purchase_intent','annual_purchase_band','purchase_category','customer_source',...(row.in_pool?['pool_entered_at']:[]),'created_at','updated_at']:resource==='opportunities'?['customer_name','stage','amount_minor','probability','expected_close_date','owner_id','created_at','updated_at']:resource==='tasks'?['customer_name','opportunity_id','status','priority','due_date','owner_id','created_at','updated_at']:resource==='activities'?['type','customer_name','opportunity_id','actor_name','occurred_at','created_at']:Object.keys(row).filter((key)=>!['id','public_id','internal_note','message','application_description','user_agent','ip_hash','idempotency_key_hash','request_fingerprint','version','conversion'].includes(key));
     if(resource==='customers'&&(Number(row.contacts_count)>0||row.primary_contact_name))fields=fields.filter(key=>!['contact_name','email','phone'].includes(key));
     if(resource==='intake/support'){
       const core=['name','company','email','product_model','serial_number','issue_type','status','created_at','updated_at'];
       const source=['source_page','locale','utm_source','utm_medium','utm_campaign','ip_country'];
       fields=[...core,...source.filter(key=>row[key])];
     }
-    const details=fields.map((key)=>{let value=row[key];if(key==='customer_name')value=value || row.customer_id;if(key==='owner_id')value=owner(value);if(key==='actor_name')value=actorName(row);if(key==='amount_minor')value=money(value,row.currency);if(key==='probability')value=String(value || 0)+'%';if(/(_at|_date)$/.test(key))value=date(value,key.endsWith('_at'));if(['status','stage','priority','type','issue_type','access_type'].includes(key))value=human(value);const title=labels[key]||key.replace(/_/g,' ');const field=['country','ip_country'].includes(key)?'<div class="property "><dt>'+esc(t(title))+'</dt><dd>'+countryLabel(value)+'</dd></div>':property(title,value);return field.replace('<div class=','<div data-detail-field="'+attr(key)+'" class=');}).join('');
+    const details=fields.map((key)=>{let value=row[key];if(key==='customer_name')value=value || row.customer_id;if(key==='owner_id')value=owner(value);if(key==='actor_name')value=actorName(row);if(key==='amount_minor')value=money(value,row.currency);if(key==='probability')value=String(value || 0)+'%';if(/(_at|_date)$/.test(key))value=date(value,key.endsWith('_at'));if(['status','stage','priority','type','issue_type','access_type'].includes(key))value=human(value);if(Object.hasOwn(customerOptionValues,key))value=customerChoice(key,value??(key==='purchase_intent'?0:'unset'));const title=labels[key]||key.replace(/_/g,' ');const field=['country','ip_country'].includes(key)?'<div class="property "><dt>'+esc(t(title))+'</dt><dd>'+countryLabel(value)+'</dd></div>':property(title,value);return field.replace('<div class=','<div data-detail-field="'+attr(key)+'" class=');}).join('');
     const notes=row.notes || row.description || row.body || row.message || row.application_description || row.internal_note;
     let actions='';if(intake&&can('write')&&!row.conversion)actions+='<button class="button" type="button" data-convert-intake>'+esc(t('convertToCrm'))+'</button>';if(can('write')&&!activity&&!archived)actions+='<button class="button button-primary" type="button" data-edit-current>'+esc(t('edit'))+'</button>';if(can('archive')&&!intake&&!activity)actions+='<button class="button '+(archived?'':'button-danger')+'" type="button" '+(archived?'data-restore-current':'data-archive-current')+'>'+esc(t(archived?'restore':'archive'))+'</button>';
     const quoteLinks=['customers','opportunities'].includes(resource)?'<div class="heading-actions dialog-related"><button class="button button-small" type="button" data-view-quotes data-customer="'+attr(resource==='customers'?recordId(row):row.customer_id || '')+'"'+(resource==='opportunities'?' data-opportunity="'+attr(recordId(row))+'"':'')+'>'+esc(t('viewQuotations'))+'</button>'+(resource==='opportunities'&&can('write')?'<button class="button button-small" type="button" data-create-quote data-customer="'+attr(row.customer_id || '')+'" data-opportunity="'+attr(recordId(row))+'">'+icon('plus')+' '+esc(t('createQuotation'))+'</button>':'')+'</div>':'';
@@ -758,7 +824,13 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(dialog.open&&!await canDiscardDialog())return;
     if(!can('write'))return toast(t('readOnly'),true);const existing=row||{};const options=context||{};const isEdit=Boolean(row);state.modal={resource,id:recordId(existing),row:existing,editing:true};const formContext=state.modal;showDialog(dialogHeader(t(isEdit?'edit':Object.values(schema).find((x)=>x.resource===resource)?.title || 'create'))+'<div class="loading-state"><span class="loading-bar"></span></div>');
     try{await ensureOptions();if(!dialog.open||state.modal!==formContext)return;let fields='';const customerId=existing.customer_id || options.customer || '';const opportunityId=existing.opportunity_id || options.opportunity || '';
-      if(resource==='customers')fields=field('customerName','name',existing.name,{required:true,wide:true,maxLength:200})+field('contactName','contact_name',existing.contact_name,{maxLength:200})+field('email','email',existing.email,{type:'email',maxLength:320})+field('phone','phone',existing.phone,{type:'tel',maxLength:60})+field('country','country',existing.country,{maxLength:100})+field('industry','industry',existing.industry,{maxLength:150})+field('website','website',existing.website,{type:'url',maxLength:300})+field('status','status',existing.status || 'prospect',{select:['prospect','active','inactive']})+field('owner','owner_id',existing.owner_id || state.principal.id,{select:ownerOptions(existing.owner_id)})+field('notes','notes',existing.notes,{textarea:true,wide:true,max:10000});
+      if(resource==='customers')fields=field('customerName','name',existing.name,{required:true,wide:true,maxLength:200})+field('contactName','contact_name',existing.contact_name,{maxLength:200})+field('email','email',existing.email,{type:'email',maxLength:320})+field('phone','phone',existing.phone,{type:'tel',maxLength:60})+field('country','country',existing.country,{maxLength:100})+field('industry','industry',existing.industry,{maxLength:150})+field('website','website',existing.website,{type:'url',maxLength:300})+field('status','status',existing.status || 'prospect',{select:['prospect','active','inactive']})+field('owner','owner_id',existing.owner_id || state.principal.id,{select:ownerOptions(existing.owner_id)})+
+       field('customerStage','customer_stage',existing.customer_stage||'unset',{select:customerChoices('customer_stage')})+
+       field('customerIntent','purchase_intent',existing.purchase_intent??0,{select:customerChoices('purchase_intent')})+
+       field('customerAnnualPurchase','annual_purchase_band',existing.annual_purchase_band||'unset',{select:customerChoices('annual_purchase_band')})+
+       field('customerPurchaseCategory','purchase_category',existing.purchase_category,{maxLength:150})+
+       field('customerSource','customer_source',existing.customer_source,{maxLength:150})+
+       field('notes','notes',existing.notes,{textarea:true,wide:true,max:10000});
       if(resource==='opportunities')fields=field('title','title',existing.title,{required:true,wide:true,maxLength:200})+field('customer','customer_id',customerId,{select:customerOptions(customerId),required:true,wide:true})+field('stage','stage',existing.stage || 'qualification',{select:stages})+field('owner','owner_id',existing.owner_id || state.principal.id,{select:ownerOptions(existing.owner_id)})+field('amount','amount',existing.amount_minor!==undefined?Number(existing.amount_minor)/Math.pow(10,minorDigits(existing.currency)):'',{type:'number',min:0,step:'0.01',help:'amountHelp'})+field('currency','currency',existing.currency || 'USD',{select:['USD','EUR','CNY','JPY','GBP','SGD'].map((value)=>[value,value])})+field('probability','probability',existing.probability??10,{type:'number',min:0,max:100,step:'1'})+field('expectedClose','expected_close_date',existing.expected_close_date,{type:'date'})+field('notes','notes',existing.notes,{textarea:true,wide:true,max:10000});
       if(resource==='tasks')fields=field('title','title',existing.title,{required:true,wide:true,maxLength:200})+field('status','status',existing.status || 'open',{select:['open','in_progress','done']})+field('priority','priority',existing.priority || 'normal',{select:['low','normal','high','urgent']})+field('dueDate','due_date',existing.due_date,{type:'date'})+field('owner','owner_id',existing.owner_id || state.principal.id,{select:ownerOptions(existing.owner_id)})+field('customer','customer_id',customerId,{select:customerOptions(customerId)})+field('opportunity','opportunity_id',opportunityId,{maxLength:100,help:'linkedRecordHelp'})+field('description','description',existing.description,{textarea:true,wide:true,max:10000});
       if(resource==='activities')fields=field('subject','subject',existing.subject,{required:true,wide:true,maxLength:200})+field('type','type',existing.type || 'note',{select:['note','call','email','meeting']})+field('occurredAt','occurred_at',toLocalDateTime(existing.occurred_at || new Date().toISOString()),{type:'datetime-local'})+field('customer','customer_id',customerId,{select:customerOptions(customerId)})+field('opportunity','opportunity_id',opportunityId,{maxLength:100,help:'linkedRecordHelp'})+field('body','body',existing.body,{textarea:true,wide:true,max:10000});
@@ -777,6 +849,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(form.dataset.relationLoading==='true')return toast(t('loading'));
     const resource=form.dataset.recordForm;const values=Object.fromEntries(new FormData(form));const row=state.modal && state.modal.row;const isEdit=Boolean(row && recordId(row));setFormBusy(form,true);const errorArea=form.querySelector('[data-form-error]');errorArea.innerHTML='';
     try{if(resource==='opportunities'){const digits=minorDigits(values.currency);const amount=values.amount || '0';const parts=amount.split('.');if(parts[1]&&parts[1].length>digits)throw new Error(t('currencyDecimals'));values.amount_minor=Math.round(Number(amount)*Math.pow(10,digits));if(!Number.isSafeInteger(values.amount_minor))throw new Error(t('amountTooLarge'));delete values.amount;values.probability=Number(values.probability);}
+      if(resource==='customers')values.purchase_intent=Number(values.purchase_intent);
       if(resource==='activities'&&values.occurred_at)values.occurred_at=new Date(values.occurred_at).toISOString();
       Object.keys(values).forEach((key)=>{if(values[key]===''&&!['notes','description','body','internal_note'].includes(key))values[key]=null;});
       if(isEdit){if(resource.startsWith('intake/'))values.updated_at=row.updated_at;else values.version=row.version;}
@@ -877,7 +950,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(el.hasAttribute('data-archive-current'))return archiveCurrent(false);
     if(el.hasAttribute('data-restore-current'))return archiveCurrent(true);
     if(el.hasAttribute('data-page')){const params=new URLSearchParams(state.params);params.set('page',el.dataset.page);return navigate(state.tab,params);}
-    if(el.hasAttribute('data-clear-filters'))return navigate(state.tab);
+    if(el.hasAttribute('data-clear-filters'))return navigate(state.tab,state.tab==='customers'?customerFilterScope():undefined);
     if(el.hasAttribute('data-toggle-archived'))return changeFilter('archived',state.params.get('archived')==='true'?'':'true');
     if(el.hasAttribute('data-view')){state.pipelineMode=el.dataset.view;return renderList('pipeline',state.pageData);}
     if(el.hasAttribute('data-intake'))return navigate('inbox',new URLSearchParams({resource:el.dataset.intake}));

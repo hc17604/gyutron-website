@@ -1,6 +1,9 @@
 import { workspaceJson, assertWorkspaceOrigin } from './admin-api.mjs';
-import { WorkspaceError, requirePermission, RESOURCES } from '../platform/crm/schema.mjs';
+import { WorkspaceError, requirePermission, RESOURCES, ACTIVITY_TYPES } from '../platform/crm/schema.mjs';
 import { getWorkspaceRecord, listWorkspaceRecords, updateWorkspaceRecord, archiveWorkspaceRecord } from '../platform/crm/repository.mjs';
+import { CUSTOMER_COMPUTED_COLUMNS, CUSTOMER_EXTRA_FILTERS, customerOverview } from '../platform/crm/customer-facts.mjs';
+import { changeCustomerPool, createCustomerGroup, listCustomerGroups, updateCustomerGroup, writeCustomerGroupMembers } from '../platform/crm/customer-workflows.mjs';
+import { workspaceTimeZone } from '../platform/crm/time.mjs';
 import { listQuotes } from '../platform/quotes/repository.mjs';
 import { rateLimit } from '../platform/security/ratelimit.mjs';
 
@@ -56,8 +59,8 @@ function validateView(input){
  const resource=clean(input.resource,40);if(!['customers','opportunities','tasks','activities','quotes','intake','audit'].includes(resource))fail(422,'INVALID_RESOURCE','Select a supported list.');
  const visibility=input.visibility||'private';if(!['private','team'].includes(visibility))fail(422,'INVALID_VISIBILITY','Select a supported sharing scope.');
  const config=input.config;if(!config||typeof config!=='object'||Array.isArray(config)||JSON.stringify(config).length>12000)fail(422,'INVALID_VIEW','Use a valid view configuration.');
- const columns=RESOURCES[resource]?.columns||(resource==='quotes'?['public_id','quote_number','title','customer_id','opportunity_id','status','currency','total_minor','created_at','updated_at','owner_id','issued_at','recipient_company']:['public_id','name','company','email','status','country','created_at']);
- const filters=new Set([...(RESOURCES[resource]?.filters||[]),'archived','created_from','created_to','updated_from','updated_to',...(resource==='opportunities'?['amount_min','amount_max','closed']:[]),...(resource==='tasks'?['overdue']:[]),...(resource==='customers'?['pinned']:[]),...(resource==='quotes'?['status','currency','customer_id','opportunity_id','owner_id']:[]),...(resource==='intake'?['resource','status']:[])]);
+ const columns=resource==='customers'?[...RESOURCES.customers.columns,...CUSTOMER_COMPUTED_COLUMNS]:RESOURCES[resource]?.columns||(resource==='quotes'?['public_id','quote_number','title','customer_id','opportunity_id','status','currency','total_minor','created_at','updated_at','owner_id','issued_at','recipient_company']:['public_id','name','company','email','status','country','created_at']);
+ const filters=new Set([...(RESOURCES[resource]?.filters||[]),'archived','created_from','created_to','updated_from','updated_to',...(resource==='opportunities'?['amount_min','amount_max','closed']:[]),...(resource==='tasks'?['overdue']:[]),...(resource==='customers'?CUSTOMER_EXTRA_FILTERS:[]),...(resource==='quotes'?['status','currency','customer_id','opportunity_id','owner_id']:[]),...(resource==='intake'?['resource','status']:[])]);
  const allowed=new Set(['q','filters','sort','dir','columns','limit','mode']);if(Object.keys(config).some(k=>!allowed.has(k)))fail(422,'INVALID_VIEW','This view option is not supported.');
  if(config.columns&&(!Array.isArray(config.columns)||!config.columns.length||config.columns.length>30||new Set(config.columns).size!==config.columns.length||config.columns.some(v=>!columns.includes(v))))fail(422,'INVALID_VIEW','Select columns available in this list.');
  if(config.filters&&(!config.filters||typeof config.filters!=='object'||Array.isArray(config.filters)||Object.keys(config.filters).length>30||Object.values(config.filters).some(v=>!['string','number','boolean'].includes(typeof v))))fail(422,'INVALID_VIEW','Use valid filter values.');
@@ -68,9 +71,12 @@ function validateView(input){
  if(config.limit!=null&&(!Number.isSafeInteger(config.limit)||config.limit<1||config.limit>100))fail(422,'INVALID_VIEW','Select a page size between 1 and 100.');
  for(const[key,value]of Object.entries(config.filters||{})){
   if(!filters.has(key)||String(value).length>200)fail(422,'INVALID_VIEW','This filter is not available for this list.');
-  if(/^(created|updated)_(from|to)$/.test(key)&&value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value+'T00:00:00Z'))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)fail(422,'INVALID_VIEW','Use valid calendar dates in this view.');}
+  if(/^(created|updated|last_updated)_(from|to)$/.test(key)&&value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value+'T00:00:00Z'))||new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value)fail(422,'INVALID_VIEW','Use valid calendar dates in this view.');}
   const rule=RESOURCES[resource]?.fields?.[key];if(rule?.enum&&value&&!rule.enum.includes(value))fail(422,'INVALID_VIEW','Select a supported filter value.');
-  if(['closed','overdue','pinned'].includes(key)&&!['true','false',true,false].includes(value))fail(422,'INVALID_VIEW','Use a valid boolean filter.');
+  if(['closed','overdue','pinned','churn','pool'].includes(key)&&!['true','false',true,false].includes(value))fail(422,'INVALID_VIEW','Use a valid boolean filter.');
+  if(key==='purchase_intent'&&value!==''&&!/^[0-3]$/.test(String(value)))fail(422,'INVALID_VIEW','Select a supported purchase intent.');
+  if(key==='followup_type'&&value&&!['none',...ACTIVITY_TYPES].includes(value))fail(422,'INVALID_VIEW','Select a supported follow-up type.');
+  if(key==='no_sale_days'&&value&&!['never','30','60','90','180','365'].includes(String(value)))fail(422,'INVALID_VIEW','Select a supported period without a sale.');
   if(key==='archived'&&!['true','false','all'].includes(String(value)))fail(422,'INVALID_VIEW','Use a supported archive filter.');
   if(['amount_min','amount_max'].includes(key)&&(!Number.isSafeInteger(Number(value))||Number(value)<0||Number(value)>1000000000000))fail(422,'INVALID_VIEW','Use a valid amount filter.');
  }
@@ -121,6 +127,22 @@ async function related(db,p,resource,id){
 export async function handleWorkspaceExperience(request,env,principal,url=new URL(request.url)){
  try{requirePermission(principal);assertWorkspaceOrigin(request);const read=['GET','HEAD'].includes(request.method),throttle=await rateLimit(env,'workspace-experience:'+principal.id+':'+(read?'read':'write'),{limit:read?240:80,windowSeconds:60});if(!throttle.ok)return workspaceJson({error:{code:'RATE_LIMITED',message:'Please wait before trying again.'}},429,{'retry-after':String(throttle.retryAfter||60)});const path=url.pathname.replace(/^\/admin\/api\/workspace\/?/,'').split('/').filter(Boolean).map(decodeURIComponent),db=env.DB;
  if(path[0]==='views'&&path.length<=2)return await views(request,db,principal,path,url);
+ if(path[0]==='customer-overview'&&path.length===1&&request.method==='GET'){
+  return workspaceJson({data:await customerOverview(db,principal,{timeZone:workspaceTimeZone(env)})});
+ }
+ if(path[0]==='customer-pool'&&path.length===1&&request.method==='POST'){
+  return workspaceJson({data:await changeCustomerPool(db,await body(request),principal)});
+ }
+ if(path[0]==='customer-groups'){
+  if(path.length===1&&request.method==='GET')return workspaceJson({data:await listCustomerGroups(db,principal)});
+  if(path.length===1&&request.method==='POST')return workspaceJson({data:await createCustomerGroup(db,await body(request),principal)},201);
+  if(path.length===2&&['PATCH','DELETE'].includes(request.method)){
+   return workspaceJson({data:await updateCustomerGroup(db,path[1],await body(request),principal,{remove:request.method==='DELETE'})});
+  }
+  if(path.length===3&&path[2]==='members'&&request.method==='POST'){
+   return workspaceJson({data:await writeCustomerGroupMembers(db,path[1],await body(request),principal)});
+  }
+ }
  if(path[0]==='customer-pins'&&path.length===2&&['PUT','DELETE'].includes(request.method)){
   const id=clean(path[1],120),owner=principal.id;
   if(!owner)fail(403,'FORBIDDEN','A workspace identity is required.');

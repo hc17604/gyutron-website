@@ -1,7 +1,8 @@
 import { eventId } from '../ids.mjs';
 import { API_FIELDS, STATUS_VALUES, ACCESS_TYPES } from '../schemas.mjs';
 import { WorkspaceError, requirePermission, resourceSpec, validatePayload, STAGES, CUSTOMER_STATUSES, CURRENCIES } from './schema.mjs';
-import { workspaceDate, workspaceDayStart } from './time.mjs';
+import { workspaceDate } from './time.mjs';
+import { CUSTOMER_COLUMNS_SQL, CUSTOMER_COMPUTED_COLUMNS, CUSTOMER_FOLLOWUP_JOIN, appendCustomerFilters, appendDateFilters } from './customer-facts.mjs';
 
 const INTAKE = Object.freeze({ leads: 'leads', rfqs: 'rfqs', support: 'support_requests', downloads: 'download_requests' });
 const MAX_PAGE_SIZE = 100;
@@ -42,9 +43,12 @@ function buildFilters(resource, options = {}, { includeArchived = true, pinOwner
   }
   for (const key of spec.filters) {
     if (options[key] == null || options[key] === '') continue;
-    const value = nonempty(options[key]);
+    const value = options[key] === 0 ? '0' : nonempty(options[key]);
     const rule = spec.fields && spec.fields[key];
     if (rule && rule.enum && !rule.enum.includes(value)) throw new WorkspaceError(422, 'INVALID_FILTER', `Unsupported ${key} filter.`);
+    if (rule?.type === 'integer' && (!/^\d+$/.test(value) || Number(value) < rule.min || Number(value) > rule.max)) {
+      throw new WorkspaceError(422,'INVALID_FILTER',`Unsupported ${key} filter.`);
+    }
     where.push(`r.${key} = ?`); binds.push(value);
   }
   if (resource === 'tasks' && options.overdue === 'true') {
@@ -53,14 +57,9 @@ function buildFilters(resource, options = {}, { includeArchived = true, pinOwner
   }
   for (const field of ['created_at', 'updated_at']) {
     if (!spec.columns.includes(field)) continue;
-    for (const [suffix, operator] of [['from', '>='], ['to', '<']]) {
-      const value = options[field.replace('_at','')+'_'+suffix];
-      if (!value) continue;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value+'T00:00:00Z')) || new Date(value+'T00:00:00Z').toISOString().slice(0,10)!==value) throw new WorkspaceError(422,'INVALID_DATE','Select a valid date range.');
-      const day=suffix==='to'?new Date(Date.parse(value+'T00:00:00Z')+86400000).toISOString().slice(0,10):value;
-      where.push(`r.${field} ${operator} ?`); binds.push(workspaceDayStart(day,options._timeZone));
-    }
+    appendDateFilters(`r.${field}`,field.replace('_at',''),options,where,binds);
   }
+  if (resource === 'customers') appendCustomerFilters(options,where,binds);
   if (resource === 'opportunities') {
     if (['amount_min','amount_max'].some(key=>options[key]!==undefined&&options[key]!=='')&&!options.currency) throw new WorkspaceError(422,'CURRENCY_REQUIRED','Select a currency before filtering by value.');
     if (options.closed === 'false') where.push("r.stage NOT IN ('won','lost')");
@@ -72,11 +71,13 @@ function buildFilters(resource, options = {}, { includeArchived = true, pinOwner
   return { whereSql: where.length ? ` WHERE ${where.join(' AND ')}` : '', binds };
 }
 function joinsFor(resource) {
+  if (resource === 'customers') return CUSTOMER_FOLLOWUP_JOIN;
   if (resource === 'opportunities') return ' LEFT JOIN crm_customers c ON c.public_id = r.customer_id';
   if (['tasks', 'activities'].includes(resource)) return ' LEFT JOIN crm_customers c ON c.public_id = r.customer_id LEFT JOIN crm_opportunities o ON o.public_id = r.opportunity_id';
   return '';
 }
 function extraColumns(resource) {
+  if (resource === 'customers') return CUSTOMER_COLUMNS_SQL;
   if (resource === 'opportunities') return ', c.name AS customer_name';
   if (['tasks', 'activities'].includes(resource)) return ', c.name AS customer_name, o.title AS opportunity_title';
   return '';
@@ -87,14 +88,16 @@ export async function listWorkspaceRecords(db, resource, options = {}, principal
   const spec = resourceSpec(resource), { page, limit } = pageOptions(options);
   const pinScope={pinOwner:principal.id};
   const { whereSql, binds } = buildFilters(resource, options, pinScope);
-  const countStatement = db.prepare(`SELECT COUNT(*) AS total FROM ${spec.table} r${whereSql}`).bind(...binds);
+  const customerJoin = resource==='customers'?CUSTOMER_FOLLOWUP_JOIN:'';
+  const countStatement = db.prepare(`SELECT COUNT(*) AS total FROM ${spec.table} r${customerJoin}${whereSql}`).bind(...binds);
   const sort=options.sort||'id',direction=(options.dir||'desc').toLowerCase();
-  if (!['id',...spec.columns].includes(sort) || !['asc','desc'].includes(direction)) throw new WorkspaceError(422,'INVALID_SORT','Select a supported column and sort order.');
+  const derivedSort = resource==='customers' && CUSTOMER_COMPUTED_COLUMNS.includes(sort);
+  if ((!derivedSort&&!['id',...spec.columns].includes(sort)) || !['asc','desc'].includes(direction)) throw new WorkspaceError(422,'INVALID_SORT','Select a supported column and sort order.');
   const contactColumns=resource==='customers'&&options.with_contacts==='true'?",(SELECT name FROM crm_contacts contact WHERE contact.customer_id=r.public_id AND contact.archived_at IS NULL ORDER BY is_primary DESC,id LIMIT 1) primary_contact_name,(SELECT email FROM crm_contacts contact WHERE contact.customer_id=r.public_id AND contact.archived_at IS NULL ORDER BY is_primary DESC,id LIMIT 1) primary_contact_email,(SELECT COUNT(*) FROM crm_contacts contact WHERE contact.customer_id=r.public_id AND contact.archived_at IS NULL) contacts_count":'';
   const personalList=resource==='customers' && (options.with_contacts==='true'||String(options.pinned)==='true');
   const pinColumn=personalList?', EXISTS(SELECT 1 FROM crm_customer_pins pin WHERE pin.owner_id=? AND pin.customer_id=r.public_id) AS is_pinned':'';
-  const pageStatement = db.prepare(`SELECT ${selectColumns(spec)}${extraColumns(resource)}${contactColumns}${pinColumn} FROM ${spec.table} r${joinsFor(resource)}${whereSql} ORDER BY ${personalList?'is_pinned DESC, ':''}r.${sort} ${direction}${sort==='id'?'':', r.id DESC'} LIMIT ? OFFSET ?`).bind(...(personalList?[principal.id]:[]), ...binds, limit, (page - 1) * limit);
-  let totalRow,result,stageCounts,countryOptions,customerStatusCounts;
+  const pageStatement = db.prepare(`SELECT ${selectColumns(spec)}${extraColumns(resource)}${contactColumns}${pinColumn} FROM ${spec.table} r${joinsFor(resource)}${whereSql} ORDER BY ${personalList?'is_pinned DESC, ':''}${derivedSort?'':'r.'}${sort} ${direction}${sort==='id'?'':', r.id DESC'} LIMIT ? OFFSET ?`).bind(...(personalList?[principal.id]:[]), ...binds, limit, (page - 1) * limit);
+  let totalRow,result,stageCounts,countryOptions,customerStatusCounts,customerFilterOptions;
   if(resource==='opportunities'){
     // Counts and cards share one filtered snapshot, independent of the loaded page.
     const groupedStatement=db.prepare(`SELECT r.stage,COUNT(*) AS count FROM ${spec.table} r${whereSql} GROUP BY r.stage`).bind(...binds);
@@ -103,16 +106,22 @@ export async function listWorkspaceRecords(db, resource, options = {}, principal
     for(const row of packet[2].results||[])if(Object.hasOwn(stageCounts,row.stage))stageCounts[row.stage]=Number(row.count);
   }else if(resource==='customers' && options.with_contacts==='true'){
     const available=buildFilters(resource,{...options,country:''},pinScope);
-    const countries=db.prepare(`SELECT DISTINCT r.country FROM crm_customers r${available.whereSql}${available.whereSql?' AND':' WHERE'} r.country != '' ORDER BY r.country`).bind(...available.binds);
+    const countries=db.prepare(`SELECT DISTINCT r.country FROM crm_customers r${customerJoin}${available.whereSql}${available.whereSql?' AND':' WHERE'} r.country != '' ORDER BY r.country`).bind(...available.binds);
     const statusScope=buildFilters(resource,{...options,status:''},pinScope);
-    const statuses=db.prepare(`SELECT r.status,COUNT(*) AS count FROM crm_customers r${statusScope.whereSql} GROUP BY r.status`).bind(...statusScope.binds);
-    const [count,records,regions,groups]=await db.batch([countStatement,pageStatement,countries,statuses]);
+    const statuses=db.prepare(`SELECT r.status,COUNT(*) AS count FROM crm_customers r${customerJoin}${statusScope.whereSql} GROUP BY r.status`).bind(...statusScope.binds);
+    const optionScope=buildFilters(resource,{archived:options.archived,pool:options.pool});
+    const facets=[['industries','industry'],['purchase_categories','purchase_category'],['customer_sources','customer_source']];
+    const facetSql=facets.map(([kind,column])=>`SELECT DISTINCT '${kind}' AS kind, r.${column} AS value FROM crm_customers r${optionScope.whereSql}${optionScope.whereSql?' AND':' WHERE'} r.${column} != ''`);
+    const facetQuery=db.prepare(facetSql.join(' UNION ALL ')+' ORDER BY kind, value').bind(...facets.flatMap(()=>optionScope.binds));
+    const [count,records,regions,groups,optionRows]=await db.batch([countStatement,pageStatement,countries,statuses,facetQuery]);
+    customerFilterOptions=Object.fromEntries(facets.map(([kind])=>[kind,[]]));
+    for(const row of optionRows.results||[])customerFilterOptions[row.kind].push(row.value);
     customerStatusCounts=Object.fromEntries(CUSTOMER_STATUSES.map(status=>[status,0]));
     for(const row of groups.results||[])if(Object.hasOwn(customerStatusCounts,row.status))customerStatusCounts[row.status]=Number(row.count);
     totalRow=count.results?.[0];result=records;countryOptions=regions.results.map(row=>row.country);
   }else{totalRow=await countStatement.first();result=await pageStatement.all();}
   const total = Number(totalRow?.total || 0);
-  return { data: result.results || [], meta: { total, page, limit, pages: Math.ceil(total / limit),...(stageCounts?{stage_counts:stageCounts}:{}),...(countryOptions?{country_options:countryOptions}:{}),...(customerStatusCounts?{status_counts:customerStatusCounts}:{}) } };
+  return { data: result.results || [], meta: { total, page, limit, pages: Math.ceil(total / limit),...(stageCounts?{stage_counts:stageCounts}:{}),...(countryOptions?{country_options:countryOptions}:{}),...(customerStatusCounts?{status_counts:customerStatusCounts}:{}),...(customerFilterOptions?{customer_filter_options:customerFilterOptions}:{}) } };
 }
 
 export async function getWorkspaceRecord(db, resource, id, principal) {
@@ -413,15 +422,20 @@ export async function convertIntakeRecord(db, resource, id, input, principal) {
 
 export async function exportWorkspaceRecords(db, resource, options, principal) {
   requirePermission(principal, 'export');
-  let table, columns, whereSql, binds, alias = '', direction = 'DESC';
+  let table, columns, whereSql, binds, projection, alias = '', join = '', direction = 'DESC';
   if (Object.prototype.hasOwnProperty.call(INTAKE, resource)) {
     table = intakeTable(resource); columns = intakeSelect(table); direction = intakeDirection(options); ({ whereSql, binds } = intakeFilters(table, options));
   } else {
     const spec = resourceSpec(resource);
     if (resource === 'audit') requirePermission(principal, 'audit');
     table = spec.table; columns = spec.columns; alias = ' r'; ({ whereSql, binds } = buildFilters(resource, options,{pinOwner:principal.id}));
+    if (resource === 'customers') {
+      columns = [...columns,...CUSTOMER_COMPUTED_COLUMNS];
+      projection = selectColumns(spec)+CUSTOMER_COLUMNS_SQL;
+      join = CUSTOMER_FOLLOWUP_JOIN;
+    }
   }
-  const result = await db.prepare(`SELECT ${columns.join(', ')} FROM ${table}${alias}${whereSql} ORDER BY id ${direction} LIMIT 10001`).bind(...binds).all();
+  const result = await db.prepare(`SELECT ${projection||columns.join(', ')} FROM ${table}${alias}${join}${whereSql} ORDER BY ${alias?'r.':''}id ${direction} LIMIT 10001`).bind(...binds).all();
   if ((result.results || []).length > 10000) throw new WorkspaceError(422, 'EXPORT_LIMIT', 'This export exceeds 10000 rows. Apply filters and export again.');
   await batch(db, [auditStatement(db, principal, 'exported', resource, 'collection', `Exported ${resource}`, { rows: (result.results || []).length, filters: Object.keys(options).filter(k => options[k]) })]);
   return { rows: result.results || [], columns };

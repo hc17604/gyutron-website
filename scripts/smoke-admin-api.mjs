@@ -11,7 +11,7 @@ import { handleLegacyAdmin } from '../src/api/admin-legacy.mjs';
 
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys=ON');
-for (const name of ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql']) sqlite.exec(readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
+for (const name of ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql','0006_operations_quotes.sql','0007_operations.sql','0009_workspace_experience.sql','0015_customer_pins.sql','0016_customer_management.sql']) sqlite.exec(readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
 for (const [id, role, active] of [['USER-sales', 'sales', 1], ['USER-viewer', 'viewer', 1], ['USER-manager', 'manager', 1], ['USER-inactive', 'sales', 0]]) {
   sqlite.prepare('INSERT INTO admin_users (id,email,name,role,password_hash,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').run(id, `${id}@example.test`, id, role, 'test-only-placeholder', active, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
 }

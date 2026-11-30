@@ -69,14 +69,14 @@ await test('customer status counts cover all pages and preserve the selected mar
 
 function liveDemoParityFixture(){
   const sqlite=new DatabaseSync(':memory:');
-  for(const name of ['0001_init','0002_order_intents','0003_admin_workspace','0004_admin_identity','0005_crm_relation_guards','0006_operations_quotes','0007_operations','0009_workspace_experience'])sqlite.exec(readFileSync(new URL('../migrations/'+name+'.sql',import.meta.url),'utf8'));
+  for(const name of ['0001_init','0002_order_intents','0003_admin_workspace','0004_admin_identity','0005_crm_relation_guards','0006_operations_quotes','0007_operations','0009_workspace_experience','0016_customer_management'])sqlite.exec(readFileSync(new URL('../migrations/'+name+'.sql',import.meta.url),'utf8'));
   const db={prepare(sql){return{sql,values:[],bind(...values){this.values=values;return this;},async first(){return sqlite.prepare(sql).get(...this.values)||null;},async all(){return{success:true,results:sqlite.prepare(sql).all(...this.values)};},async run(){return{success:true,meta:{changes:Number(sqlite.prepare(sql).run(...this.values).changes)}};}};},async batch(statements){sqlite.exec('BEGIN');try{const results=statements.map(statement=>/^\s*(SELECT|PRAGMA)\b/i.test(statement.sql)?{success:true,results:sqlite.prepare(statement.sql).all(...statement.values)}:{success:true,meta:{changes:Number(sqlite.prepare(statement.sql).run(...statement.values).changes)}});sqlite.exec('COMMIT');return results;}catch(error){sqlite.exec('ROLLBACK');throw error;}}};
   return{db,sqlite,owner:{id:'owner',name:'Synthetic owner',role:'owner'},close:()=>sqlite.close()};
 }
 
 const MODULE_REQUESTS={
   overview:['dashboard'],catalog:['catalog?locale=en&limit=5','catalog/categories?locale=zh'],analytics:['operations/meta','operations/sources?limit=100','operations/analytics'],
-  customers:['customers?limit=25'],pipeline:['opportunities?limit=25'],quotes:['quotes?limit=25'],tasks:['tasks?limit=25'],
+  customers:['customers?limit=25','customers?pool=true&with_contacts=true','workspace/customer-overview','workspace/customer-groups'],pipeline:['opportunities?limit=25'],quotes:['quotes?limit=25'],tasks:['tasks?limit=25'],
   inbox:['intake?resource=leads&limit=25'],activity:['activities?limit=25'],sources:['operations/sources?limit=100','operations/imports','operations/sync-runs'],
   reports:['operations/reports'],automations:['operations/automations','operations/runs'],rules:['operations/rules'],
   agent:['intelligence/status','intelligence/conversations?limit=50','intelligence/documents?page=1&page_size=100'],
@@ -202,6 +202,62 @@ await test('personal demo pins reorder pages, scope exports and reset without sh
  assert.equal((await a.api('customers?with_contacts=true&pinned=true&limit=100')).data.length,3);
  assert.equal((await a.api('customers/'+row.public_id)).data.version,row.version);
 });
+await test('customer management demo exposes all fixture distributions and real scope filters',async()=>{
+ const w=fresh(),active=(await list(w,'customers?with_contacts=true&limit=100')).data;
+ const pooled=(await list(w,'customers?with_contacts=true&pool=true&limit=100')).data;
+ assert.equal(active.length+pooled.length,48);
+ assert.ok(pooled.length>=3&&pooled.every(row=>row.in_pool&&row.pool_entered_at&&row.owner_id));
+ assert.ok(active.every(row=>!row.in_pool));
+ for(const name of ['customer_stage','purchase_intent','annual_purchase_band','purchase_category','customer_source']){
+  assert.ok(new Set(active.map(row=>row[name])).size>=4,name);
+  const value=active.find(row=>row[name]!==null)?.[name];
+  const result=await list(w,'customers?with_contacts=true&'+new URLSearchParams({[name]:value}));
+  assert.ok(result.data.length>0&&result.data.every(row=>String(row[name])===String(value)),name);
+ }
+ const overview=await one(w,'workspace/customer-overview');
+ const warnings=await list(w,'customers?with_contacts=true&churn=true&limit=100');
+ assert.equal(overview.pool_count,pooled.length);
+ assert.equal(overview.churn_count,warnings.meta.total);
+ assert.ok(overview.churn_count>0);
+ assert.equal(Object.values(overview.stage_counts).reduce((sum,value)=>sum+value,0),active.length);
+ assert.ok(Object.hasOwn(overview.followups,'previous'));
+ assert.ok(overview.followups.current>0);
+});
+
+await test('customer stage, interest, group membership, pool and localized export share the same demo records',async()=>{
+ const w=fresh();
+ const created=(await send(w,'customers','POST',{name:'QA synthetic customer',status:'active',customer_stage:'inquiry',purchase_intent:1,annual_purchase_band:'10k_50k',purchase_category:'Mechanics',customer_source:'Trade fair'})).data;
+ const route='customers/'+created.public_id;
+ const updated=(await send(w,route,'PATCH',{version:created.version,customer_stage:'sample_order',purchase_intent:3})).data;
+ assert.equal(updated.status,'active');
+ assert.equal(updated.customer_stage,'sample_order');assert.equal(updated.purchase_intent,3);
+ assert.ok((await list(w,'customers?no_sale_days=never')).data.some(row=>row.public_id===created.public_id));
+ assert.ok(!(await list(w,'customers?no_sale_days=30')).data.some(row=>row.public_id===created.public_id),'An unknown date is not an elapsed period.');
+ const groups=await list(w,'workspace/customer-groups');
+ assert.ok(groups.data.length>=4);
+ const group=(await send(w,'workspace/customer-groups','POST',{name:'QA priority accounts'})).data;
+ const groupRoute='workspace/customer-groups/'+group.id;
+ const request={records:[{id:created.public_id,version:updated.version}]};
+ const assigned=(await send(w,groupRoute+'/members','POST',{...request,action:'add'})).data[0];
+ assert.equal(assigned.ok,true);
+ assert.equal((await list(w,'customers?group_id='+group.id)).meta.total,1);
+ const csv=w.exportData('export?resource=customers&group_id='+group.id+'&language=zh').content;
+ assert.match(csv,/QA priority accounts/);assert.match(csv,/QA synthetic customer/);
+ const sent=(await send(w,'workspace/customer-pool','POST',{action:'return',records:[{id:created.public_id,version:assigned.data.version}]})).data[0];
+ assert.equal(sent.ok,true);assert.equal(sent.data.in_pool,1);assert.ok(sent.data.pool_entered_at);
+ assert.equal((await list(w,'customers?group_id='+group.id)).meta.total,0);
+ const conflict=(await send(w,'workspace/customer-pool','POST',{action:'claim',...request})).data[0];
+ assert.equal(conflict.error.code,'VERSION_CONFLICT');
+ const claimed=(await send(w,'workspace/customer-pool','POST',{action:'claim',records:[{id:created.public_id,version:sent.data.version}]})).data[0];
+ assert.equal(claimed.ok,true);assert.equal(claimed.data.owner_id,'owner');assert.equal(claimed.data.in_pool,0);
+ assert.equal((await list(w,'customers?group_id='+group.id)).meta.total,1);
+ const renamed=(await send(w,groupRoute,'PATCH',{version:group.version,name:'QA renamed accounts'})).data;
+ assert.equal(renamed.customer_count,1);
+ await send(w,groupRoute,'DELETE',{version:renamed.version});
+ assert.equal((await one(w,route)).name,'QA synthetic customer');
+ assert.equal((await list(w,'customers?group_id='+group.id)).meta.total,0);
+});
+
 await test('mode changes preserve both queues but remove source-specific records and filters',async()=>{
  for(const enabled of [true,false])for(const entry of ['view=trade&queue=orders','view=delivery&queue=fulfillment']){
   let route;
@@ -231,7 +287,8 @@ await test('module execution and all controller endpoints use zero network or pe
 });
 
 await test('seeded customer/opportunity/task/activity relations resolve to actual records',async()=>{
-  const w=fresh(),customers=(await list(w,'customers?limit=100')).data,opportunities=(await list(w,'opportunities?limit=100')).data;
+  const w=fresh(),assigned=(await list(w,'customers?limit=100')).data,pool=(await list(w,'customers?pool=true&limit=100')).data,customers=[...assigned,...pool],opportunities=(await list(w,'opportunities?limit=100')).data;
+  assert.equal(new Set(customers.map(id)).size,48,'The two list scopes must account for all 48 seeded customers without overlap.');
   assert.ok(customers.length>=40);assert.ok(opportunities.length>=60);
   const customerIds=new Set(customers.map(id)),opportunityIds=new Set(opportunities.map(id));
   const auditTargets={customers:customerIds,opportunities:opportunityIds,quotation:new Set((await list(w,'quotes?limit=100')).data.map(id)),

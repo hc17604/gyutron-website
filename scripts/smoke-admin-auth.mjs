@@ -15,9 +15,11 @@ import { sha256Hex } from '../src/platform/security/hash.mjs';
 
 const sqlite = new DatabaseSync(':memory:'); sqlite.exec('PRAGMA foreign_keys = ON');
 let beforeBatch = null;
-for (const migration of ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql']) sqlite.exec(readFileSync(new URL(`../migrations/${migration}`, import.meta.url), 'utf8'));
+const migrations = ['0001_init.sql','0002_order_intents.sql','0003_admin_workspace.sql','0004_admin_identity.sql','0005_crm_relation_guards.sql',
+  '0006_operations_quotes.sql','0007_operations.sql','0009_workspace_experience.sql','0015_customer_pins.sql','0016_customer_management.sql'];
+for (const migration of migrations) sqlite.exec(readFileSync(new URL(`../migrations/${migration}`, import.meta.url), 'utf8'));
 sqlite.exec('CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE)');
-for (const name of ['0001_init.sql', '0002_order_intents.sql', '0003_admin_workspace.sql', '0004_admin_identity.sql', '0005_crm_relation_guards.sql']) sqlite.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run(name);
+for (const name of migrations) sqlite.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run(name);
 const db = {
   prepare(sql) {
     return { sql, values: [], bind(...values) { this.values = values; return this; },
@@ -322,7 +324,7 @@ await test('System operational metadata permits managers and excludes secrets an
     const r = await route('/api/system', { session: sessions[id] }); assert.equal(r.response.status, 200);
     assert.equal(r.data.data.workspace.tenancy, 'deployment'); assert.equal(r.data.data.backup.verified, true); assert.equal(r.data.data.backup.totalRows, 502);
     for (const secret of [env.ADMIN_PASSWORD, 'sensitive/private-backup-key', 'sensitive-whole-file-hash', staffHash]) assert.ok(!r.text.includes(secret));
-    assert.equal(r.data.data.migration.latest, '0005_crm_relation_guards.sql');
+    assert.equal(r.data.data.migration.latest, '0016_customer_management.sql');
   }
   for (const id of ['staff-sales', 'staff-viewer']) assert.equal((await route('/api/system', { session: sessions[id] })).response.status, 403);
 });

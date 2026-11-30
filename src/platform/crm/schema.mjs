@@ -2,6 +2,8 @@
 export const STAGES = Object.freeze(['qualification', 'discovery', 'proposal', 'negotiation', 'won', 'lost']);
 export const CURRENCIES = Object.freeze(['USD', 'EUR', 'CNY', 'JPY', 'GBP', 'SGD']);
 export const CUSTOMER_STATUSES = Object.freeze(['prospect', 'active', 'inactive']);
+export const CUSTOMER_STAGES = Object.freeze(['unset', 'inquiry', 'sample_order', 'won', 'repeat']);
+export const PURCHASE_BANDS = Object.freeze(['unset', 'under_10k', '10k_50k', '50k_100k', '100k_plus']);
 export const TASK_STATUSES = Object.freeze(['open', 'in_progress', 'done']);
 export const TASK_PRIORITIES = Object.freeze(['low', 'normal', 'high', 'urgent']);
 export const ACTIVITY_TYPES = Object.freeze(['note', 'call', 'email', 'meeting']);
@@ -11,13 +13,18 @@ const text = (max, extra = {}) => ({ type: 'text', max, ...extra });
 export const RESOURCES = Object.freeze({
   customers: {
     table: 'crm_customers', prefix: 'CUS', mutable: true,
-    columns: ['public_id', 'name', 'contact_name', 'email', 'phone', 'country', 'industry', 'website', 'status', 'owner_id', 'notes', 'version', 'archived_at', 'created_at', 'updated_at'],
+    columns: ['public_id', 'name', 'contact_name', 'email', 'phone', 'country', 'industry', 'website', 'status', 'owner_id', 'notes', 'version', 'archived_at', 'created_at', 'updated_at',
+      'customer_stage', 'purchase_intent', 'annual_purchase_band', 'purchase_category', 'customer_source', 'in_pool', 'pool_entered_at'],
     search: ['name', 'website', 'contact_name', 'email', 'country', 'industry'],
-    filters: ['status', 'owner_id', 'country'],
+    filters: ['status', 'owner_id', 'country', 'industry', 'customer_stage', 'purchase_intent', 'annual_purchase_band', 'purchase_category', 'customer_source'],
     fields: {
       name: text(200, { required: true }), contact_name: text(200), email: text(320, { email: true }),
       phone: text(80), country: text(100), industry: text(150), website: text(500, { url: true }),
       status: { enum: CUSTOMER_STATUSES, default: 'prospect' }, owner_id: text(100), notes: text(10000),
+      customer_stage: { enum: CUSTOMER_STAGES, default: 'unset' },
+      purchase_intent: { type: 'integer', min: 0, max: 3, default: 0 },
+      annual_purchase_band: { enum: PURCHASE_BANDS, default: 'unset' },
+      purchase_category: text(150), customer_source: text(150),
     },
   },
   opportunities: {

@@ -20,11 +20,13 @@ const V4_EXTENDED_BACKUP_TABLES = Object.freeze([
   'crm_contacts','workspace_views','workspace_notification_receipts',
 ]);
 export const ANALYTICS_BACKUP_TABLES = Object.freeze(['ops_analytics_imports','ops_analytics_observations']);
-export const EXTENDED_BACKUP_TABLES = Object.freeze([...V4_EXTENDED_BACKUP_TABLES,...ANALYTICS_BACKUP_TABLES,'catalog_drafts','crm_customer_pins']);
+const CUSTOMER_GROUP_TABLES = Object.freeze(['crm_customer_groups','crm_customer_group_members']);
+export const EXTENDED_BACKUP_TABLES = Object.freeze([...V4_EXTENDED_BACKUP_TABLES,...ANALYTICS_BACKUP_TABLES,'catalog_drafts','crm_customer_pins',...CUSTOMER_GROUP_TABLES]);
 const V4_BACKUP_TABLES = Object.freeze([...QUOTES_BACKUP_TABLES,...V4_EXTENDED_BACKUP_TABLES]);
 const V5_BACKUP_TABLES = Object.freeze([...V4_BACKUP_TABLES,...ANALYTICS_BACKUP_TABLES]);
 const V6_BACKUP_TABLES = Object.freeze([...V5_BACKUP_TABLES,'catalog_drafts']);
-export const BACKUP_TABLES = Object.freeze([...V6_BACKUP_TABLES,'crm_customer_pins']);
+const V7_BACKUP_TABLES = Object.freeze([...V6_BACKUP_TABLES,'crm_customer_pins']);
+export const BACKUP_TABLES = Object.freeze([...V7_BACKUP_TABLES,...CUSTOMER_GROUP_TABLES]);
 export const EXCLUDED_BACKUP_TABLES = Object.freeze(['admin_sessions', 'admin_owner_sessions', 'admin_login_attempts']);
 export const BACKUP_SCHEMA_VERSION = 7;
 export const MAX_BACKUP_ROWS = 25000;
@@ -33,7 +35,7 @@ const MAX_DATA_BYTES = MAX_BACKUP_BYTES - 256 * 1024;
 const DAILY_KEEP = 30, WEEKLY_KEEP = 12;
 const encoder = new TextEncoder();
 const optionalTables = ['d1_migrations'];
-const RESTORE_TABLES = new Map([[2, CORE_BACKUP_TABLES], [3, QUOTES_BACKUP_TABLES], [4, V4_BACKUP_TABLES], [5, V5_BACKUP_TABLES], [6,V6_BACKUP_TABLES], [BACKUP_SCHEMA_VERSION, BACKUP_TABLES]]);
+const RESTORE_TABLES = new Map([[2, CORE_BACKUP_TABLES], [3, QUOTES_BACKUP_TABLES], [4, V4_BACKUP_TABLES], [5, V5_BACKUP_TABLES], [6,V6_BACKUP_TABLES], [BACKUP_SCHEMA_VERSION,V7_BACKUP_TABLES]]);
 const permittedTables = new Set([...BACKUP_TABLES, ...EXCLUDED_BACKUP_TABLES, ...optionalTables]);
 const identifier = name => '"' + name.replaceAll('"', '""') + '"';
 const isApplicationTable = name => !name.startsWith('sqlite_') && !name.startsWith('_cf_');
@@ -44,7 +46,8 @@ function sumSql(terms){if(!terms.length)return '0';if(terms.length===1)return te
 export async function createBackupSnapshot(db, { exportedAt = new Date().toISOString(), backupId = crypto.randomUUID() } = {}) {
   const found = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
   const names = new Set((found.results || []).map(row => row.name));
-  const hasPins=names.has('crm_customer_pins'),dataTables=hasPins?BACKUP_TABLES:V6_BACKUP_TABLES;
+  const hasPins=names.has('crm_customer_pins'),hasGroups=CUSTOMER_GROUP_TABLES.some(name=>names.has(name));
+  const dataTables=hasGroups?BACKUP_TABLES:hasPins?V7_BACKUP_TABLES:V6_BACKUP_TABLES;
   const requiredSchemaTables=[...dataTables,...EXCLUDED_BACKUP_TABLES];
   if (requiredSchemaTables.some(table => !names.has(table))) throw fail('BACKUP_SCHEMA_INCOMPLETE');
   if ([...names].some(name => isApplicationTable(name) && !permittedTables.has(name))) throw fail('BACKUP_UNTRACKED_TABLE');
@@ -84,7 +87,7 @@ export async function createBackupSnapshot(db, { exportedAt = new Date().toISOSt
   if (Number(stats.byte_count) > MAX_DATA_BYTES) throw fail('BACKUP_BYTE_LIMIT');
   const schema = result[0].results || [];
   const currentTables = schema.filter(row => row.type === 'table').map(row => row.name);
-  if (currentTables.includes('crm_customer_pins')!==hasPins || requiredSchemaTables.some(name => !currentTables.includes(name)) || schema.some(row => !permittedTables.has(row.tbl_name)) || currentTables.some(name => optionalTables.includes(name) && !tableNames.includes(name))) throw fail('BACKUP_SCHEMA_CHANGED');
+  if (currentTables.includes('crm_customer_pins')!==hasPins || CUSTOMER_GROUP_TABLES.some(name=>currentTables.includes(name)!==hasGroups) || requiredSchemaTables.some(name => !currentTables.includes(name)) || schema.some(row => !permittedTables.has(row.tbl_name)) || currentTables.some(name => optionalTables.includes(name) && !tableNames.includes(name))) throw fail('BACKUP_SCHEMA_CHANGED');
   const tables = {}, counts = {};
   for (let index = 0; index < tableNames.length; index++) {
     const table = tableNames[index], rows = result[2 + index].results || [];
@@ -96,7 +99,8 @@ export async function createBackupSnapshot(db, { exportedAt = new Date().toISOSt
   const sequences = names.has('sqlite_sequence') ? (result[sequenceIndex].results || []).filter(row => tableNames.includes(row.name)) : [];
   const draftColumns=columnInfo[tableNames.indexOf('catalog_drafts')].results.map(column=>column.name);
   if(!hasPins&&(tables.d1_migrations||[]).some(row=>String(row.name).startsWith('0015_')))throw fail('BACKUP_SCHEMA_INCOMPLETE');
-  const baseline=hasPins?'0015':draftColumns.includes('media_ids')?'0014':draftColumns.includes('sales_unit')?'0013':'0012';
+  if(!hasGroups&&(tables.d1_migrations||[]).some(row=>String(row.name).startsWith('0016_')))throw fail('BACKUP_SCHEMA_INCOMPLETE');
+  const baseline=hasGroups?'0016':hasPins?'0015':draftColumns.includes('media_ids')?'0014':draftColumns.includes('sales_unit')?'0013':'0012';
   const snapshot = {
     manifest: {
       schema_version: hasPins?BACKUP_SCHEMA_VERSION:6, application_schema_baseline: 'operations-workspace-'+baseline,
@@ -209,7 +213,8 @@ function textParts(value){const parts=[];for(let start=0;start<value.length;){le
 /** Offline recovery helper. Output is for a NEW isolated DB, never an HTTP route. */
 export async function backupToSql(snapshot) {
   const manifest = snapshot?.manifest;
-  const formatTables = RESTORE_TABLES.get(manifest?.schema_version);
+  const formatTables = manifest?.schema_version === BACKUP_SCHEMA_VERSION && manifest.application_schema_baseline === 'operations-workspace-0016'
+    ? BACKUP_TABLES : RESTORE_TABLES.get(manifest?.schema_version);
   if (!formatTables || !Array.isArray(snapshot.schema) || !snapshot.tables || typeof snapshot.tables !== 'object') throw fail('RESTORE_UNSUPPORTED_FORMAT');
   const restorePermitted = new Set([...formatTables, ...EXCLUDED_BACKUP_TABLES, ...optionalTables]);
   if (await sha256Hex(JSON.stringify(snapshot.schema)) !== manifest.schema_sha256) throw fail('RESTORE_SCHEMA_CHECKSUM');
