@@ -9,14 +9,28 @@ export function createNotificationsController(deps){
  const icon=typeof deps.icon==='function'?deps.icon:()=>'';
  const copy={en:{title:'Notifications',unread:'unread',close:'Close notifications',refresh:'Refresh',mark:'Mark as read',markShown:'Mark displayed as read',read:'Read',loading:'Loading current notifications…',empty:'No current notifications',emptyBody:'No items in these notification categories currently need to be shown.',unavailable:'Notifications are unavailable. Refresh to try again.',readFailure:'The source opened, but its read status could not be saved.',scope:'Based on current workspace records. Read status belongs to this signed-in identity; no external message is sent.',limited:'Unread first · showing {shown} of {total} current items',task_overdue:'Overdue task',task_followup:'Task awaiting follow-up',intake_new:'New website enquiry',automation_failed:'Automation failed',automation_queued:'Queued run needs review',agent_failed:'Your analysis failed'},zh:{title:'通知中心',unread:'条未读',close:'关闭通知',refresh:'刷新',mark:'标为已读',markShown:'将显示项标为已读',read:'已读',loading:'正在读取当前通知…',empty:'暂无当前通知',emptyBody:'这些通知类别中暂时没有需要显示的事项。',unavailable:'暂时无法读取通知，请刷新重试。',readFailure:'已打开来源，但未能保存已读状态。',scope:'根据当前工作区记录计算。已读状态属于当前登录身份，不会发送外部消息。',limited:'未读优先 · 显示 {total} 项中的 {shown} 项',task_overdue:'逾期任务',task_followup:'待跟进任务',intake_new:'网站新询盘',automation_failed:'自动化失败',automation_queued:'排队运行待检查',agent_failed:'你的分析失败'}};
  const words=()=>copy[state.lang]||copy.en,tr=key=>words()[key]||key;
+ const alertKinds=new Set(['task_overdue','automation_failed','agent_failed']);
  let items=[],meta={unread:0,total:0,limit:50},error=false,loading=false,busy=false,sequence=0,intent=0,poller=null,abort=null,destroyed=false,trigger=null,dialog=null;
  const number=n=>new Intl.NumberFormat(({zh:'zh-CN'})[state.lang]||'en-US').format(n);
  function mount(){if(trigger&&dialog)return true;const topbar=document.querySelector('.topbar-actions');if(!topbar)return false;
-  trigger=document.createElement('button');trigger.id='workspace-notification-trigger';trigger.type='button';trigger.className='workspace-notification-trigger';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','workspace-notification-dialog');trigger.setAttribute('aria-expanded','false');trigger.innerHTML=icon('bell')+'<span class="workspace-notification-count" hidden></span>';topbar.insertBefore(trigger,topbar.querySelector('.language-label'));
+  trigger=document.createElement('button');trigger.id='workspace-notification-trigger';trigger.type='button';trigger.className='workspace-notification-trigger';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','workspace-notification-dialog');trigger.setAttribute('aria-expanded','false');trigger.innerHTML=icon('bell')+'<span class="workspace-notification-count" aria-hidden="true" hidden></span>';topbar.insertBefore(trigger,topbar.querySelector('.language-label'));
   dialog=document.createElement('dialog');dialog.id='workspace-notification-dialog';dialog.className='workspace-notification-dialog';dialog.setAttribute('aria-labelledby','workspace-notification-title');document.body.append(dialog);
   trigger.addEventListener('click',open);dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('click',handleClick);dialog.addEventListener('keydown',handleKeys);updateButton();return true;
  }
- function updateButton(){if(!trigger)return;const count=Number(meta.unread)||0;trigger.setAttribute('aria-label',error?tr('unavailable'):tr('title')+' · '+number(count)+' '+tr('unread'));trigger.title=error?tr('unavailable'):tr('title');trigger.classList.toggle('has-error',error);const badge=trigger.querySelector('.workspace-notification-count');badge.hidden=error||count===0;badge.textContent=count>999?'999+':String(count);}
+ function updateButton(){
+  if(!trigger)return;
+  const count=Number(meta.unread)||0;
+  const hasAlerts=!error&&count>0&&items.some(item=>!item.read&&alertKinds.has(item.kind));
+  const alertLabel=state.lang==='zh'?' · 含告警':' · Includes alerts';
+  const label=tr('title')+' · '+number(count)+' '+tr('unread')+(hasAlerts?alertLabel:'');
+  trigger.setAttribute('aria-label',error?tr('unavailable'):label);
+  trigger.title=error?tr('unavailable'):label;
+  trigger.classList.toggle('has-error',error);
+  trigger.classList.toggle('has-alerts',hasAlerts);
+  const badge=trigger.querySelector('.workspace-notification-count');
+  badge.hidden=error||count===0;
+  badge.textContent=(hasAlerts?'! ':'')+(count>999?'999+':String(count));
+ }
  function render(){if(!dialog)return;const scrollTop=dialog.querySelector('.workspace-notification-scroll')?.scrollTop||0;const active=document.activeElement,inside=dialog.contains(active),focusedId=active?.dataset?.notificationId,focusedAction=active?.dataset?.notificationAction;
   const footer=error?'':tr('limited').replace('{shown}',number(items.length)).replace('{total}',number(meta.total));
   const statusText=error?tr('unavailable'):loading&&!items.length?tr('loading'):number(meta.unread)+' '+tr('unread');

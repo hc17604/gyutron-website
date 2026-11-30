@@ -1,5 +1,17 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-11-30 (Codex) — T-007 round 1, admin visual foundation.**
+> Scope: EN/ZH workspace topbar, overview priorities and assistant, equivalent KPI
+> surfaces, basic customer list typography, and navigation disclosure feedback.
+> Authoritative files: `src/admin/saas-styles.mjs`, `analytics-styles.mjs`, and the
+> workspace shell, controller and notification client. Admin stays 2026.11.30.3.
+> Verification: 1440 and mobile Chromium evidence, reduced motion, emitted client
+> regression coverage and the ordered local `verify.yml` commands in the T-007 report.
+> Release: local `accio/t007-visual-system` from `0147c7d`. Preview port 8802.
+> Limits: priority shapes use available counts. Missing denominators remain unavailable.
+> Rollback: revert the local visual commit. The database schema is unchanged.
+> Next: have Accio review the evidence and preview, leaving port 8801 for T-005.
+
 > **2026-11-30 (Codex) — T-011 rework 1, CRM test hook repair.**
 > Scope: the controller and bulk UI tests match only the opening of the CRM
 > controller return object before injecting their test hooks.

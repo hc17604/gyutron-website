@@ -51,7 +51,7 @@ export const ANALYTICS_STYLES = String.raw`
 .analytics-kpi-selector{display:flex;align-items:flex-start;width:100%;padding:0;border:0;background:transparent;text-align:left;font:inherit;font-size:11px;line-height:16px;cursor:pointer}.analytics-kpi-selector:hover{color:var(--ink)}
 .analytics-kpi-value{font-size:25px;margin:4px 0 5px;line-height:32px;letter-spacing:-.025em}.analytics-kpi[data-monetary=true] .analytics-kpi-value{font-size:22px}.analytics-kpi a{font-size:10px;line-height:16px;margin-top:6px}
 .analytics-metric-state{display:inline-block;font-size:10px;line-height:15px;color:#725b24;background:#faf7ee;padding:1px 4px;margin:3px 3px 2px 0;max-width:100%;overflow-wrap:anywhere}
-.analytics-kpi-change{font-size:10px!important;line-height:16px;flex-wrap:wrap}.analytics-comparison-reason{flex-basis:100%;color:var(--muted)}
+.analytics-kpi-change{font-size:var(--type-micro);line-height:var(--leading-micro);flex-wrap:wrap}.analytics-comparison-reason{flex-basis:100%;color:var(--muted)}
 .analytics-currency-details>summary{display:block;cursor:pointer;list-style:none;min-width:0}
 .analytics-currency-preview{display:flex;flex-direction:column;gap:4px;margin-top:3px;min-width:0}
 .analytics-currency-preview-row,.analytics-currency-value{display:grid;grid-template-columns:29px minmax(0,1fr);align-items:baseline;gap:7px;min-width:0;font-size:12px;line-height:19px}

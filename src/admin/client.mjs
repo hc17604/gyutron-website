@@ -123,7 +123,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     document.documentElement.lang = state.lang==='zh'?'zh-CN':state.lang;
     document.body.dataset.testMode=String(state.testMode);
     const modeButton=document.getElementById('workspace-test-mode');
-    if(modeButton){modeButton.setAttribute('aria-checked',String(state.testMode));modeButton.setAttribute('aria-label',t('testMode'));modeButton.title=t('testModeHelp');modeButton.disabled=workspaceInitializing||modeSwitching;modeButton.querySelector('.test-mode-compact').textContent=state.lang==='zh'?'演示':'TEST';document.getElementById('workspace-mode-indicator').textContent=t('testModeDemo');}
+    if(modeButton){modeButton.setAttribute('aria-checked',String(state.testMode));modeButton.setAttribute('aria-label',t('testMode'));modeButton.title=t('testModeHelp');modeButton.disabled=workspaceInitializing||modeSwitching;modeButton.querySelector('.test-mode-compact').textContent=state.lang==='zh'?'演示':'TEST';}
 
     document.querySelectorAll('[data-i18n]').forEach((el)=>{el.textContent=t(el.dataset.i18n);});
     const select = document.getElementById('workspace-language');
@@ -383,27 +383,48 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
 
   function overviewInsights(data){
     const counts=data.counts||{},requests=overviewIntake(data,'rfqs');
-    const oldestDue=(Array.isArray(data.upcomingTasks)?data.upcomingTasks:[]).filter(isOverdue).map(row=>row.due_date).sort()[0];
-    const daysLate=oldestDue?(Date.parse(localToday())-Date.parse(oldestDue))/86400000:0;
-    const overdueDetail=daysLate>0?overviewCopy(daysLate+' '+(daysLate===1?'day':'days')+' overdue','已逾期 '+daysLate+' 天'):overviewCopy('Needs attention','需要跟进');
-    const intakeDetail=requests?.total?overviewCopy('Of '+overviewNumber(requests.total)+' requests','共 '+overviewNumber(requests.total)+' 条请求'):overviewCopy('Awaiting review','待查看');
-    const stageCounts=Array.isArray(data.pipeline)?stages.filter(stage=>stage!=='won'&&stage!=='lost').map(stage=>({stage,count:overviewStageCount(data.pipeline,stage)})):[];
-    const topStage=stageCounts.reduce((best,item)=>item.count>(best?.count||0)?item:best,null);
-    const pipelineDetail=topStage?human(topStage.stage)+' · '+overviewNumber(topStage.count):overviewCopy('In progress','跟进中');
+    const pipeline=Array.isArray(data.pipeline)&&data.pipeline.every(row=>Number.isSafeInteger(row?.count)&&row.count>=0)
+      ?data.pipeline.reduce((total,row)=>total+row.count,0):undefined;
     const priorities=[
-      {name:t('overdueTasks'),value:counts.overdue_tasks,icon:'clock',tone:'attention',status:overdueDetail,quiet:overviewCopy('None overdue','无逾期'),href:'#tasks?overdue=true',action:overviewCopy('Review overdue tasks','查看逾期任务')},
-      {name:overviewCopy('New quote requests','新报价请求'),value:requests?.fresh,icon:'file-text',tone:'incoming',status:intakeDetail,quiet:overviewCopy('No new requests','暂无新请求'),href:overviewWorkHref('rfqs'),action:overviewCopy('Open quote requests','进入报价请求')},
-      {name:t('openOpportunities'),value:counts.open_opportunities,icon:'pipeline',tone:'work',status:pipelineDetail,quiet:overviewCopy('No open deals','暂无开放商机'),href:overviewWorkHref('pipeline'),action:overviewCopy('Review pipeline','查看销售管道')},
+      {name:t('overdueTasks'),key:'tasks',value:counts.overdue_tasks,total:counts.open_tasks,scope:overviewCopy('open tasks','待办'),urgent:counts.overdue_tasks>0,href:'#tasks?overdue=true'},
+      {name:overviewCopy('New quote requests','新报价请求'),key:'rfqs',value:requests?.fresh,total:requests?.total,scope:overviewCopy('requests','报价请求'),href:overviewWorkHref('rfqs')},
+      {name:t('openOpportunities'),key:'pipeline',value:counts.open_opportunities,total:pipeline,scope:overviewCopy('opportunities','全部商机'),href:overviewWorkHref('pipeline')},
     ];
     const cards=priorities.map(item=>{
       const known=Number.isSafeInteger(item.value)&&item.value>=0;
-      const tone=known&&item.value>0?item.tone:'quiet';
-      const status=known?(item.value>0?item.status:item.quiet):overviewCopy('Unavailable','暂不可用');
-      return '<a class="overview-insight-card" data-overview-tone="'+tone+'" href="'+attr(item.href)+'"><span class="overview-insight-icon" aria-hidden="true">'+icon(item.icon)+'</span><h3>'+esc(item.name)+'</h3><strong class="overview-insight-value">'+overviewNumber(item.value)+'</strong><span class="overview-insight-status">'+esc(status)+'</span><span class="overview-insight-action">'+esc(item.action)+icon('arrow-right')+'</span></a>';
+      const comparable=known&&Number.isSafeInteger(item.total)&&item.total>=item.value;
+      const signal=known&&item.urgent?' data-overview-signal="overdue"':'';
+      const value=overviewNumber(item.value);
+      const comparison=overviewCopy('Of '+item.scope,'占'+item.scope);
+      const fraction=comparable?value+'/'+overviewNumber(item.total):'—';
+      const shapeLabel=comparable?overviewCopy(value+' of '+overviewNumber(item.total)+' '+item.scope,'占'+item.scope+' '+value+'／'+overviewNumber(item.total)):
+        overviewCopy('Share of '+item.scope+' unavailable','占'+item.scope+'比例暂不可用');
+      const width=comparable&&item.total>0?item.value/item.total*100:0;
+      const count=known&&item.value>0?'<span class="sr-only">'+value+'</span><span data-overview-countup="'+item.value+'" aria-hidden="true">'+value+'</span>':value;
+      return '<a class="overview-insight-card" data-overview-metric="'+item.key+'"'+signal+' href="'+attr(item.href)+'"><h3>'+esc(item.name)+'</h3><div class="overview-insight-reading"><strong class="overview-insight-value">'+count+'</strong><span class="overview-insight-status" data-metric-compare aria-hidden="true">'+icon('arrow-right')+'<span>'+esc(comparison)+' <span class="overview-insight-ratio">'+fraction+'</span></span></span></div><div class="overview-insight-shape" data-metric-shape><svg viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="'+attr(shapeLabel)+'"><rect class="overview-insight-track" width="100" height="8"></rect><rect class="overview-insight-fill" width="'+width+'" height="8"></rect></svg></div></a>';
     }).join('');
     const questionLabel=overviewCopy('Ask about your business','询问经营情况');
-    const assistant='<form class="overview-assistant" data-overview-assistant><label for="overview-question">'+icon('agent')+'<span>'+esc(overviewCopy('Business assistant','经营助手'))+'</span></label><input id="overview-question" name="question" type="text" maxlength="6000" required autocomplete="off" aria-label="'+attr(questionLabel)+'" placeholder="'+attr(overviewCopy('Which customer requests should I follow up first?','哪些客户请求最需要我先跟进？'))+'"><button type="submit" aria-label="'+attr(questionLabel)+'" title="'+attr(questionLabel)+'">'+icon('arrow-right')+'</button></form>';
-    return '<section class="panel overview-insights" aria-labelledby="overview-insights-title"><div class="overview-side-heading"><h2 id="overview-insights-title">'+esc(overviewCopy('Operational priorities','经营待办'))+'</h2><button type="button" class="text-link" data-overview-jump aria-controls="overview-adviser">'+esc(overviewCopy('Performance','经营表现'))+icon('chevron-down')+'</button></div><div class="overview-insight-grid">'+cards+'</div>'+(can('write')?assistant:'')+'</section>';
+    const assistant='<form class="overview-assistant" data-overview-assistant><label for="overview-question">'+icon('agent')+'<span>'+esc(overviewCopy('Business assistant','经营助手'))+'</span></label><div class="overview-assistant-compose"><input id="overview-question" name="question" type="text" maxlength="6000" required autocomplete="off" aria-label="'+attr(questionLabel)+'" placeholder="'+attr(overviewCopy('Which customer requests should I follow up first?','哪些客户请求最需要我先跟进？'))+'"><button type="submit">'+esc(overviewCopy('Ask','提问'))+icon('arrow-right')+'</button></div></form>';
+    return '<section class="overview-insights" aria-labelledby="overview-insights-title"><div class="overview-side-heading"><h2 id="overview-insights-title">'+esc(overviewCopy('Operational priorities','经营待办'))+'</h2><button type="button" class="text-link" data-overview-jump aria-controls="overview-adviser">'+esc(overviewCopy('Performance','经营表现'))+icon('chevron-down')+'</button></div><div class="overview-insight-grid">'+cards+'</div>'+(can('write')?assistant:'')+'</section>';
+  }
+
+  let overviewCountersAnimated=false;
+  function animateOverviewCounters(){
+    if(overviewCountersAnimated||typeof window.requestAnimationFrame!=='function')return;
+    const counters=Array.from(page.querySelectorAll('[data-overview-countup]'),node=>({node,target:Number(node.dataset.overviewCountup),final:node.textContent}));
+    if(!counters.length)return;
+    overviewCountersAnimated=true;
+    const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if(motion?.matches)return;
+    const started=window.performance.now(),zero=overviewNumber(0),duration=400;
+    for(const {node} of counters)node.textContent=zero;
+    function frame(now){
+      if(!counters[0].node.isConnected)return;
+      const progress=motion?.matches?1:Math.min(1,Math.max(0,(now-started)/duration));
+      for(const {node,target,final} of counters)node.textContent=progress===1?final:overviewNumber(Math.floor(target*progress));
+      if(progress<1)window.requestAnimationFrame(frame);
+    }
+    window.requestAnimationFrame(frame);
   }
 
   function overviewProfile(){
@@ -485,6 +506,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
       (counts.customers===0?'<div class="notice-strip"><div><h3>'+esc(t('getStarted'))+'</h3><p>'+esc(t('getStartedDescription'))+'</p></div>'+createButton('customers')+'</div>':'')+'</div><aside class="overview-home-side" aria-label="'+attr(overviewCopy('Workspace and activity','工作区与活动'))+'">'+overviewProfile()+overviewPriorities(data)+
       '<section class="panel overview-activity-panel"><div class="panel-heading overview-side-heading"><h2>'+esc(t('recentActivity'))+'</h2>'+viewLink('activity')+'</div><div class="list-stack">'+(latest.length?latest.slice(0,6).map(activityItem).join(''):'<div class="empty-state empty-state-compact"><p>'+esc(t('noRecentActivity'))+'</p>'+createButton('activity')+'</div>')+'</div></section>'+
       '<div id="overview-operations" class="overview-side-operations wb-grid"><section class="panel"><div class="loading-state"><span class="loading-bar"></span></div></section><section class="panel"><div class="loading-state"><span class="loading-bar"></span></div></section></div></aside></div>';
+    animateOverviewCounters();
     loadOverviewOperations(state.loadId);loadOverviewCatalogue(state.loadId,state.controller?.signal);if(work!=='tasks'||!Array.isArray(data.upcomingTasks))loadOverviewWorkbench(data,state.loadId,work);
     const inboxCount=document.getElementById('inbox-count');inboxCount.textContent=String(counts.unread_intake||0);inboxCount.hidden=!Number(counts.unread_intake);
   }

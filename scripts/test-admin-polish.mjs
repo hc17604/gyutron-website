@@ -777,6 +777,77 @@ function workbenchFixture(){return{...overviewActionsFixture(),counts:{customers
 const workbenchSettle=async()=>{for(let i=0;i<3;i++)await new Promise(resolve=>setImmediate(resolve));};
 function selectOverview(h,params='',data=workbenchFixture()){h.core.state.tab='overview';h.core.state.params=new URLSearchParams(params);h.location.hash='#overview'+(params?'?'+params:'');h.core.renderOverview(data);return h.getNode('workspace-page');}
 function workbenchResponder(path){const resource=new URL(path,'https://synthetic.invalid').searchParams.get('resource'),rows=resource?[{public_id:'INQ-'+resource,company:'Precision factory',name:'Alex buyer',email:'alex@synthetic.invalid',country:'DE',product_category:'Industrial vision',product_interest:'Inspection camera',quantity:'1,200 pieces',timeline:'In six weeks',application_description:'Inspect steel defects',message:'Compare line speed <img src=x onerror=bad()>',status:'new',created_at:'2026-11-03T07:00:00.000Z'}]:path.includes('/opportunities?')?[{public_id:'OPP-WORK',title:'Production line project',customer_name:'Current CRM customer',stage:'negotiation',amount_minor:123456,currency:'USD',expected_close_date:'2026-11-20'}]:path.includes('/quotes?')?[{public_id:'QUOTE-WORK',title:'Inspection package',quote_number:'QT-2026-001',recipient_company:'Saved recipient snapshot',recipient_name:'Saved buyer',status:'draft',total_minor:987650,currency:'EUR',valid_until:'2026-11-30'}]:[];return new Response(JSON.stringify({data:rows,meta:{total:resource==='rfqs'?11:resource==='leads'?9:path.includes('/opportunities?')?25:path.includes('/quotes?')?57:0,page:1,pages:2,limit:6}}),{headers:{'content-type':'application/json'}});}
+await test('overview priorities use original links, real localized ratios, and one urgent signal',async()=>{
+ for(const lang of ['en','zh']){
+  const h=coreHarness(lang,{fetchResult:async path=>workbenchResponder(path)}),data=workbenchFixture();
+  data.counts.open_opportunities=5;
+  const page=selectOverview(h,'work=tasks',data),cards=page.querySelectorAll('.overview-insight-card');
+  assert.equal(cards.length,3);
+  const expected=[
+   ['#tasks?overdue=true',3,17,'3 of 17 open tasks','占待办 3／17'],
+   ['#inbox?resource=rfqs&status=new',11,22,'11 of 22 requests','占报价请求 11／22'],
+   ['#pipeline?closed=false',5,6,'5 of 6 opportunities','占全部商机 5／6'],
+  ];
+  for(const [index,card] of cards.entries()){
+   const [href,part,total,en,zh]=expected[index],comparison=card.querySelector('[data-metric-compare]'),
+     shape=card.querySelector('[data-metric-shape] svg'),fill=shape.querySelector('.overview-insight-fill');
+   assert.equal(card.getAttribute('href'),href);
+   assert.equal(card.querySelector('a, button'),null);
+   assert.equal(card.querySelector('[data-overview-countup]').textContent,String(part));
+   assert.ok(comparison.textContent.includes(part+'/'+total));
+   assert.equal(shape.getAttribute('role'),'img');
+   assert.equal(shape.getAttribute('aria-label'),lang==='zh'?zh:en);
+   assert.equal(Number(fill.getAttribute('width')),part/total*100);
+  }
+  assert.equal(page.querySelectorAll('[data-overview-signal=overdue]').length,1);
+  const form=page.querySelector('[data-overview-assistant]'),input=form.querySelector('[name=question]');
+  assert.ok(form.querySelector('button[type=submit]'));
+  form.elements={namedItem:name=>name==='question'?input:null};
+  input.value='  Follow up on this request  ';
+  assert.equal((await h.submit(form)).defaultPrevented,true);
+  assert.equal(h.location.hash,'#agent');
+  assert.equal(h.core.state.overviewQuestion,'Follow up on this request');
+  const empty=selectOverview(h,'work=tasks',{...data,pipeline:[],counts:{overdue_tasks:0,open_tasks:0,open_opportunities:5},intake:[]});
+  assert.equal(empty.querySelector('[data-overview-signal]'),null);
+  assert.ok(empty.querySelector('[data-overview-metric=tasks] [data-metric-compare]').textContent.includes('0/0'));
+  for(const key of ['rfqs','pipeline']){
+   const card=empty.querySelector('[data-overview-metric='+key+']'),shape=card.querySelector('[data-metric-shape] svg');
+   assert.ok(card.querySelector('[data-metric-compare]').textContent.includes('—'));
+   assert.match(shape.getAttribute('aria-label'),lang==='zh'?/暂不可用/:/unavailable/);
+   assert.equal(shape.querySelector('.overview-insight-fill').getAttribute('width'),'0');
+  }
+  const viewer=coreHarness(lang,{role:'viewer',fetchResult:async path=>workbenchResponder(path)});
+  assert.equal(selectOverview(viewer,'work=tasks',data).querySelector('[data-overview-assistant]'),null);
+  await workbenchSettle();
+ }
+ return{languages:2,ratios:3,one_alert:true,valid_zero_total:true,missing_and_inconsistent_totals:true,assistant_route_and_role_preserved:true};
+});
+await test('overview first-render countup completes at 400ms, preserves its accessible text, and respects reduced motion',async()=>{
+ for(const reduced of [false,true]){
+  const frames=[],h=coreHarness('en',{fetchResult:async path=>workbenchResponder(path),windowOverrides:{
+   matchMedia(query){return{matches:query==='(prefers-reduced-motion: reduce)'&&reduced,addEventListener(){}};},
+   performance:{now:()=>100},requestAnimationFrame(frame){frames.push(frame);},
+  }});
+  const page=selectOverview(h,'work=tasks'),counter=page.querySelector('[data-overview-metric=rfqs] [data-overview-countup]');
+  assert.equal(counter.getAttribute('aria-hidden'),'true');
+  assert.equal(page.querySelector('[data-overview-metric=rfqs] .sr-only').textContent,'11');
+  assert.equal(counter.textContent,reduced?'11':'0');
+  if(!reduced){
+   frames.shift()(300);
+   assert.equal(counter.textContent,'5');
+   frames.shift()(499);
+   assert.equal(counter.textContent,'10');
+   frames.shift()(500);
+   assert.equal(counter.textContent,'11');
+  }
+  assert.equal(frames.length,0);
+  const reloaded=selectOverview(h,'work=tasks');
+  assert.equal(reloaded.querySelector('[data-overview-metric=rfqs] [data-overview-countup]').textContent,'11');
+  assert.equal(frames.length,0);
+  await workbenchSettle();
+ }
+ return{duration_ms:400,reduced_motion:true,once_per_document:true,accessible_text_static:true};
+});
 await test('actual emitted classified metrics retain real scopes, six stage counts and four new-versus-total request categories without inventing missing metadata',async()=>{
  for(const lang of ['en','zh'])for(const metrics of ['business','pipeline','intake','unknown']){const h=coreHarness(lang,{fetchResult:async path=>workbenchResponder(path)}),fixture=workbenchFixture(),page=selectOverview(h,'work=tasks&metrics='+metrics,fixture),group=metrics==='unknown'?'business':metrics,cards=page.querySelectorAll('.overview-metric-card');assert.equal(cards.length,group==='intake'?4:6);assert.equal(page.querySelector('[data-metric-group]').dataset.metricGroup,group);assert.equal(page.querySelectorAll('.overview-metric-tabs a[aria-current=true]').length,1);if(group==='business'){assert.equal(page.querySelector('[data-kpi=rfqs] .metric-value').textContent,'11');assert.equal(page.querySelector('[data-kpi=rfqs]').getAttribute('href'),'#inbox?resource=rfqs&status=new');}if(group==='intake'){for(const row of fixture.intake){const card=page.querySelector('[data-kpi='+row.resource+']');assert.equal(card.querySelector('.metric-value').textContent,row.fresh+' / '+row.total);assert.equal(card.getAttribute('href'),'#inbox?resource='+row.resource);}}if(group==='pipeline'){for(const stage of STAGES){const count=fixture.pipeline.filter(row=>row.stage===stage).reduce((sum,row)=>sum+row.count,0);assert.equal(page.querySelector('[data-kpi='+stage+'] .metric-value').textContent,String(count));}}await workbenchSettle();}
  for(const lang of ['en','zh']){const h=coreHarness(lang,{fetchResult:async path=>workbenchResponder(path)}),fixture=workbenchFixture();delete fixture.intake;let page=selectOverview(h,'work=tasks',fixture);assert.equal(page.querySelector('[data-kpi=rfqs] .metric-value').textContent,'—');assert.equal(page.querySelector('[data-overview-count=rfqs]').textContent,'—');assert.equal(page.querySelector('[data-overview-count=quotes]').textContent,'—');page=selectOverview(h,'work=tasks&metrics=intake',fixture);assert.ok(page.querySelectorAll('.metric-value').every(node=>node.textContent==='—'));await workbenchSettle();}
@@ -842,7 +913,7 @@ await test('overview section changes keep the chart and keyboard target mounted 
   assert.equal(page.querySelectorAll('.overview-metric-card').length,4);
   assert.equal(h.requests.length,initialReads+1);
   assert.equal(new URLSearchParams(tab.getAttribute('href').split('?')[1]).get('mode'),'table');
-  assert.match(page.querySelector('.overview-insight-status').textContent,lang==='zh'?/逾期/:/overdue/);
+  assert.match(page.querySelector('[data-metric-compare]').textContent,lang==='zh'?/占待办 3\/17/:/Of open tasks 3\/17/);
   assert.equal(page.querySelector('#overview-priorities-title').textContent,lang==='zh'?'待办任务':'Task queue');
  }
 });
