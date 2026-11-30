@@ -1,7 +1,7 @@
 import { requirePermission } from '../crm/schema.mjs';
 import { workspaceDate, workspaceTimeZone } from '../crm/time.mjs';
 import { sha256Hex } from '../security/hash.mjs';
-import { CONTENT_FIELDS, QUOTE_FIELDS, QUOTE_STATUSES, QUOTE_CURRENCIES, validateQuoteInput, validateVersion, calculateQuote, quoteError, quoteMinorDigits } from './schema.mjs';
+import { CONTENT_FIELDS, QUOTE_FIELDS, QUOTE_STATUSES, QUOTE_CURRENCIES, QUOTE_EXPORT_COLUMNS, validateQuoteInput, validateVersion, calculateQuote, quoteError, quoteMinorDigits } from './schema.mjs';
 
 const stamp = () => new Date().toISOString();
 const id = prefix => `${prefix}-${crypto.randomUUID()}`;
@@ -47,18 +47,32 @@ export async function getQuote(db, publicId, principal, { privateSnapshot = fals
   row.items = results[1].results || [];
   return row;
 }
+function quoteListScope(options, prefix = '') {
+  const where = [], binds = [];
+  where.push(options.archived === 'true' ? `${prefix}archived_at IS NOT NULL` : options.archived === 'all' ? '1=1' : `${prefix}archived_at IS NULL`);
+  for (const field of ['status','currency','customer_id','opportunity_id','owner_id']) if (options[field]) {
+    if ((field === 'status' && !QUOTE_STATUSES.includes(options[field])) || (field === 'currency' && !QUOTE_CURRENCIES.includes(options[field]))) throw quoteError('INVALID_FILTER','Select a supported quotation filter.');
+    where.push(`${prefix}${field} = ?`); binds.push(String(options[field]).slice(0,100));
+  }
+  if (options.q) {
+    where.push('('+['quote_number','title','recipient_company','recipient_name'].map(field=>`instr(lower(${prefix}${field}),lower(?))>0`).join(' OR ')+')');
+    binds.push(...Array(4).fill(String(options.q).slice(0,200)));
+  }
+  return {whereSql: ' WHERE ' + where.join(' AND '), binds};
+}
+export async function exportQuoteRows(db, options, principal) {
+  requirePermission(principal,'export');
+  const {whereSql,binds}=quoteListScope(options,'q.');
+  const columns=QUOTE_EXPORT_COLUMNS.map(field=>field==='customer_id'?'customer_name':field);
+  const projection=columns.map(field=>field==='customer_name'?'c.name AS customer_name':`q.${field}`).join(', ');
+  const result=await db.prepare(`SELECT ${projection} FROM ops_quotes q LEFT JOIN crm_customers c ON c.public_id = q.customer_id${whereSql} ORDER BY q.id DESC LIMIT 10001`).bind(...binds).all();
+  return {rows:result.results||[],columns};
+}
 export async function listQuotes(db, options, principal) {
   requirePermission(principal,'read');
   const page = Number(options.page || 1), limit = Number(options.limit || 25);
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw quoteError('INVALID_PAGINATION','Use a positive page and a page size from 1 to 100.');
-  const where = [], binds = [];
-  where.push(options.archived === 'true' ? 'archived_at IS NOT NULL' : options.archived === 'all' ? '1=1' : 'archived_at IS NULL');
-  for (const field of ['status','currency','customer_id','opportunity_id','owner_id']) if (options[field]) {
-    if ((field === 'status' && !QUOTE_STATUSES.includes(options[field])) || (field === 'currency' && !QUOTE_CURRENCIES.includes(options[field]))) throw quoteError('INVALID_FILTER','Select a supported quotation filter.');
-    where.push(`${field} = ?`); binds.push(String(options[field]).slice(0,100));
-  }
-  if (options.q) { const q = String(options.q).slice(0,200); where.push("(instr(lower(quote_number),lower(?))>0 OR instr(lower(title),lower(?))>0 OR instr(lower(recipient_company),lower(?))>0 OR instr(lower(recipient_name),lower(?))>0)"); binds.push(q,q,q,q); }
-  const whereSql = ' WHERE ' + where.join(' AND ');
+  const {whereSql,binds}=quoteListScope(options);
   const total = Number((await db.prepare('SELECT COUNT(*) AS n FROM ops_quotes' + whereSql).bind(...binds).first())?.n || 0);
   const rows = (await db.prepare(`SELECT ${HEADER_COLUMNS.join(',')} FROM ops_quotes${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`).bind(...binds,limit,(page-1)*limit).all()).results || [];
   return { data:rows,meta:{total,page,limit,pages:Math.ceil(total/limit)} };

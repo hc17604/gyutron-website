@@ -12,6 +12,7 @@ export const QUOTE_FIELDS = Object.freeze({
   discount_minor: { money: true, default: 0 }, tax_minor: { money: true, default: 0 }, shipping_minor: { money: true, default: 0 },
 });
 export const CONTENT_FIELDS = Object.freeze(Object.keys(QUOTE_FIELDS).filter(field => field !== 'owner_id'));
+export const QUOTE_EXPORT_COLUMNS = Object.freeze(['public_id','quote_number','title','customer_id','opportunity_id','status','currency','total_minor','valid_until','created_at','updated_at']);
 export function quoteError(code, message, fields, status = 422) { return new WorkspaceError(status, code, message, fields); }
 export function quoteMinorDigits(currency) { return currency === 'JPY' ? 0 : 2; }
 function calendarDate(value) {

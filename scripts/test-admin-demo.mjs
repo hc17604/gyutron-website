@@ -222,7 +222,7 @@ await test('customer management demo exposes all fixture distributions and real 
  const warnings=await list(w,'customers?with_contacts=true&churn=true&limit=100');
  assert.equal(overview.pool_count,pooled.length);
  assert.equal(overview.churn_count,warnings.meta.total);
- assert.ok(overview.churn_count>0);
+ assert.ok(warnings.meta.total>=4&&warnings.meta.total<=10);
  assert.equal(Object.values(overview.stage_counts).reduce((sum,value)=>sum+value,0),active.length);
  assert.ok(Object.hasOwn(overview.followups,'previous'));
  assert.ok(overview.followups.current>0);
@@ -230,6 +230,7 @@ await test('customer management demo exposes all fixture distributions and real 
  assert.ok(overview.won_customers.current>0&&overview.won_customers.current<active.length/2);
  assert.ok(warnings.data.filter(row=>row.last_followup_at).length>=2);
  assert.ok(warnings.data.filter(row=>!row.last_followup_at).length>=2);
+ assert.ok(warnings.data.every(row=>Date.parse(row.last_followup_at||row.created_at)<=clock-30*86400000));
  for(const tier of ['never','30','60','90','180','365']){
   const match=await list(w,'customers?no_sale_days='+tier+'&limit=100');
   const expected=active.filter(row=>tier==='never'?!row.last_sale_at:row.last_sale_at&&Date.parse(row.last_sale_at)<now()-Number(tier)*86400000);
@@ -299,6 +300,24 @@ await test('customer stage, interest, group membership, pool and localized expor
  await send(w,groupRoute,'DELETE',{version:renamed.version});
  assert.equal((await one(w,route)).name,'QA synthetic customer');
  assert.equal((await list(w,'customers?group_id='+group.id)).meta.total,0);
+});
+
+await test('demo customer audit names resolve from the same store after pool changes and archiving',async()=>{
+ const w=fresh();
+ const seed=(await list(w,'audit?entity_type=customers&limit=25')).data;
+ assert.ok(seed.length>0&&seed.every(row=>row.customer_name));
+ const customer=(await send(w,'customers','POST',{name:'QA audit account'})).data;
+ const move=async(action,version)=>(await send(w,'workspace/customer-pool','POST',{action,records:[{id:id(customer),version}]})).data[0];
+ const returned=await move('return',customer.version);
+ assert.equal(returned.ok,true);
+ const claimed=await move('claim',returned.data.version);
+ assert.equal(claimed.ok,true);
+ await send(w,'customers/'+id(customer),'DELETE',{version:claimed.data.version});
+ assert.ok(!(await list(w,'customers?limit=100')).data.some(row=>id(row)===id(customer)));
+ const audit=(await list(w,'audit?entity_type=customers&entity_id='+id(customer))).data;
+ assert.deepEqual([...audit.map(row=>row.action)].sort(),['archived','created','pool_claimed','pool_returned'].sort());
+ assert.ok(audit.every(row=>row.customer_name===customer.name));
+ assert.equal((await one(w,'audit/'+id(audit[0]))).customer_name,customer.name);
 });
 
 await test('mode changes preserve both queues but remove source-specific records and filters',async()=>{
@@ -511,6 +530,29 @@ await test('local export artifacts contain demo records only and cannot fetch li
   for(const suffix of ['sql','json']){const artifact=w.exportData('system/backups/'+encodeURIComponent(history[0].filename)+'/'+suffix);assert.equal(typeof artifact.content,'string');assert.match(artifact.content,/demo|synthetic|test|fictional/i);}
   await assert.rejects(async()=>w.exportData('system/backups/PRODUCTION-UNKNOWN/json'));
   assert.deepEqual(attempts,[]);
+});
+
+await test('local human exports print CRM customer names in the corresponding position for all four related resources',async()=>{
+  const w=fresh();
+  const customers=new Map((await list(w,'customers?archived=all&limit=100')).data.map(row=>[row.public_id,row.name]));
+  const cells=line=>line.match(/"(?:[^"]|"")*"/g)?.map(cell=>cell.slice(1,-1).replaceAll('""','"'))||[];
+  for(const resource of ['opportunities','tasks','activities','quotes']){
+    const path='export?resource='+resource,machine=w.exportData(path).content;
+    const [rawHeader,...rawRows]=machine.trimStart().split('\r\n').map(cells);
+    const reference=rawHeader.indexOf('customer_id');assert.ok(reference>=0,resource);
+    const names=rawRows.map(row=>customers.get(row[reference])||'');assert.ok(names.some(Boolean),resource);
+    for(const [language,caption] of [['en','Customer name'],['zh','客户名称']]){
+      const [header,...rows]=w.exportData(path+'&language='+language).content.trimStart().split('\r\n').map(cells);
+      const index=header.indexOf(caption);assert.ok(index>=0,resource);
+      assert.equal(index,rawHeader.slice(0,reference).filter(key=>key!=='customer_name').length);
+      assert.equal(header.filter(key=>key===caption).length,1);
+      assert.deepEqual(rows.map(row=>row[index]),names);
+      assert.ok(rows.every(row=>!row.some(value=>/^DEMO-CUS-\d+$/.test(value))));
+      const empty=w.exportData(path+'&language='+language+'&q=no-f1-matching-record').content;
+      assert.ok(cells(empty.split('\r\n')[0]).includes(caption));
+    }
+    assert.equal(w.exportData(path).content,machine);
+  }
 });
 
 await test('reports, automation and rules have real detail histories and deterministic in-memory advancement',async()=>{

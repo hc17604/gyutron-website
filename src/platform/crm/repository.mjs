@@ -3,6 +3,7 @@ import { API_FIELDS, STATUS_VALUES, ACCESS_TYPES } from '../schemas.mjs';
 import { WorkspaceError, requirePermission, resourceSpec, validatePayload, STAGES, CUSTOMER_STATUSES, CURRENCIES } from './schema.mjs';
 import { workspaceDate } from './time.mjs';
 import { CUSTOMER_COLUMNS_SQL, CUSTOMER_COMPUTED_COLUMNS, CUSTOMER_FOLLOWUP_JOIN, appendCustomerFilters, appendDateFilters } from './customer-facts.mjs';
+import { exportQuoteRows } from '../quotes/repository.mjs';
 
 const INTAKE = Object.freeze({ leads: 'leads', rfqs: 'rfqs', support: 'support_requests', downloads: 'download_requests' });
 const MAX_PAGE_SIZE = 100;
@@ -72,12 +73,14 @@ function buildFilters(resource, options = {}, { includeArchived = true, pinOwner
 }
 function joinsFor(resource) {
   if (resource === 'customers') return CUSTOMER_FOLLOWUP_JOIN;
+  if (resource === 'audit') return " LEFT JOIN crm_customers c ON r.entity_type = 'customers' AND c.public_id = r.entity_id";
   if (resource === 'opportunities') return ' LEFT JOIN crm_customers c ON c.public_id = r.customer_id';
   if (['tasks', 'activities'].includes(resource)) return ' LEFT JOIN crm_customers c ON c.public_id = r.customer_id LEFT JOIN crm_opportunities o ON o.public_id = r.opportunity_id';
   return '';
 }
 function extraColumns(resource) {
   if (resource === 'customers') return CUSTOMER_COLUMNS_SQL;
+  if (resource === 'audit') return ', c.name AS customer_name';
   if (resource === 'opportunities') return ', c.name AS customer_name';
   if (['tasks', 'activities'].includes(resource)) return ', c.name AS customer_name, o.title AS opportunity_title';
   return '';
@@ -422,21 +425,32 @@ export async function convertIntakeRecord(db, resource, id, input, principal) {
 
 export async function exportWorkspaceRecords(db, resource, options, principal) {
   requirePermission(principal, 'export');
-  let table, columns, whereSql, binds, projection, alias = '', join = '', direction = 'DESC';
-  if (Object.prototype.hasOwnProperty.call(INTAKE, resource)) {
-    table = intakeTable(resource); columns = intakeSelect(table); direction = intakeDirection(options); ({ whereSql, binds } = intakeFilters(table, options));
+  const localized = options.language === 'en' || options.language === 'zh';
+  let rows, columns;
+  if (resource === 'quotes' && localized) {
+    ({rows,columns} = await exportQuoteRows(db, options, principal));
   } else {
-    const spec = resourceSpec(resource);
-    if (resource === 'audit') requirePermission(principal, 'audit');
-    table = spec.table; columns = spec.columns; alias = ' r'; ({ whereSql, binds } = buildFilters(resource, options,{pinOwner:principal.id}));
-    if (resource === 'customers') {
-      columns = [...columns,...CUSTOMER_COMPUTED_COLUMNS];
-      projection = selectColumns(spec)+CUSTOMER_COLUMNS_SQL;
-      join = CUSTOMER_FOLLOWUP_JOIN;
+    let table, whereSql, binds, projection, alias = '', join = '', direction = 'DESC';
+    if (Object.prototype.hasOwnProperty.call(INTAKE, resource)) {
+      table = intakeTable(resource); columns = intakeSelect(table); direction = intakeDirection(options); ({ whereSql, binds } = intakeFilters(table, options));
+    } else {
+      const spec = resourceSpec(resource);
+      if (resource === 'audit') requirePermission(principal, 'audit');
+      table = spec.table; columns = spec.columns; alias = ' r'; ({ whereSql, binds } = buildFilters(resource, options,{pinOwner:principal.id}));
+      if (resource === 'customers') {
+        columns = [...columns,...CUSTOMER_COMPUTED_COLUMNS];
+        projection = selectColumns(spec)+CUSTOMER_COLUMNS_SQL;
+        join = CUSTOMER_FOLLOWUP_JOIN;
+      } else if (localized && columns.includes('customer_id')) {
+        columns = columns.map(field=>field==='customer_id'?'customer_name':field);
+        projection = selectColumns(spec)+extraColumns(resource);
+        join = joinsFor(resource);
+      }
     }
+    const result = await db.prepare(`SELECT ${projection||columns.join(', ')} FROM ${table}${alias}${join}${whereSql} ORDER BY ${alias?'r.':''}id ${direction} LIMIT 10001`).bind(...binds).all();
+    rows = result.results || [];
   }
-  const result = await db.prepare(`SELECT ${projection||columns.join(', ')} FROM ${table}${alias}${join}${whereSql} ORDER BY ${alias?'r.':''}id ${direction} LIMIT 10001`).bind(...binds).all();
-  if ((result.results || []).length > 10000) throw new WorkspaceError(422, 'EXPORT_LIMIT', 'This export exceeds 10000 rows. Apply filters and export again.');
-  await batch(db, [auditStatement(db, principal, 'exported', resource, 'collection', `Exported ${resource}`, { rows: (result.results || []).length, filters: Object.keys(options).filter(k => options[k]) })]);
-  return { rows: result.results || [], columns };
+  if (rows.length > 10000) throw new WorkspaceError(422, 'EXPORT_LIMIT', 'This export exceeds 10000 rows. Apply filters and export again.');
+  await batch(db, [auditStatement(db, principal, 'exported', resource, 'collection', `Exported ${resource}`, { rows: rows.length, filters: Object.keys(options).filter(k => options[k]) })]);
+  return { rows, columns };
 }

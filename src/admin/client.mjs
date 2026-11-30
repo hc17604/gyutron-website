@@ -55,6 +55,8 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   Object.assign(zh,{'status.draft':'草稿','status.issued':'已签发','status.accepted':'已接受','status.declined':'已拒绝','status.archived':'已归档'});
   Object.assign(en,{'nav.catalog':'Product management','description.catalog':'Browse and inspect the GYUTRON product catalog.'});
   Object.assign(zh,{'nav.catalog':'商品管理','description.catalog':'查找并预览 GYUTRON 商品目录。'});
+  Object.assign(en,{auditPoolClaimed:'Claimed from the pool',auditPoolReturned:'Returned to the pool',auditCustomerCollection:'Customer list',auditCustomerUnavailable:'Customer record unavailable'});
+  Object.assign(zh,{auditPoolClaimed:'已从公海领取',auditPoolReturned:'已退回公海',auditCustomerCollection:'客户列表',auditCustomerUnavailable:'客户档案不可用'});
   const SUPPORTED_LANGUAGES=['en','zh'];
   const localeData={core:{},quotes:{}};
   let localeModulePromise;
@@ -230,7 +232,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
     if(quotesController)return quotesController;
     if(!quotesModulePromise){
       if(!document.querySelector('link[data-quotes-styles]')){const link=document.createElement('link');link.rel='stylesheet';link.href='/admin/assets/quotes.css';link.dataset.quotesStyles='true';document.head.appendChild(link);}
-      quotesModulePromise=import('/admin/assets/quotes.js').then((module)=>{quotesController=module.createQuotesController({state,page,api,esc,icon,toast,navigate,can,confirmAction,money,date,heading,pagination,showDialog,dialogHeader,dialog,showFormError,setFormBusy,openRecord,localeData});return quotesController;}).catch((error)=>{quotesModulePromise=null;throw error;});
+      quotesModulePromise=import('/admin/assets/quotes.js').then((module)=>{quotesController=module.createQuotesController({state,page,api,esc,icon,toast,navigate,can,confirmAction,money,date,heading,pagination,showDialog,dialogHeader,dialog,showFormError,setFormBusy,openRecord,localeData,exportButton});return quotesController;}).catch((error)=>{quotesModulePromise=null;throw error;});
     }
     return quotesModulePromise;
   }
@@ -679,14 +681,20 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   }
   function intakePreview(row){const text=value=>typeof value==='string'?value.replace(/\s+/g,' ').trim():'',subject=text(row.subject),message=[row.message,row.application_description,row.description].map(text).find(Boolean)||'';const excerpt=value=>{const characters=Array.from(value);return esc(characters.slice(0,160).join(''))+(characters.length>160?'…':'');};return subject||message?'<div class="cell-sub intake-message-preview">'+(subject?'<span class="intake-subject">'+excerpt(subject)+'</span>':'')+(message&&message!==subject?'<span>'+excerpt(message)+'</span>':'')+'</div>':'<div class="cell-sub cell-mono">'+esc(recordId(row))+'</div>';}
   function auditSummary(row){
+    if(row.action==='pool_claimed'||row.action==='pool_returned')return t(row.action==='pool_claimed'?'auditPoolClaimed':'auditPoolReturned')+' · '+t('nav.customers');
     if(state.lang==='en')return row.summary || '';
     const actions={created:'auditCreated',updated:'auditUpdated',archived:'auditArchived',restored:'auditRestored',exported:'auditExported',converted:'auditConverted',issued:'auditIssued',revision_created:'auditRevisionCreated',accepted:'auditAccepted',declined:'auditDeclined',password_reset:'auditPasswordReset','login.succeeded':'auditLoginSucceeded','login.failed':'auditLoginFailed','backup.created':'auditBackupCreated'};
     const entities={customers:'nav.customers',opportunities:'nav.pipeline',tasks:'nav.tasks',activities:'nav.activity',quotation:'nav.quotes',team:'team',authentication:'security','intake.leads':'leads','intake.rfqs':'rfqs','intake.support':'support','intake.downloads':'downloads',backup:'backup'};
     const label=actions[row.action];
     return label?t(label)+(entities[row.entity_type]?' · '+t(entities[row.entity_type]):''):(row.action || row.event_type || '');
   }
+  function auditObject(row){
+    if(row.entity_type!=='customers')return row.entity_id||t('none');
+    if(row.entity_id==='collection')return t('auditCustomerCollection');
+    return row.customer_name?.trim()||t('auditCustomerUnavailable');
+  }
   function renderAudit(result) {
-    const rows=Array.isArray(result.data)?result.data:[];page.innerHTML=heading(t('nav.audit'),t('description.audit'),'<button class="button" type="button" data-refresh>'+icon('refresh-cw')+' '+esc(t('refresh'))+'</button>')+filterToolbar('audit')+'<div class="data-panel">'+(rows.length?'<div class="table-wrap record-list-scroll" tabindex="0" role="region" aria-label="'+attr(t('nav.audit'))+'"><table><thead><tr>'+['action','actor','entity','summary','createdAt'].map((key,index)=>'<th scope="col"'+(index===0?' class="record-list-identity"':'')+'>'+esc(t(key))+'</th>').join('')+'</tr></thead><tbody>'+rows.map((row)=>'<tr><td class="cell-primary"><span class="code-label">'+esc(row.action || row.event_type)+'</span></td><td>'+esc(actorName(row) || row.source || t('none'))+'</td><td><span class="cell-mono">'+esc(row.entity_type==='customers'&&row.entity_id&&row.entity_id!=='collection'?relatedCustomerName({customer_id:row.entity_id}):row.entity_id||t('none'))+'</span><div class="cell-sub">'+esc(row.entity_type || '')+'</div></td><td>'+esc(auditSummary(row))+'</td><td class="no-wrap">'+esc(date(row.created_at,true))+'</td></tr>').join('')+'</tbody></table></div>'+pagination(result.meta||{}):emptyState('noAudit','noAuditDescription'))+'</div>';
+    const rows=Array.isArray(result.data)?result.data:[];page.innerHTML=heading(t('nav.audit'),t('description.audit'),'<button class="button" type="button" data-refresh>'+icon('refresh-cw')+' '+esc(t('refresh'))+'</button>')+filterToolbar('audit')+'<div class="data-panel">'+(rows.length?'<div class="table-wrap record-list-scroll" tabindex="0" role="region" aria-label="'+attr(t('nav.audit'))+'"><table><thead><tr>'+['action','actor','entity','summary','createdAt'].map((key,index)=>'<th scope="col"'+(index===0?' class="record-list-identity"':'')+'>'+esc(t(key))+'</th>').join('')+'</tr></thead><tbody>'+rows.map((row)=>'<tr><td class="cell-primary"><span class="code-label">'+esc(row.action || row.event_type)+'</span></td><td>'+esc(actorName(row) || row.source || t('none'))+'</td><td><span class="cell-mono">'+esc(auditObject(row))+'</span><div class="cell-sub">'+esc(row.entity_type==='customers'?t('nav.customers'):row.entity_type||'')+'</div></td><td>'+esc(auditSummary(row))+'</td><td class="no-wrap">'+esc(date(row.created_at,true))+'</td></tr>').join('')+'</tbody></table></div>'+pagination(result.meta||{}):emptyState('noAudit','noAuditDescription'))+'</div>';
   }
   async function loadSettings(loadId) {
     let teamError='';let systemError='';let system=null;if(can('archive')){try{system=unwrap(await api('system'));}catch(error){systemError=error.message;}}if(isOwner()){try{const result=await api('team');state.members=Array.isArray(result.data)?result.data:[];}catch(error){teamError=error.message;}}if(loadId!==state.loadId)return;

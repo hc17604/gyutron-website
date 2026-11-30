@@ -133,7 +133,7 @@ function createCustomerManagementDemo({getDb,now,instant,ago,businessDay,validBu
    }
    row.version++;
    row.updated_at=time;
-   audit(action==='return'?'customer.pool_returned':'customer.pool_claimed','customers',row);
+   audit(action==='return'?'pool_returned':'pool_claimed','customers',row);
    return enrich(row);
   });
  }

@@ -231,7 +231,7 @@ function parseMarkup(html,parent=new HtmlNode()){const stack=[parent];for(const 
 function coreHarness(lang='en',{role='owner',fetchResult,formData=FormData,windowOverrides={},demoWorkspace=null}={}){
  const nodes=new Map(),listeners=[],requests=[];const getNode=key=>{if(/^[A-Za-z][\w-]*$/.test(key)){const child=nodes.get('workspace-page')?.querySelector('#'+key);if(child)return child;}if(!nodes.has(key))nodes.set(key,new HtmlNode());return nodes.get(key);};getNode('workspace-bootstrap').textContent=JSON.stringify({lang,csrfToken:'synthetic-only',principal:{id:'owner',name:'Synthetic owner',role}});const document={body:new HtmlNode(),head:new HtmlNode(),documentElement:new HtmlNode(),getElementById:getNode,querySelector:getNode,querySelectorAll:()=>[],createElement:tag=>new HtmlNode(tag),addEventListener:(type,handler,capture)=>listeners.push({type,handler,capture}),removeEventListener(){}};
  const context=vm.createContext({URL,URLSearchParams,TextEncoder,TextDecoder,Intl,Date,AbortController,AbortSignal,DOMException,Blob,FormData:formData,document,location:{href:'https://polish.synthetic.test/admin?test='+(demoWorkspace?'1':'0')+'&lang='+lang+'#pipeline',origin:'https://polish.synthetic.test',pathname:'/admin',search:'?test='+(demoWorkspace?'1':'0')+'&lang='+lang,hash:'#pipeline',assign(){throw Error('No navigation reload allowed.');}},history:{replaceState(){}},localStorage:{getItem:()=>null,setItem(){}},sessionStorage:{getItem:()=>null,setItem(){}},navigator:{language:lang},window:{addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}}),...windowOverrides},setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){},queueMicrotask,console});context.__syntheticDemo=demoWorkspace;context.fetch=async(path,options={})=>{requests.push({path,options});if(fetchResult)return fetchResult(path,options);throw Error('Unexpected synthetic core request '+path);};
- const marker='  initializeWorkspace();\n})();';assert.equal(ADMIN_CLIENT.split(marker).length,2,'Core initialization marker changed; update this view behavior harness without skipping startup gates.');const source=ADMIN_CLIENT.replace(marker,(demoWorkspace?'  demoPromise=Promise.resolve(globalThis.__syntheticDemo);\n':'')+'  globalThis.__polish={state,route,workspaceHash,recordDistribution,setQuotesController:controller=>{quotesController=controller;},renderOverview,loadOverviewWorkbench,overviewWorkbenchContent,pagination,renderTable,renderKanban,hasStageTotals,pipelineScopeSummary,listQuery,filterToolbar,intakePreview,prepareIntake,renderIntake,loadSettings,loadPage,openForm,showFormError,searchCommand,renderCommandNavigation,t};\n})();');new vm.Script(source,{filename:'actual-emitted-polish-workspace.js'}).runInContext(context,{timeout:4000});const core=context.__polish;core.state.permissions={read:true,write:role!=='viewer',archive:false,export:false};return{core,document,nodes,getNode,requests,listeners,location:context.location,async click(node){const event={target:node,preventDefault(){},stopPropagation(){},stopImmediatePropagation(){}};for(const listener of listeners.filter(item=>item.type==='click'&&item.capture!==true))await listener.handler(event);},async submit(form){const event={target:form,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}};for(const listener of listeners.filter(item=>item.type==='submit'&&item.capture!==true))await listener.handler(event);return event;}};
+ const marker='  initializeWorkspace();\n})();';assert.equal(ADMIN_CLIENT.split(marker).length,2,'Core initialization marker changed; update this view behavior harness without skipping startup gates.');const source=ADMIN_CLIENT.replace(marker,(demoWorkspace?'  demoPromise=Promise.resolve(globalThis.__syntheticDemo);\n':'')+'  globalThis.__polish={state,route,workspaceHash,recordDistribution,setQuotesController:controller=>{quotesController=controller;},renderOverview,loadOverviewWorkbench,overviewWorkbenchContent,pagination,renderTable,renderKanban,hasStageTotals,pipelineScopeSummary,listQuery,filterToolbar,intakePreview,prepareIntake,renderIntake,renderAudit,loadSettings,loadPage,openForm,showFormError,searchCommand,renderCommandNavigation,t};\n})();');new vm.Script(source,{filename:'actual-emitted-polish-workspace.js'}).runInContext(context,{timeout:4000});const core=context.__polish;core.state.permissions={read:true,write:role!=='viewer',archive:false,export:false};return{core,document,nodes,getNode,requests,listeners,location:context.location,async click(node){const event={target:node,preventDefault(){},stopPropagation(){},stopImmediatePropagation(){}};for(const listener of listeners.filter(item=>item.type==='click'&&item.capture!==true))await listener.handler(event);},async submit(form){const event={target:form,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}};for(const listener of listeners.filter(item=>item.type==='submit'&&item.capture!==true))await listener.handler(event);return event;}};
 }
 await test('field validation errors retain help descriptions and replace only the active error association',()=>{const h=coreHarness(),form=parseMarkup('<div data-form-error role="alert"></div><div><input name="amount" aria-describedby="amount-help"><small id="amount-help">Currency help</small></div><div><input name="title"></div>');form.elements={namedItem:name=>form.querySelector('[name='+name+']')};const amount=form.elements.namedItem('amount'),title=form.elements.namedItem('title');h.core.showFormError(form,{message:'Review values',fields:{amount_minor:'Use whole minor units'}});const firstId=amount.getAttribute('aria-errormessage');assert.equal(amount.getAttribute('aria-invalid'),'true');assert.equal(amount.getAttribute('aria-describedby'),'amount-help '+firstId);assert.equal(form.querySelector('#'+firstId).textContent,'Use whole minor units');assert.equal(amount.focused,true);h.core.showFormError(form,{message:'Review title',fields:{title:'A title is required'}});assert.equal(amount.getAttribute('aria-invalid'),null);assert.equal(amount.getAttribute('aria-errormessage'),null);assert.equal(amount.getAttribute('aria-describedby'),'amount-help');assert.equal(form.querySelector('#'+firstId),null);assert.ok(title.getAttribute('aria-describedby'));h.core.showFormError(form,{message:'Try again'});assert.equal(title.getAttribute('aria-describedby'),null);assert.equal(form.querySelectorAll('.field-error').length,0);assert.equal(form.querySelector('#amount-help').textContent,'Currency help');});
 await test('late form option failures cannot reopen a dismissed editor or overwrite another dialog',async()=>{for(const lang of ['en','zh'])for(const replacement of [false,true]){let rejectOptions;const pending=new Promise((resolve,reject)=>{rejectOptions=reject;});const h=coreHarness(lang,{fetchResult:()=>pending});const task=h.core.openForm('customers');for(let i=0;i<8;i++)await Promise.resolve();const dialog=h.getNode('record-dialog'),content=h.getNode('dialog-content');assert.equal(dialog.open,true);assert.ok(content.innerHTML.includes('loading-state'));dialog.open=replacement;h.core.state.modal=replacement?{resource:'tasks',row:{title:'Replacement'}}:null;if(replacement)content.innerHTML='<h2>Replacement record</h2>';const before=content.innerHTML;rejectOptions(Error('Synthetic late option failure'));await task;assert.equal(dialog.open,replacement);assert.equal(content.innerHTML,before);if(replacement)assert.equal(h.core.state.modal.resource,'tasks');}});
@@ -251,6 +251,50 @@ await test('customer rows show a meaningful second line and keep the internal re
   const related=parseMarkup(core.renderTable('pipeline',[{public_id:'OPP-001',title:'Related opportunity',customer_id:customer.public_id,stage:'qualification'}]));
   assert.ok(!related.textContent.includes(customer.public_id));
  }
+});
+
+await test('audit returns customer names without loading customer pages and renders missing and pool entries bilingually',async()=>{
+ const store=harness();
+ try{
+  const create=async name=>ok(await store.api('customers',{method:'POST',body:{name}}),201).data;
+  const active=await create('Precision & Automation');
+  const archive=await create('Archived account');
+  ok(await store.api('customers/'+archive.public_id,{method:'DELETE',body:{version:archive.version}}));
+  assert.ok(!ok(await store.api('customers')).data.some(row=>row.public_id===archive.public_id));
+  const sendPool=async(action,version)=>ok(await workspaceCall(store,'customer-pool',{method:'POST',body:{action,records:[{id:active.public_id,version}]}})).data[0];
+  const returned=await sendPool('return',active.version);
+  assert.equal(returned.ok,true);
+  assert.equal((await sendPool('claim',returned.data.version)).ok,true);
+  const missingId='CUS-HISTORICAL-NOT-FOUND';
+  for(const [public_id,action,entity_id] of [['AUD-MISSING','updated',missingId],['AUD-COLLECTION','exported','collection']]){
+   store.insert('crm_audit',{public_id,action,entity_type:'customers',entity_id,actor_id:'owner',actor_name:'Owner',actor_role:'owner',summary:action,created_at:'2026-11-29T00:00:00.000Z'});
+  }
+  const packet=ok(await store.api('audit?entity_type=customers&limit=25'));
+  assert.equal(packet.meta.total,7);
+  assert.ok(packet.data.filter(row=>row.entity_id===archive.public_id).every(row=>row.customer_name===archive.name));
+  assert.ok(packet.data.filter(row=>row.entity_id===active.public_id).every(row=>row.customer_name===active.name));
+  assert.equal(packet.data.find(row=>row.entity_id===missingId).customer_name,null);
+  assert.equal(ok(await store.api('audit/AUD-MISSING')).data.customer_name,null);
+  assert.equal((await store.api('audit',{actor:viewer})).status,403);
+  for(const lang of ['en','zh']){
+   const {core,getNode}=coreHarness(lang);
+   core.state.tab='audit';
+   assert.equal(core.state.customers.length,0);
+   core.renderAudit(packet);
+   const table=getNode('workspace-page').querySelector('tbody'),html=table.querySelectorAll('tr');
+   assert.equal(html.length,packet.data.length);
+   const label=lang==='zh'?'客户':'Customers';
+   for(const [index,row] of packet.data.entries()){
+    const cells=html[index].querySelectorAll('td');
+    const expected=row.customer_name||(row.entity_id==='collection'?(lang==='zh'?'客户列表':'Customer list'):(lang==='zh'?'客户档案不可用':'Customer record unavailable'));
+    assert.equal(cells[2].querySelector('.cell-mono').textContent,expected);
+    assert.equal(cells[2].querySelector('.cell-sub').textContent,label);
+    assert.ok(!cells[2].textContent.includes(row.entity_id));
+    if(row.action==='pool_claimed')assert.equal(cells[3].textContent,(lang==='zh'?'已从公海领取':'Claimed from the pool')+' · '+label);
+    if(row.action==='pool_returned')assert.equal(cells[3].textContent,(lang==='zh'?'已退回公海':'Returned to the pool')+' · '+label);
+   }
+  }
+ }finally{store.close();}
 });
 
 await test('the former custom dashboard link keeps indicator scope on Overview while drill and import remain direct routes',()=>{

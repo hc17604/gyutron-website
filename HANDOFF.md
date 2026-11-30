@@ -1,5 +1,17 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-11-30 (Codex) — T-005 round 3, customer acceptance fixes.**
+> Scope: bilingual customer names in CRM and quote CSVs, customer audit
+> references and pool summaries, fixed customer actions, and demo follow-up dates.
+> Authoritative paths: CRM/quote repositories and admin API, audit and export
+> clients, the CRM table stylesheet and demo fixtures. Applies to EN/ZH admin.
+> Verification: CSV and audit regression suites, bilingual 8801 browser checks,
+> four desktop widths, admin checks, Astro build and verification, and sync checks.
+> Deploy: local `accio/t005-customers`; version 2026.11.30.2.
+> Limits: customer audit entries with no surviving record use a localized fallback.
+> Rollback: revert the round 3 commit locally. No schema changes in this round.
+> Next: review the T-005 round 3 report on the existing 127.0.0.1:8801 preview.
+
 > **2026-11-30 (Codex) — T-005 round 2, customer acceptance fixes.**
 > Scope: elapsed follow-up and claim timing, representative demo sales and archives,
 > customer references in UI/CSV, and fixed actions, pool labels and confirmations.

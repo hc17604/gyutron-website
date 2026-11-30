@@ -113,7 +113,7 @@ export async function handleAdminApi(request, env, ctx, url = new URL(request.ur
       if (request.method !== 'GET') return methodError(['GET']);
       const resource = options.resource || 'customers';
       const { rows, columns } = await exportWorkspaceRecords(db, resource, options, principal);
-      const excluded = options.language === 'en' || options.language === 'zh' ? CUSTOMER_CSV_REFERENCE_COLUMNS[resource] : null;
+      const excluded = resource === 'customers' && (options.language === 'en' || options.language === 'zh') ? CUSTOMER_CSV_REFERENCE_COLUMNS : null;
       const fields = excluded ? columns.filter(key => !excluded.includes(key)) : columns;
       return new Response(workspaceCsv(rows, fields, {language:options.language}), { headers: { ...HEADERS, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${resource}-${new Date().toISOString().slice(0, 10)}.csv"`, 'x-export-row-count': String(rows.length) } });
     }

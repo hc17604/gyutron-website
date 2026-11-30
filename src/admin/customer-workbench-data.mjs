@@ -55,9 +55,4 @@ export const CUSTOMER_FILTERS = Object.freeze([
   'customer_source','last_updated_from','last_updated_to','no_sale_days','group_id',
 ]);
 
-// Keep identifiers in API records and machine exports. Downloads made for the UI
-// use display columns, including when a customer is related to a different record.
-export const CUSTOMER_CSV_REFERENCE_COLUMNS = Object.freeze({
-  customers:['id','public_id'], opportunities:['customer_id'], tasks:['customer_id'],
-  activities:['customer_id'], quotes:['customer_id'],
-});
+export const CUSTOMER_CSV_REFERENCE_COLUMNS = Object.freeze(['id','public_id']);

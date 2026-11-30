@@ -8,6 +8,7 @@ import { handleAdminApi, workspaceCsv } from '../src/api/admin-api.mjs';
 import { validatePayload } from '../src/platform/crm/schema.mjs';
 import { workspaceDate, workspaceTimeZone } from '../src/platform/crm/time.mjs';
 import { handleLegacyAdmin } from '../src/api/admin-legacy.mjs';
+import { createQuote } from '../src/platform/quotes/repository.mjs';
 
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys=ON');
@@ -196,6 +197,26 @@ await test('workspace customer downloads omit internal references while machine 
       assert.ok(display.data.includes(resource==='customers'?'Factory One Updated':opportunity.title));
     }
   }
+});
+await test('all four human CSVs replace the relation key in position with the current CRM customer name', async () => {
+  const quote=await createQuote(db,env,{title:'F1 export quote',customer_id:customer.public_id,recipient_company:'Earlier recipient wording',items:[{description:'F1 assembly',quantity:1,unit_price_minor:1200}]},principal);
+  for(const [resource,query] of [['opportunities',opportunity.title],['tasks',task.title],['activities',activity.subject],['quotes',quote.title]]){
+    const path='export?'+new URLSearchParams({resource,q:query});
+    const machine=await api(path);
+    const expectedIndex=resource==='quotes'?3:machine.data.trimStart().split(/\r?\n/)[0].split(',').indexOf('customer_id');
+    assert.equal(machine.response.status,resource==='quotes'?404:200);
+    if(resource!=='quotes')assert.ok(machine.data.includes(customer.public_id));
+    for(const [language,header] of [['en','Customer name'],['zh','客户名称']]){
+      const display=await api(path+'&language='+language);
+      assert.equal(display.response.status,200);
+      assert.equal(display.response.headers.get('x-export-row-count'),'1');
+      const [head,data]=display.data.trimStart().split(/\r?\n/);
+      assert.equal(head.split(',').indexOf(header),expectedIndex,resource);
+      assert.equal(data.split(',')[expectedIndex],customer.name,resource);
+      assert.ok(!display.data.includes(customer.public_id));
+    }
+  }
+  assert.equal((await api('export?resource=quotes&language=en',{actor:viewer})).response.status,403);
 });
 await test('HTTP security headers and explicit unsupported methods', async () => {
   const r = await api('customers'); assert.equal(r.response.headers.get('cache-control'), 'no-store, private'); assert.equal(r.response.headers.get('x-content-type-options'), 'nosniff');
