@@ -77,6 +77,19 @@ try{
   assert.match(h.page.innerHTML,/2026-11-02 · Orders 4 · Inquiries —/i);
   assert.doesNotMatch(h.page.innerHTML,/data-trend-lane="revenue"/);
  });
+ await test('primary wash follows observed runs down to zero and leaves gaps and isolated points blank',async()=>{
+  const orders=['6','3',null,'2','4','-1','8'];
+  const series=orders.map((orders,i)=>({date:'2026-11-0'+(i+1),orders,inquiries:2}));
+  const h=harness({metric:'orders',series});await h.controller.loadPage(h.state.params);
+  const html=h.page.innerHTML,lanes=key=>html.match(new RegExp('<g data-trend-lane="'+key+'">([\\s\\S]*?)</g>'))[1];
+  const fill=[...lanes('orders').matchAll(/class="wb-trend-area"[^>]+ d="([^"]+)"/g)].map(match=>match[1]);
+  assert.equal(fill.length,2);assert.match(fill[0],/L166.67 100 L0 100 Z$/);assert.match(fill[1],/L666.67 100 L500 100 Z$/);
+  assert.match(lanes('orders'),/class="wb-point-isolated" x1="1000"/);
+  assert.doesNotMatch(lanes('inquiries'),/wb-trend-area/);
+  assert.match(html,/2026-11-06 · Orders — · Inquiries 2/);
+  const flat=harness({metric:'orders',series:[{date:'2026-11-01',orders:0},{date:'2026-11-02',orders:0}]});
+  await flat.controller.loadPage(flat.state.params);assert.doesNotMatch(flat.page.innerHTML,/class="wb-trend-area"/);
+ });
  for(const lang of ['en','zh'])await test(lang+' multi-currency KPI shows a count with exact amounts in a closed breakdown',async()=>{
   const rows=['USD','EUR','JPY','SGD','GBP','CNY'].map((currency,index)=>({currency,amount_minor_exact:(BigInt(huge)+BigInt(index)).toString()}));
   const h=harness({lang,currency:'',revenueRows:rows});await h.controller.loadPage(h.state.params);const html=h.page.innerHTML,first=html.slice(html.indexOf('class="wb-kpis"'));

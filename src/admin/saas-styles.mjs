@@ -1852,7 +1852,7 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 @media(forced-colors:active){.kanban .kanban-heading h2::before{background:CanvasText}}
 /* Saved report charts and operating trends share geometry across screen and paper. */
 .wb-observed-trend{--trend-tone:#1686e8;min-width:0;margin-block:14px 18px}
-.wb-observed-trend :is([data-trend-lane=inquiries],[data-trend-key=inquiries]){--trend-tone:#22ab60}
+.wb-observed-trend :is([data-trend-lane=inquiries],[data-trend-key=inquiries],[data-trend-key-color=inquiries]){--trend-tone:#22ab60}
 .wb-observed-trend .wb-chart-legend{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px 16px;padding:4px 0}
 .wb-observed-trend .wb-series-label{display:flex;align-items:center;gap:8px;color:#2c2932}
 .wb-observed-trend .wb-chart-key::before{background:var(--trend-tone);width:9px;height:9px;clip-path:circle(50%)}
@@ -1871,6 +1871,11 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 .wb-trend-interaction:focus-visible{outline:2px solid var(--workspace-action);outline-offset:3px}
 .wb-observed-trend .wb-trend-axis{stroke:#e5e6ec;stroke-dasharray:3 4}
 .wb-observed-trend .wb-trend-line{fill:none;stroke:var(--trend-tone);stroke-width:2.5}
+.wb-area-accent{stop-color:var(--trend-tone);stop-opacity:.15}
+.wb-area-clear{stop-color:var(--trend-tone);stop-opacity:0}
+.wb-trend-area,.wb-active-band{pointer-events:none}
+.wb-active-band{stroke:#869bb7;stroke-opacity:.12;stroke-width:14;visibility:hidden}
+.wb-trend-interaction:is(:hover,:focus-visible) .wb-active-band{visibility:visible}
 .wb-active-guide{stroke:#8a8292;stroke-width:1;stroke-dasharray:3 3}
 .wb-active-point,.wb-point-isolated{stroke:var(--trend-tone);stroke-linecap:round;stroke-width:7}
 .wb-point-isolated{stroke-width:5}
@@ -1928,9 +1933,16 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 @media(prefers-reduced-motion:reduce){.record-distribution-segment{transition:none}}
 @media print{
  .wb-snapshot,.wb-observed-trend{break-inside:avoid;print-color-adjust:exact}
- .wb-point-readout,.wb-active-guide,.wb-active-point{display:none}
+ .wb-point-readout,.wb-active-guide,.wb-active-point,.wb-trend-area,.wb-active-band{display:none}
  .wb-trend-interaction:focus-visible{outline:none}
  .workspace-body .wb-observed-trend .wb-trend{min-width:0;height:135px}
+}
+@media(forced-colors:active){
+ .wb-trend-area,.wb-active-band{display:none}
+ .wb-observed-trend .wb-trend-line,.wb-point-isolated,.wb-active-point{stroke:CanvasText}
+ .wb-observed-trend [data-trend-lane=inquiries] .wb-trend-line{stroke-dasharray:6 3}
+ .wb-observed-trend [data-trend-key=inquiries] .wb-chart-key::before{background:Canvas;border:1px dashed CanvasText}
+ .wb-active-guide{stroke:Highlight}
 }
 .workspace-release-note:not([hidden]){position:fixed;z-index:100;inset:auto 12px 12px auto;box-sizing:border-box;max-width:calc(100% - 24px);display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;background:#fff;padding:10px 14px;box-shadow:0 2px 16px #25223826;border-inline-start:3px solid var(--button-purple-deep);font-size:13px}
 .workspace-release-note a{color:var(--button-purple-deep);font-weight:600}.workspace-release-note button{padding:4px 8px;background:transparent;border:0;font:inherit;font-size:18px;cursor:pointer}

@@ -16,6 +16,12 @@
 
 ## Fast takeover snapshot
 
+- **Trend background refinement, 2026.11.30.2.** Date-based line charts and saved reports
+  tint the primary series down to its baseline. Other series stay visible as strokes.
+  The fill follows valid data runs, legend visibility and currency units. A soft date
+  highlight follows pointer and keyboard inspection within the plot. For regression
+  compare the same dates in the desktop and mobile production chart captures.
+
 - **Merchant workspace chart comparison, 2026.11.30.1 (November 30).** The default Overview,
   its embedded Data Adviser, dedicated analytics routes, channel trends and saved report
   snapshots were checked individually. The open production tab still held an older renderer

@@ -165,8 +165,37 @@ await test('bar lanes keep bounded columns, rectangular emphasis and shadow insp
  }
  charts.destroy();
 });
+await test('a time chart shades only the primary readings and preserves gaps, negative values and baseline',async()=>{
+ const charts=createAnalyticsCharts({loadRuntime:async()=>runtime()});
+ for(const [values,offset] of [[[-4,null,2,4],.5],[[-3,-1,null,0],0],[[0,1,4,8],1]]){
+  const spec=seriesSpec(4);spec.series[0].data=values;
+  const plot=(await charts.mount(host(),spec)).chart.option;
+  const [first,second]=plot.series;
+  assert.equal(first.connectNulls,false);assert.equal(first.areaStyle.origin,0);assert.equal(second.areaStyle,undefined);
+  assert.ok(first.areaStyle.color.colorStops.some(stop=>stop.offset===offset&&stop.color.endsWith(',0)')));
+ }
+ const sparse=seriesSpec(4);sparse.series[0].data=[5,null,0,null];
+ assert.equal((await charts.mount(host(),sparse)).chart.option.series[0].areaStyle,undefined);
+ const bar={...seriesSpec(4),type:'bar'};
+ assert.equal((await charts.mount(host(),bar)).chart.option.series[0].areaStyle,undefined);
+ charts.destroy();
+});
 await test('dispose removes DOM handlers, ignores saved runtime callbacks and stops resize work',async()=>{
  const fake=runtime(),node=host(),drills=[],charts=createAnalyticsCharts({loadRuntime:async()=>fake,onDrill:data=>drills.push(data)});const mounted=await charts.mount(node,seriesSpec());const oldClick=mounted.chart.handlers.get('click')[0],oldAxis=mounted.chart.handlers.get('updateAxisPointer')[0],next=control(node,'next'),before=node.dataset.chartActiveIndex;mounted.dispose();assert.equal(mounted.chart.disposed,true);oldClick({componentType:'series',seriesIndex:0,dataIndex:1});oldAxis({axesInfo:[{axisDim:'x',value:5}]});next.click();windowTarget.dispatch('resize');assert.equal(node.dataset.chartActiveIndex,before);assert.equal(drills.length,0);assert.equal(mounted.chart.resizes.length,0);charts.destroy();
+});
+await test('tapping a business date pins its highlight through touch release and clears it on the next outside press',async()=>{
+ const node=host(),charts=createAnalyticsCharts({loadRuntime:async()=>runtime()});
+ const {chart}=await charts.mount(node,seriesSpec(7)),canvas=node.querySelector('canvas'),band=node.querySelector('.adviser-date-band');
+ Object.assign(chart,{containPixel:()=>true,convertFromPixel:(_,x)=>x/20,convertToPixel:(_,index)=>index*20});
+ band.style={};
+ canvas.dispatch('pointerdown',{pointerType:'touch',clientX:60,clientY:12});
+ assert.equal(node.dataset.chartActiveIndex,'3');assert.equal(band.hidden,false);
+ canvas.dispatch('pointerleave',{pointerType:'touch'});chart.emit('hideTip',{});chart.emit('updateAxisPointer',{axesInfo:[]});
+ assert.equal(band.hidden,false);assert.ok(Math.abs(parseFloat(band.style.width)-14.4)<0.01);
+ chart.convertToPixel=(_,index)=>index*30;
+ windowTarget.dispatch('resize');assert.equal(band.hidden,false);assert.ok(parseFloat(band.style.left)>70);
+ document.dispatch('pointerdown');assert.equal(band.hidden,true);
+ charts.destroy();
 });
 await test('epoch invalidates an unresolved runtime load before it can populate a departed route',async()=>{
  const pending=deferred(),fake=runtime(),node=host(),charts=createAnalyticsCharts({loadRuntime:()=>pending.promise});const waiting=charts.mount(node,seriesSpec());charts.disposeAll();pending.resolve(fake);assert.equal(await waiting,null);assert.equal(fake.charts.length,0);assert.ok(node.textContent.includes('Loading interactive chart'));charts.destroy();

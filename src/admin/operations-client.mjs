@@ -26,6 +26,7 @@ export async function advanceOperationRun({initial,process,read,isCurrent,onUpda
   }
  }
 }
+let trendPaintSequence=0;
 export function createOperationsController(deps){
  const {state,page,api,esc,heading,navigate,pagination,money,date,can,toast,dialog,showDialog,dialogHeader,confirmAction,setFormBusy,showFormError}=deps;
  const ui=createWorkbench(deps),{l,text,button,badge,panel,empty,field,table,pairs,num,reportText,icon}=ui;
@@ -84,14 +85,24 @@ export function createOperationsController(deps){
   const y=v=>v===null?null:100-Number(v*10000n/scale)/100;
   const last=series.length-1;
   const grid=ticks.map((_,i)=>'<path class="wb-trend-axis" vector-effect="non-scaling-stroke" d="M0 '+(100*i/Number(steps))+'H1000"/>').join('');
-  const paths=lanes.map(lane=>{
+  const paint='wb-trend-'+(++trendPaintSequence);
+  const baseline=y(0n);
+  const defs='<defs><linearGradient id="'+paint+'-wash" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="'+baseline+'" data-trend-key-color="'+lanes[0].key+'"><stop class="wb-area-accent" offset="0"/><stop class="wb-area-clear" offset="1"/></linearGradient><clipPath id="'+paint+'-bounds"><rect width="1000" height="100"/></clipPath></defs>';
+  const paths=lanes.map((lane,laneIndex)=>{
    const runs=[];let run=[];
    for(const [i,v] of lane.values.entries()){
     if(v!==null)run.push({x:x(i),y:y(v)});
     else if(run.length){runs.push(run);run=[];}
    }
    if(run.length)runs.push(run);
-   const paths=runs.map(points=>points.length>1?'<path class="wb-trend-line" vector-effect="non-scaling-stroke" d="'+trendPath(points)+'"/>':'<line class="wb-point-isolated" x1="'+points[0].x+'" x2="'+points[0].x+'" y1="'+points[0].y+'" y2="'+points[0].y+'" vector-effect="non-scaling-stroke"/>').join('');
+   const paths=runs.map(points=>{
+    const first=points[0],last=points[points.length-1];
+    if(points.length===1)return '<line class="wb-point-isolated" x1="'+first.x+'" x2="'+first.x+'" y1="'+first.y+'" y2="'+first.y+'" vector-effect="non-scaling-stroke"/>';
+    const d=trendPath(points);
+    const area=laneIndex===0&&points.some(point=>point.y!==baseline)
+     ?'<path class="wb-trend-area" fill="url(#'+paint+'-wash)" d="'+d+' L'+last.x+' '+baseline+' L'+first.x+' '+baseline+' Z"/>':'';
+    return area+'<path class="wb-trend-line" vector-effect="non-scaling-stroke" d="'+d+'"/>';
+   }).join('');
    const active=y(lane.values[last]);
    return '<g data-trend-lane="'+lane.key+'">'+paths+'<line class="wb-active-point" x1="'+x(last)+'" x2="'+x(last)+'" y1="'+(active??0)+'" y2="'+(active??0)+'" opacity="'+(active===null?0:1)+'" vector-effect="non-scaling-stroke"/></g>';
   }).join('');
@@ -108,13 +119,14 @@ export function createOperationsController(deps){
    const tag=lanes.length>1?'button':'span',toggle=lanes.length>1?' type="button" data-trend-toggle="'+lane.key+'" aria-pressed="true"':'';
    return '<'+tag+' class="wb-series-label" data-trend-key="'+lane.key+'"'+toggle+'><i class="wb-chart-key" aria-hidden="true"></i><span>'+esc(lane.label)+'</span></'+tag+'>';
   }).join('');
-  const graph='<div class="wb-trend-interaction" role="slider" tabindex="0" aria-readonly="true" aria-label="'+esc(label)+'" aria-valuemin="1" aria-valuemax="'+series.length+'" aria-valuenow="'+series.length+'" aria-valuetext="'+esc(selected)+'"><svg class="wb-trend" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">'+grid+'<line class="wb-active-guide" x1="'+x(last)+'" x2="'+x(last)+'" y1="0" y2="100" vector-effect="non-scaling-stroke"/>'+paths+points+'</svg></div>';
+  const graph='<div class="wb-trend-interaction" role="slider" tabindex="0" aria-readonly="true" aria-label="'+esc(label)+'" aria-valuemin="1" aria-valuemax="'+series.length+'" aria-valuenow="'+series.length+'" aria-valuetext="'+esc(selected)+'"><svg class="wb-trend" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">'+defs+grid+'<line class="wb-active-band" clip-path="url(#'+paint+'-bounds)" x1="'+x(last)+'" x2="'+x(last)+'" y1="0" y2="100" vector-effect="non-scaling-stroke"/><line class="wb-active-guide" x1="'+x(last)+'" x2="'+x(last)+'" y1="0" y2="100" vector-effect="non-scaling-stroke"/>'+paths+points+'</svg></div>';
   return '<div class="wb-observed-trend" data-metric="'+esc(metric)+'"><div class="wb-chart-scroll"><div class="wb-trend-layout">'+axis+graph+'<div class="wb-date-scale wb-trend-tick-x" aria-hidden="true">'+dates+'</div></div></div><div class="wb-chart-legend">'+legend+'</div><output class="wb-point-readout">'+esc(selected)+'</output></div>';
  }
  function readTrend(plot,index){
   const points=plot.querySelectorAll('[data-observation]'),point=points[Math.max(0,Math.min(points.length-1,index))];if(!point)return;
   const {x,date,values,positions,observation}=point.dataset,guide=plot.querySelector('.wb-active-guide');
-  guide.setAttribute('x1',x);guide.setAttribute('x2',x);
+  const band=plot.querySelector('.wb-active-band');
+  for(const guideLine of [guide,band]){guideLine.setAttribute('x1',x);guideLine.setAttribute('x2',x);}
   const root=plot.closest('.wb-observed-trend'),labels=root.querySelectorAll('[data-trend-key]'),rows=[date];
   const ys=JSON.parse(positions),amounts=JSON.parse(values);
   plot.querySelectorAll('[data-trend-lane]').forEach((lane,i)=>{

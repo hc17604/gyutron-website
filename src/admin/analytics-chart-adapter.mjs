@@ -48,6 +48,9 @@ ${analyticsSeriesColors.map((color,index)=>'.adviser-chart-swatch[data-color="'+
 .adviser-chart[data-chart-theme=map-spark] .adviser-chart-canvas-wrap,.adviser-chart[data-chart-theme=map-spark] .adviser-chart-canvas{height:60px}
 .adviser-chart[data-chart-theme=map-spark] .analytics-chart-status,.adviser-chart[data-chart-theme=map-spark] .adviser-chart-error{box-sizing:border-box;min-height:0;height:60px;padding:8px 0;border:0;font-size:11px;line-height:1.4;overflow:auto}
 .adviser-chart[data-chart-theme=map-spark] .adviser-map-spark-readout{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;min-height:0}
+.adviser-chart-canvas{position:relative}
+.adviser-date-band{position:absolute;inset-block:18px 40px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(76,101,146,.08) 50%,transparent)}
+@media print,(forced-colors:active){.adviser-date-band{display:none}}
 `;
 
 export const ANALYTICS_CHARTS_CLIENT='const CHART_CONTROL_ICONS='+JSON.stringify(Object.fromEntries(['chevron-left','chevron-right'].map(key=>[key,ADMIN_ICON_HTML[key]])))+';\n'+String.raw`
@@ -64,6 +67,17 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
  const normPoint=(point,index,category)=>{const p=point&&typeof point==='object'?point:{value_exact:point};return {...p,key:p.key??p.x??category?.key??category??index,label:p.label??category?.label??p.x??category?.key??category??String(index+1),value_exact:Object.hasOwn(p,'value_exact')?p.value_exact:p.value??null};};
  const format=(point,spec,series)=>{if(point?.display!==undefined&&point.display!==null)return String(point.display);const value=point?.value_exact;if(value===null||value===undefined||value==='')return text('Not available','暂无数据');const unit=series?.unit||spec.unit||'count',currency=series?.currency||spec.currency;if(unit==='money'&&currency&&typeof money==='function')return money(value,currency);if(unit==='percent')return String(value)+'%';if(unit==='hours')return String(value)+text(' h',' 小时');if(unit==='seconds')return String(value)+text(' s',' 秒');try{return new Intl.NumberFormat(isZh()?'zh-CN':'en-US',{maximumFractionDigits:6}).format(typeof value==='string'&&/^-?\d+$/.test(value)?BigInt(value):Number(value));}catch{return String(value);}};
  const decimalCoordinate=value=>{if(value===null||value===undefined||value==='')return null;const n=Number(value);return Number.isFinite(n)?n:null;};
+ function trendFill(points,color,spark){
+  if(!points.some((value,i)=>value!==null&&i>0&&points[i-1]!==null))return null;
+  const low=Math.min(0,...points),high=Math.max(0,...points);
+  if(high===low)return null;
+  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)).join(',');
+  const stop=(offset,alpha)=>({offset,color:'rgba('+rgb+','+alpha+')'});
+  const strong=spark ? 0.16 : 0.22;
+  const stops=low>=0||spark?[stop(0,strong),stop(.6,strong*.4),stop(1,0)]
+   :high<=0?[stop(0,0),stop(1,strong)]:[stop(0,strong),stop(high/(high-low),0),stop(1,strong)];
+  return {origin:spark?'start':0,opacity:1,color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:stops}};
+ }
  async function mount(host,spec={}){
   if(!host||destroyed)return null;const token=epoch,request=(hostRequests.get(host)||0)+1;hostRequests.set(host,request);for(const instance of [...instances])if(instance.host===host)instance.dispose();delete host.dataset.chartPresentation;delete host.dataset.chartTheme;delete host.dataset.chartKind;host.classList.add('adviser-chart');host.replaceChildren(element('div','analytics-chart-status',text('Loading interactive chart…','正在加载交互图表…')));
   if(destroyed||token!==epoch||hostRequests.get(host)!==request||!host.isConnected)return null;
@@ -106,9 +120,12 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
   const drill=button(text('View records','查看明细'),'drill','chevron-right');
   controls.append(prev,next,drill);
   const tick=value=>{const unit=spec.unit||normalized[0]?.unit;let n=Number(value);if(unit==='money'){const digits=['JPY','KRW'].includes(spec.currency)?0:2;n/=10**digits;}return new Intl.NumberFormat(isZh()?'zh-CN':'en-US',{notation:Math.abs(n)>=10000?'compact':'standard',maximumFractionDigits:2}).format(n)+(unit==='percent'?'%':unit==='hours'?'h':'');};
+  const timeLine=type==='line'&&!horizontal&&labels.every(row=>/^\d{4}-\d{2}-\d{2}/.test(row.key));
+  const highContrast=window.matchMedia?.('(forced-colors: active)').matches;
   const chartSeries=normalized.map((series,seriesIndex)=>{
    const slot=slots[seriesIndex],color=palette[slot];
    const points=series.data.map(point=>decimalCoordinate(point.value_exact));
+   const shaded=seriesIndex===0&&timeLine&&!highContrast?trendFill(points,color,mapSpark):null;
    const isIsolated=index=>points[index]!=null&&points[index-1]==null&&points[index+1]==null;
    const hasIsolated=type==='line'&&points.some((_,index)=>isIsolated(index));
    const sliceColors=type==='pie'||type==='funnel';
@@ -119,6 +136,7 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
     barMaxWidth:horizontal?18:32,barCategoryGap:'38%',barGap:'15%',
     colorBy:sliceColors?'data':'series',itemStyle:{...(sliceColors?{}:{color}),borderRadius:0},
     lineStyle:{width:mapSpark?1.7:2.65,color,type:series.id==='previous_period'?[3,4]:showPaidOverlap&&series.metricKey==='paid_orders'?[6,5]:'solid',cap:'round',join:'round'},
+    ...(shaded?{areaStyle:shaded}:{}),
     ...(showPaidOverlap&&series.metricKey==='paid_orders'?{z:4}:{}),
     emphasis:type==='line'?{focus:'none',scale:false,itemStyle:{color,borderColor:'#fff',borderWidth:1.5}}:{focus:'series'},
     ...(sliceColors?{label:{formatter:'{b}',fontSize:11},radius:type==='pie'?['32%','68%']:undefined,center:type==='pie'?['50%','48%']:undefined,sort:type==='funnel'?'descending':undefined}:{}),
@@ -133,6 +151,18 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
   });
   const axisColor='#d9dfe5',axisFont='#697681',valueUnit=spec.unit||normalized[0]?.unit||'count';
   const dateAxis=!horizontal&&['line','bar'].includes(type)&&labels.every(row=>/^\d{4}-\d{2}-\d{2}$/.test(row.key));
+  const band=!mapSpark&&timeLine&&!highContrast?element('div','adviser-date-band'):null;
+  let touchPinned=false;
+  if(band){band.hidden=true;band.setAttribute('aria-hidden','true');frame.prepend(band);}
+  function showBand(index){
+   if(!band||!state.chart?.convertToPixel)return;
+   const at=i=>state.chart.convertToPixel({xAxisIndex:0},i);
+   const center=at(index),first=at(0),last=at(length-1);
+   if(!Number.isFinite(center)||!(last>first)||!normalized.some(s=>state.selected[s.name]!==false&&decimalCoordinate(s.data[index]?.value_exact)!==null)){band.hidden=true;return;}
+   const radius=Math.max(5,Math.min(11,(last-first)/(length-1)*.36));
+   const left=Math.max(first,center-radius),right=Math.min(last,center+radius);
+   band.style.left=left+'px';band.style.width=(right-left)+'px';band.hidden=false;
+  }
   let frameWidth=frame.getBoundingClientRect().width||host.clientWidth||800;
   const shortDate=value=>dateAxis&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&frameWidth<540?value.slice(5):value;
   const dateInterval=index=>{
@@ -180,7 +210,7 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
   }
   try{const r=frame.getBoundingClientRect();state.chart=runtime.init(canvas,null,{renderer:'canvas',width:Math.max(1,frameWidth),height:mapSpark?60:r.height||320,devicePixelRatio:typeof devicePixelRatio==='number'?devicePixelRatio:1});state.chart.setOption(option);}catch(error){state.chart?.dispose?.();if(live()){host.replaceChildren(element('div','adviser-chart-error',text('The chart is unavailable. Use the exact data table below.','图表暂时不可用，请查看下方精确数据表。')));onError?.(error);}return null;}
   const activePoint=()=>{const s=normalized.find(series=>state.selected[series.name]!==false&&series.data[state.index]&&series.data[state.index].value_exact!==null&&series.data[state.index].value_exact!==undefined&&series.data[state.index].value_exact!==''&&(!mapSpark||decimalCoordinate(series.data[state.index].value_exact)!==null));return s?{series:s,point:s.data[state.index]}:null;};
-  const inspect=(index,show=false)=>{if(!live())return;state.index=Math.max(0,Math.min(length-1,index));const current=labels[state.index];readout.replaceChildren(element('span','',current?.label||''));const titleParts=[spec.title,current?.label].filter(Boolean);for(const s of normalized){if(state.selected[s.name]===false)continue;const p=s.data[state.index],row=element('span');row.append(element('span','',s.name+' '),element('strong','',format(p,spec,s)));readout.append(row);if(mapSpark)titleParts.push(s.name+': '+format(p,spec,s));}if(mapSpark)canvas.setAttribute('title',titleParts.join(' · '));host.dataset.chartActiveIndex=String(state.index);prev.disabled=state.index===0;next.disabled=state.index===length-1;drill.disabled=!activePoint()?.point?.drill;if(show){const si=normalized.findIndex(s=>state.selected[s.name]!==false&&decimalCoordinate(s.data[state.index]?.value_exact)!==null);if(si>=0)state.chart.dispatchAction({type:'showTip',seriesIndex:si,dataIndex:state.index});else state.chart.dispatchAction({type:'hideTip'});}};
+  const inspect=(index,show=false)=>{if(!live())return;state.index=Math.max(0,Math.min(length-1,index));const current=labels[state.index];readout.replaceChildren(element('span','',current?.label||''));const titleParts=[spec.title,current?.label].filter(Boolean);for(const s of normalized){if(state.selected[s.name]===false)continue;const p=s.data[state.index],row=element('span');row.append(element('span','',s.name+' '),element('strong','',format(p,spec,s)));readout.append(row);if(mapSpark)titleParts.push(s.name+': '+format(p,spec,s));}if(mapSpark)canvas.setAttribute('title',titleParts.join(' · '));host.dataset.chartActiveIndex=String(state.index);prev.disabled=state.index===0;next.disabled=state.index===length-1;drill.disabled=!activePoint()?.point?.drill;if(show){showBand(state.index);const si=normalized.findIndex(s=>state.selected[s.name]!==false&&decimalCoordinate(s.data[state.index]?.value_exact)!==null);if(si>=0)state.chart.dispatchAction({type:'showTip',seriesIndex:si,dataIndex:state.index});else state.chart.dispatchAction({type:'hideTip'});}};
   const doDrill=()=>{if(!live())return;const current=activePoint();if(current?.point?.drill)onDrill?.(current.point.drill,{key:current.point.key,label:current.point.label,series:current.series.id,chartId:spec.id});};
   if(!mapSpark&&(normalized.length>1||type==='line'||type==='bar'))for(const [index,series]of normalized.entries()){
    const swatch=element('span','adviser-chart-swatch');swatch.dataset.color=String(slots[index]);swatch.dataset.series=series.id;swatch.setAttribute('aria-hidden','true');
@@ -188,23 +218,45 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
    if(normalized.length===1){const label=element('span','adviser-shop-series-label');label.append(swatch,element('span','',spec.title&&spec.title!==series.name?spec.title+' · '+series.name:series.name));legend.append(label);continue;}
    const btn=button(series.name,'legend');btn.dataset.chartSeries=series.id;btn.setAttribute('aria-pressed','true');btn.prepend(swatch);legend.append(btn);listen(btn,'click',()=>{if(live())state.chart.dispatchAction({type:'legendToggleSelect',name:series.name});});
   }
-  state.chart.on('legendselectchanged',event=>{if(!live())return;state.selected={...state.selected,...event.selected};for(const btn of legend.querySelectorAll('[data-chart-series]')){const s=normalized.find(x=>x.id===btn.dataset.chartSeries);btn.setAttribute('aria-pressed',String(state.selected[s.name]!==false));}inspect(state.index);});
-  state.chart.on('updateAxisPointer',event=>{if(!live())return;const axis=event.axesInfo?.find(a=>a.axisDim===(horizontal?'y':'x'))||event.axesInfo?.[0];if(axis?.value===undefined)return;let index=typeof axis.value==='number'?Math.round(axis.value):labels.findIndex(l=>l.key===axis.value||l.label===axis.value);if(index>=0&&index!==state.index)inspect(index);});
+  state.chart.on('legendselectchanged',event=>{if(!live())return;state.selected={...state.selected,...event.selected};for(const btn of legend.querySelectorAll('[data-chart-series]')){const s=normalized.find(x=>x.id===btn.dataset.chartSeries);btn.setAttribute('aria-pressed',String(state.selected[s.name]!==false));}if(band)band.hidden=true;inspect(state.index);});
+  state.chart.on('updateAxisPointer',event=>{if(!live())return;const axis=event.axesInfo?.find(a=>a.axisDim===(horizontal?'y':'x'))||event.axesInfo?.[0];if(axis?.value===undefined){if(band&&!touchPinned)band.hidden=true;return;}let index=typeof axis.value==='number'?Math.round(axis.value):labels.findIndex(l=>l.key===axis.value||l.label===axis.value);if(index>=0){showBand(index);if(index!==state.index)inspect(index);}});
   state.chart.on('click',event=>{if(!live()||event.componentType!=='series')return;const si=event.data?.seriesIndex??event.seriesIndex??0,index=event.data?.pointIndex??event.dataIndex,series=normalized[si],point=series?.data[index];if(point?.drill&&decimalCoordinate(point.value_exact)!==null)onDrill?.(point.drill,{key:point.key,label:point.label,series:series.id,chartId:spec.id});});
   listen(prev,'click',()=>inspect(state.index-1,true));
   listen(next,'click',()=>inspect(state.index+1,true));
   listen(drill,'click',doDrill);
+  if(band){
+   const clear=()=>{touchPinned=false;band.hidden=true;};
+   const hideHover=()=>{if(!touchPinned)band.hidden=true;};
+   listen(canvas,'pointerdown',event=>{
+    if(event.pointerType!=='touch'){touchPinned=false;return;}
+    const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+    if(!state.chart.containPixel({gridIndex:0},[x,y])){clear();return;}
+    const index=state.chart.convertFromPixel({xAxisIndex:0},x);
+    if(!Number.isFinite(index))return;
+    touchPinned=true;inspect(Math.round(index),true);
+   });
+   listen(document,'pointerdown',event=>{if(touchPinned&&event.target!==canvas)clear();});
+   listen(canvas,'pointercancel',clear);listen(canvas,'blur',clear);listen(canvas,'pointerleave',hideHover);state.chart.on('hideTip',hideHover);
+  }
   listen(canvas,'keydown',event=>{
    if(!live()||!['ArrowLeft','ArrowRight','Home','End','Enter','Escape'].includes(event.key))return;
+   touchPinned=false;
    event.preventDefault();
    if(event.key==='ArrowLeft')inspect(state.index-1,true);
    if(event.key==='ArrowRight')inspect(state.index+1,true);
    if(event.key==='Home')inspect(0,true);
    if(event.key==='End')inspect(length-1,true);
    if(event.key==='Enter')doDrill();
-   if(event.key==='Escape')state.chart.dispatchAction({type:'hideTip'});
+   if(event.key==='Escape'){if(band)band.hidden=true;state.chart.dispatchAction({type:'hideTip'});}
   });
-  const resize=()=>{if(!live())return;const r=frame.getBoundingClientRect();if(r.width>0){frameWidth=r.width;state.chart.resize({width:Math.max(1,r.width),height:mapSpark?60:r.height||320,silent:true});}};
+  const resize=()=>{
+   if(!live())return;
+   const r=frame.getBoundingClientRect();
+   if(r.width<=0)return;
+   const retainDate=band&&!band.hidden;
+   frameWidth=r.width;state.chart.resize({width:Math.max(1,r.width),height:mapSpark?60:r.height||320,silent:true});
+   if(retainDate)showBand(state.index);
+  };
   if(typeof ResizeObserver==='function'){state.observer=new ResizeObserver(resize);state.observer.observe(frame);}else if(typeof window!=='undefined')listen(window,'resize',resize);
   state.dispose=()=>{if(state.disposed)return;state.disposed=true;state.observer?.disconnect();for(const [el,name,handler]of state.listeners)el.removeEventListener(name,handler);state.listeners=[];state.chart?.dispose();instances.delete(state);};instances.add(state);inspect(0);return {dispose:state.dispose,chart:state.chart,inspect:index=>inspect(index,true)};
  }
