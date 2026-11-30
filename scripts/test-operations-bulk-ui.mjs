@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import {CRM_EXPERIENCE_CLIENT} from '../src/admin/crm-experience-client.mjs';
 import {handleWorkspaceExperience} from '../src/api/workspace-experience.mjs';
-const returnNeedle='return{decorateList,decorateRecord,canLeave,isBusy:',observeNeedle='const succeeded=results.filter(r=>r.ok).length;';
+const returnNeedle='return{decorateList,',observeNeedle='const succeeded=results.filter(r=>r.ok).length;';
 assert.ok(CRM_EXPERIENCE_CLIENT.includes(returnNeedle));assert.ok(CRM_EXPERIENCE_CLIENT.includes(observeNeedle));
-const source=CRM_EXPERIENCE_CLIENT.replace(returnNeedle,'return{__test:{setContext:ctx=>{toolContext=ctx;}},decorateList,decorateRecord,canLeave,isBusy:').replace(observeNeedle,'globalThis.__bulkObserved=results;'+observeNeedle);
+const source=CRM_EXPERIENCE_CLIENT.replace(returnNeedle,'return{__test:{setContext:ctx=>{toolContext=ctx;}},decorateList,').replace(observeNeedle,'globalThis.__bulkObserved=results;'+observeNeedle);
 const {createCrmExperienceController}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const original={document:globalThis.document,FormData:globalThis.FormData,observed:globalThis.__bulkObserved};let passed=0;const failures=[];
 async function test(name,fn){try{await fn();passed++;}catch(error){failures.push({name,message:error.message,stack:String(error.stack||'').replace(/data:text\/javascript;base64,[^\\s]+/g,'[shipped-controller]').slice(0,1000)});}}

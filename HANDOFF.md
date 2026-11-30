@@ -1,5 +1,15 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-11-30 (Codex) — T-011 rework 1, CRM test hook repair.**
+> Scope: the controller and bulk UI tests match only the opening of the CRM
+> controller return object before injecting their test hooks.
+> Verification: original test assertions and the complete local `verify.yml`
+> command sequence. See the T-011 report for per-command results.
+> Release: local `accio/t011-ci-fix` from `882953d`, admin 2026.11.30.3.
+> Limits: this is a test-only patch. Accio confirmed the current live release.
+> Rollback: revert this test commit locally.
+> Next: start T-007 from this commit after successful workflow verification and handoff.
+
 > **2026-11-30 (Codex) — T-011 approved release, admin 2026.11.30.3.**
 > Scope: publish T-001 admin defect fixes and T-005 customer management through
 > accepted commit `f10c2e8`. This commit updates the build and release-notice test.
