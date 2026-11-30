@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {DEMO_CLIENT} from '../src/admin/demo-client.mjs';
+import {ADVISER_TREND_COMPARISON} from '../src/admin/adviser-trend-comparison.mjs';
 import {ADVISER_VIEWS,ADVISER_METRICS} from '../src/platform/operations/adviser-contract.mjs';
 
 if(typeof vm.SourceTextModule!=='function'){
@@ -26,6 +27,20 @@ const send=(action,body)=>workspace.api('operations/adviser/'+action,{method:'PO
 const metric=(packet,key)=>packet.metrics.find(item=>item.key===key);
 const cases=[],test=(name,run)=>cases.push({name,run});
 let csv,preview;
+test('The homepage shares one date axis for orders, paid orders and enquiries without adding dashboard tiles',async()=>{
+ const {compareAdviserTrends}=await import('data:text/javascript;base64,'+Buffer.from(ADVISER_TREND_COMPARISON).toString('base64'));
+ const scope={view:'map',from:'2026-11-01',to:'2026-11-04'},packet=await read(scope);
+ assert.ok(!packet.metrics.some(metric=>metric.key==='paid_orders'));
+ const merged=compareAdviserTrends(packet.charts.find(chart=>chart.id==='orders'),packet.charts,packet.metrics,'map');
+ assert.deepEqual(merged.series.map(series=>series.metricKey),['orders','paid_orders','inquiries']);
+ const paid=merged.series[1];
+ for(const point of paid.points){
+  assert.equal(point.drill.bucket_from,point.x);
+  assert.equal(point.drill.metric,'paid_orders');
+  assert.equal(String((await inspect(point.drill)).meta.total),point.value_exact);
+ }
+ assert.equal(merged.title.zh,'订单与询盘');
+});
 
 test('Shop product rows reconcile to event metrics and drill within the applied source, date, language and product',async()=>{
  const scope={view:'shop',from:'2026-11-01',to:'2026-11-04',source_id:'native-website',locale:'en'};

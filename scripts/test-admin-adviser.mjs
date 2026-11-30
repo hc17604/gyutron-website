@@ -7,6 +7,7 @@ import {handleOperationsApi} from '../src/api/operations-api.mjs';
 import {handleShopEvent} from '../src/api/shop-events.mjs';
 import {DEMO_CLIENT} from '../src/admin/demo-client.mjs';
 import {ORDER_QUEUE_CLIENT} from '../src/admin/order-queue.mjs';
+import {ADVISER_TREND_COMPARISON} from '../src/admin/adviser-trend-comparison.mjs';
 import {previewObservations,commitObservations,aggregateObservations} from '../src/platform/operations/observations.mjs';
 import {ADVISER_METRICS} from '../src/platform/operations/adviser-contract.mjs';
 import {BACKUP_TABLES,BACKUP_SCHEMA_VERSION,createBackupSnapshot,backupToSql} from '../src/api/backup.mjs';
@@ -417,6 +418,55 @@ await test('Fulfillment queue stages and search use exact imported state, source
   assert.equal(ok(await h.api('records/orders/ORDER-A2')).items.length,2);
   assert.equal(queue.scope(p,{stage:'partial',order_id:'ORDER-A2'}).get('queue'),'fulfillment');
  }finally{h.close();}
+});
+const {compareAdviserTrends}=await import('data:text/javascript;base64,'+Buffer.from(ADVISER_TREND_COMPARISON).toString('base64'));
+const trendDrillQuery=({timeZone,...scope})=>query(scope);
+await test('Daily multi-indicator curves reconcile to exact SQLite records, selected dates and native currencies',async()=>{
+ const h=harness();
+ try{
+  commerceFixture(h);
+  for(const view of ['trade','overview','delivery','map']){
+   const packet=await adviser(h,{view}),lines=packet.charts.filter(chart=>chart.kind==='line');
+   const primaryKey=view==='delivery'?'fulfilled_orders':'orders',primary=lines.find(chart=>chart.series[0].points[0]?.drill?.metric===primaryKey);
+   const combined=compareAdviserTrends(primary,lines,packet.metrics,view);
+   assert.ok(combined.series.length>=2,view);
+   for(const series of combined.series)for(const point of series.points){
+    assert.equal(point.drill.metric,series.metricKey);
+    const rows=ok(await h.api('adviser/drill?'+trendDrillQuery(point.drill)));
+    assert.equal(String(rows.meta.total),point.value_exact,view+' '+series.metricKey+' '+point.x);
+   }
+   if(view==='map')assert.deepEqual(combined.series.map(s=>s.metricKey),['orders','paid_orders','inquiries']);
+   if(view==='trade'){
+    const usd=lines.find(chart=>chart.id==='order-value-USD'),money=compareAdviserTrends(usd,lines,packet.metrics,view);
+    assert.deepEqual(money.series.map(item=>item.metricKey),['paid_order_value','payment_net']);
+    assert.equal(money.series[1].points[0].value_exact,'50005');
+    for(const series of money.series)for(const point of series.points)assert.equal(point.drill.currency,'USD');
+    const standalone=lines.find(chart=>chart.id==='aov-USD');
+    assert.strictEqual(compareAdviserTrends(standalone,lines,packet.metrics,view),standalone);
+   }
+  }
+  const when='2026-11-01T12:00:00.000Z';
+  for(const [id,member] of [['mine',viewer.id],['theirs','other-account']])h.insert('crm_tasks',{public_id:id,title:id,owner_id:member,status:'open',created_at:when,updated_at:when});
+  const team=await adviser(h,{view:'team'},viewer),tasks=team.charts.find(chart=>chart.id==='open-tasks-over-time');
+  const grouped=compareAdviserTrends(tasks,team.charts,team.metrics,'team');
+  assert.deepEqual(grouped.series.map(s=>s.metricKey),['tasks_open','tasks_done','activities']);
+  assert.equal(grouped.series[0].points[0].value_exact,'1');
+  assert.equal(ok(await h.api('adviser/drill?'+trendDrillQuery(grouped.series[0].points[0].drill),{actor:viewer})).rows[0].public_id,'mine');
+ }finally{h.close();}
+});
+await test('Comparison keeps reported zeros, missing days, matched intervals, peer identity and source boundaries',()=>{
+ const date=n=>'2026-11-'+String(n).padStart(2,'0');
+ const line=(metric,days,source='mine',currency=null)=>({id:metric,kind:'line',unit:currency?'minor':'count',currency,title:{en:metric,zh:metric},series:[{key:'self',points:days.map(([from,to,value_exact])=>({x:date(from),value_exact,drill:{metric,source_id:source,bucket_from:date(from),bucket_to:date(to)}}))}]});
+ const base=line('impressions',[[1,1,'80'],[3,3,'40']]),clicks=line('clicks',[[1,1,'0'],[2,2,'9']]);
+ const invalid=[line('clicks',[[1,3,'12']]),line('clicks',[[1,1,'9']],'other'),line('clicks',[[1,1,'12']],'mine','USD'),line('clicks',[[5,5,'4']])];
+ for(const chart of invalid)assert.strictEqual(compareAdviserTrends(base,[base,chart],[],'traffic'),base);
+ const grouped=compareAdviserTrends(base,[...invalid,clicks],[],'traffic');
+ assert.deepEqual(grouped.series.map(s=>s.points.map(p=>p.value_exact)),[['80',null,'40'],['0','9',null]]);
+ assert.equal(grouped.series[1].points[0].drill.metric,'clicks');
+ assert.equal(grouped.series[1].points[2].drill,undefined);
+ assert.equal(grouped.series[1].colorSlot,compareAdviserTrends(clicks,[base],[],'traffic').series[0].colorSlot);
+ const peer={...base,series:[...base.series,{key:'peer_average',points:[{x:date(1),value_exact:'99'}]}]};
+ assert.strictEqual(compareAdviserTrends(peer,[clicks],[],'traffic'),peer);
 });
 // Never allow an accidentally empty suite to appear green.
 if(!results.length)failures.push({name:'adviser suite readiness',error:'Independent adviser API/DTO cases have not been attached yet.'});

@@ -1120,6 +1120,27 @@ export const ANALYTICS_STYLES = String.raw`
  .analytics-range-popover input[type=date]{min-width:0;max-width:100%;padding-inline:3px}
  .analytics-traffic-trend-heading .analytics-inline-range{width:100%;order:3}
 }
+
+/* Chart-local controls apply the same workspace range as the main filter. */
+.analytics-metric-context{display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 6px;margin-block-start:5px;color:#646775;font-size:12px;line-height:1.4}
+.analytics-metric-context strong{color:#353641;font-weight:600;font-variant-numeric:tabular-nums}
+.analytics-indicator-band .analytics-metric-context{padding-inline-end:22px}
+@container analytics-content (max-width:600px){
+ .analytics-indicator-band .analytics-metric-context{padding-inline-end:23px;font-size:11px;gap:0 4px}
+}
+[data-chart-date-picker] .analytics-date-filter>summary{border:0;background:var(--surface-inset,#f5f5f7);font-size:12px;scroll-margin-block-start:72px}
+[data-chart-date-picker] .analytics-range-popover{inset-inline:auto 0}
+.analytics-main-chart-panel>.analytics-panel-header:has([data-chart-date-picker]){border:0;gap:8px 16px}
+.analytics-shop-chart-actions:has([data-chart-date-picker]),.analytics-panel-actions:has([data-chart-date-picker]){flex-wrap:wrap}
+@media(max-width:767px){
+ .analytics-panel-header:has([data-chart-date-picker]),.analytics-map-board-heading:has([data-chart-date-picker]){flex-wrap:wrap}
+ .analytics-shop-toolbar:has([data-chart-date-picker]){grid-template-columns:minmax(0,1fr)}
+ :is(.analytics-shop-chart-actions,.analytics-panel-actions,.analytics-map-actions):has([data-chart-date-picker]){width:100%;display:flex;flex-wrap:wrap;justify-content:flex-start;min-width:0}
+ [data-chart-date-picker]{width:100%}
+ [data-chart-date-picker] .analytics-date-filter>summary{min-height:44px}
+ [data-chart-date-picker] .analytics-date-filter>summary .analytics-shop-dates{display:flex;flex-wrap:wrap;gap:0 .25em;line-height:1.4}
+ [data-chart-date-picker] .analytics-range-popover{width:100%;position:static}
+}
 @media(forced-colors:active){
  .analytics-calendar-day[aria-pressed=true],.analytics-range-body .button[aria-pressed=true]{outline:1px solid Highlight;outline-offset:-1px}
  .analytics-calendar-day[data-endpoint=true]{background:Highlight;color:HighlightText;forced-color-adjust:none}

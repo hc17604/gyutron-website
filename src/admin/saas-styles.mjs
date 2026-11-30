@@ -1851,12 +1851,14 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 }
 @media(forced-colors:active){.kanban .kanban-heading h2::before{background:CanvasText}}
 /* Saved report charts and operating trends share geometry across screen and paper. */
-.wb-observed-trend{--trend-tone:#744bd4;min-width:0;margin-block:14px 18px}
-.wb-observed-trend[data-metric=inquiries]{--trend-tone:#0b8a82}
-.wb-observed-trend[data-metric=revenue]{--trend-tone:#256bc1}
-.wb-observed-trend .wb-chart-legend{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px 16px;padding:2px 0 12px}
+.wb-observed-trend{--trend-tone:#1686e8;min-width:0;margin-block:14px 18px}
+.wb-observed-trend :is([data-trend-lane=inquiries],[data-trend-key=inquiries]){--trend-tone:#22ab60}
+.wb-observed-trend .wb-chart-legend{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px 16px;padding:4px 0}
 .wb-observed-trend .wb-series-label{display:flex;align-items:center;gap:8px;color:#2c2932}
-.wb-observed-trend .wb-chart-key::before{background:var(--trend-tone);width:17px;height:3px}
+.wb-observed-trend .wb-chart-key::before{background:var(--trend-tone);width:9px;height:9px;clip-path:circle(50%)}
+.wb-observed-trend button.wb-series-label{font:inherit;font-size:12px;cursor:pointer;border:0;background:transparent;padding:7px 6px}
+.wb-observed-trend button.wb-series-label:hover{background:#f5f5f7}
+.wb-series-label[aria-pressed=false]{opacity:.55}.wb-series-label:focus-visible{outline:2px solid var(--workspace-action)}
 .wb-point-readout{color:#56515f;font:500 12px/1.5 var(--font-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .wb-observed-trend .wb-chart-scroll{overflow:visible;min-width:0}
 .wb-trend-layout{display:grid;align-items:stretch;grid-template-columns:fit-content(25%) minmax(0,1fr);gap:6px 8px}
@@ -1883,8 +1885,8 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 .wb-snapshot-head{font-size:11px;color:#625f67;text-align:right}
 .wb-snapshot-head>span:first-child{grid-column:span 2}
 .wb-snapshot-head>span:not(:first-child)::before{content:"";display:inline-block;width:8px;height:3px;vertical-align:middle;margin-inline-end:4px;background:currentColor}
-.wb-snapshot-current{fill:#7451c7;color:#613bb0}
-.wb-snapshot-previous{fill:#8aaabd;color:#536f80}
+.wb-snapshot-current{fill:#1686e8;color:#21659f}
+.wb-snapshot-previous{fill:#22ab60;color:#227247}
 .wb-snapshot-row{padding-block:6px;font-size:13px;line-height:18px}
 .wb-snapshot-row>strong{font-weight:500}
 .wb-snapshot-row>span{text-align:right;font-weight:550;font-variant-numeric:tabular-nums}
@@ -1906,6 +1908,7 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 .record-distribution-segment{transition:opacity .14s ease-out}
 .record-distribution:has(.record-distribution-legend a:is(:hover,:focus-visible)) .record-distribution-segment{opacity:.32}
 .record-distribution-legend a:focus-visible{outline:2px solid var(--workspace-action);outline-offset:1px}
+.record-distribution-legend a::before{clip-path:circle(50%)}
 .record-distribution:has(.record-distribution-legend [data-distribution-color="0"]:is(:hover,:focus-visible)) .record-distribution-segment[data-distribution-color="0"]{opacity:1}
 .record-distribution:has(.record-distribution-legend [data-distribution-color="1"]:is(:hover,:focus-visible)) .record-distribution-segment[data-distribution-color="1"]{opacity:1}
 .record-distribution:has(.record-distribution-legend [data-distribution-color="2"]:is(:hover,:focus-visible)) .record-distribution-segment[data-distribution-color="2"]{opacity:1}
@@ -1929,4 +1932,6 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
  .wb-trend-interaction:focus-visible{outline:none}
  .workspace-body .wb-observed-trend .wb-trend{min-width:0;height:135px}
 }
+.workspace-release-note:not([hidden]){position:fixed;z-index:100;inset:auto 12px 12px auto;box-sizing:border-box;max-width:calc(100% - 24px);display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;background:#fff;padding:10px 14px;box-shadow:0 2px 16px #25223826;border-inline-start:3px solid var(--button-purple-deep);font-size:13px}
+.workspace-release-note a{color:var(--button-purple-deep);font-weight:600}.workspace-release-note button{padding:4px 8px;background:transparent;border:0;font:inherit;font-size:18px;cursor:pointer}
 `;

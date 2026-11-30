@@ -150,7 +150,7 @@ await test('line interpolation preserves actual coordinates, missing buckets and
  const chart=(await charts.mount(node,spec)).chart,option=chart.option,[self,mean,leader,previous]=option.series;
  assert.deepEqual(self.data.map(d=>d.value),[8,2,null,0,null,4,9]);assert.equal(self.smoothMonotone,'x');assert.ok(self.smooth>0&&self.smooth<=.5);assert.equal(self.connectNulls,false);
  assert.equal(self.showSymbol,true);assert.equal(self.data[3].itemStyle?.opacity??1,1);assert.equal(self.data[0].itemStyle.opacity,0);assert.equal(self.data[0].emphasis.itemStyle.opacity,1);
- assert.equal(mean.showSymbol,false);assert.deepEqual(mean.lineStyle.type,[9,3]);assert.deepEqual(leader.lineStyle.type,[12,3,2,3]);assert.deepEqual(previous.lineStyle.type,[3,4]);assert.equal(new Set(option.series.map(series=>series.itemStyle.color)).size,4);
+ assert.equal(mean.showSymbol,false);assert.equal(mean.lineStyle.type,'solid');assert.equal(leader.lineStyle.type,'solid');assert.deepEqual(previous.lineStyle.type,[3,4]);assert.equal(new Set(option.series.map(series=>series.itemStyle.color)).size,4);
  const tooltip=()=>option.tooltip.formatter([{seriesIndex:1,dataIndex:2}]);assert.match(tooltip(),/Observed  Not available/);assert.match(tooltip(),/Mean  3/);
  const tied=option.tooltip.formatter([{seriesIndex:0,dataIndex:1}]);assert.match(tied,/Observed  2/);assert.match(tied,/Mean  2/);assert.match(tied,/Previous  2/);
  control(node,'legend').click();assert.doesNotMatch(tooltip(),/Observed/);
@@ -199,6 +199,40 @@ await test('all four recent ranges end today in the workspace timezone and keep 
   assert.equal(q.get('chart_view'),'table');assert.equal(q.get('currency'),'USD');
  }
  h.controller.destroy();
+});
+await test('workspace overview trend and dated table expose their own shared calendar',async()=>{
+ for(const lang of ['en','zh']){
+  const h=controllerHarness({lang,answer:viewPacket('map')});
+  h.state.tab='overview';h.page.innerHTML='<div class="overview-adviser"></div>';
+  const host=h.find('.overview-adviser');
+  for(const [mode,region] of [['board','.analytics-map-trend'],['table','.analytics-map-board-heading']]){
+   const scope=new URLSearchParams('view=map&currency=USD&source_id=source-a&mode='+mode);
+   await h.controller.loadPage(scope,undefined,host);
+   const form=host.querySelector(region)?.querySelector('[data-chart-date-picker]');
+   assert.ok(form,'Calendar must be present in the visible '+region+' of the embedded homepage');
+   await fire(form.querySelector('[data-period="360d"]'));
+   const nav=h.navigations.at(-1);assert.equal(nav.params.get('view'),'map');
+   assert.equal(nav.params.get('source_id'),'source-a');assert.equal(nav.params.get('currency'),'USD');
+   assert.equal((Date.parse(nav.params.get('to'))-Date.parse(nav.params.get('from')))/86400000+1,360);
+  }
+  h.controller.destroy();
+ }
+});
+await test('indicator context uses exact scoped order and enquiry counts and omits invalid shares',async()=>{
+ const answer=viewPacket('overview');
+ const values={orders:'150',paid_orders:'142',inquiries:'72',open_inquiries:'30',overdue_inquiries:'14'};
+ answer.metrics=Object.entries(values).map(([key,value_exact])=>({key,value_exact,unit:'count',status:'available',label:{en:key,zh:key}}));
+ const h=controllerHarness({answer});await h.load('view=overview');
+ const context=(h,key)=>h.find('[data-metric-key="'+key+'"]').querySelector('.analytics-metric-context');
+ for(const [key,expected] of Object.entries({orders:'8',paid_orders:'94.7%',inquiries:'42',open_inquiries:'41.7%',overdue_inquiries:'46.7%'})){
+  assert.equal(context(h,key).querySelector('strong').textContent,expected);
+ }
+ h.controller.destroy();
+ for(const [orders,paid] of [['0','0'],['3','4'],[null,'1']]){
+  answer.metrics[0].value_exact=orders;answer.metrics[1].value_exact=paid;
+  const h=controllerHarness({lang:'zh',answer});await h.load('view=overview');
+  assert.equal(context(h,'paid_orders'),null);h.controller.destroy();
+ }
 });
 await test('calendar picks a single business day, supports a cross-month interval and rejects inverted typed dates',async()=>{
  const h=controllerHarness();

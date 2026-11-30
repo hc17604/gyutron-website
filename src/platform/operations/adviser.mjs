@@ -50,7 +50,7 @@ export async function readAdviser(db,query={},principal,{timeZone='Asia/Singapor
  definitions.push({key:'comparison_charts',en:'Previous-period comparisons are KPI comparisons only; trend charts retain the selected business dates. Imported peer curves are shown only for matching source, currency, dimensions and reported dates, with exact comparable buckets and null gaps.',zh:'上一周期仅用于指标对比，趋势图保留当前业务日期。导入同行曲线需来源、币种、维度及已报告日期相同，仅显示口径相同的区间，缺口保留为空。'});
  if(['guide','dictionary'].includes(view))return{view,filters:scopePacket(f),coverage:{domains:{},missing:[]},metrics:[],charts:[],table:table(['key','unit','aggregation','formula'],ALL_METRICS),definitions,catalog:adviserCatalog(),capabilities:{peer_comparison:{enabled:false,series:[],reason:'Select a measured view and a source.'},export:true,publishing:false}};
  const commerceApplicable=f.source_id!=='native-website'&&!f.keyword&&!f.channel&&!f.device&&!f.industry&&!f.locale&&!f.event_type&&(!f.status||['pending','paid','fulfilled','cancelled','refunded','partially_refunded'].includes(f.status)),nativeApplicable=(!f.source_id||f.source_id==='native-website')&&!f.keyword&&!f.device&&!f.fulfillment_status&&!f.event_type&&!f.profile_email&&(!f.status||['new','reviewing','waiting_for_info','quoted','won','lost','replied','closed','approved','rejected','fulfilled','spam'].includes(f.status)),eventsApplicable=(!f.source_id||f.source_id==='native-website')&&!f.country&&!f.keyword&&!f.channel&&!f.device&&!f.industry&&!f.status&&!f.fulfillment_status;
- const wants=new Set(f.metrics),needCommerce=['overview','map','shop','trade','delivery','market','products','profiles','ai'].includes(view),needNative=['overview','map','visitors','market','products','traffic','profiles'].includes(view),needEvents=['overview','map','shop','products','ai'].includes(view);
+ const wants=new Set(f.metrics),needCommerce=['overview','map','shop','trade','delivery','market','products','profiles','ai'].includes(view),needNative=['overview','map','shop','visitors','market','products','traffic','profiles'].includes(view),needEvents=['overview','map','shop','products','ai'].includes(view);
  const previous={...f,from:shiftDay(f.from,-f.days),to:shiftDay(f.from,-1),start:localMidnight(shiftDay(f.from,-f.days),timeZone),end:f.start},queries=[],keys={};
  const add=(key,sql,args=[])=>{keys[key]=queries.length;queries.push(db.prepare(sql).bind(...args));};
  const c=orderWhere(f),n=inquiryWhere(f),e=eventWhere(f),p=paymentWhere(f);
@@ -61,8 +61,9 @@ export async function readAdviser(db,query={},principal,{timeZone='Asia/Singapor
   add('statuses',`SELECT status,fulfillment_status,COUNT(*) count FROM ops_commerce_orders o WHERE ${c.sql} GROUP BY status,fulfillment_status`,c.args);
   add('countries',`SELECT COALESCE(NULLIF(country,''),'Unknown') country,COALESCE(country,'') country_key,COUNT(*) count FROM ops_commerce_orders o WHERE ${c.sql} GROUP BY COALESCE(country,'') ORDER BY count DESC,country LIMIT 100`,c.args);
   add('products',`SELECT i.sku product,MIN(i.title) title,CAST(SUM(i.quantity) AS TEXT) quantity_exact,COUNT(*) line_count FROM ops_commerce_order_items i JOIN ops_commerce_orders o ON o.source_id=i.source_id AND o.external_id=i.order_external_id WHERE ${c.sql}${f.product?' AND i.sku=?':''} GROUP BY i.sku ORDER BY SUM(i.quantity) DESC,i.sku LIMIT 100`,[...c.args,...(f.product?[f.product]:[])]);
-  add('orderSeries',`SELECT json_extract(b.value,'$[0]') date,o.currency,COUNT(*) orders,CAST(SUM(CASE WHEN status IN ${PAID} THEN total_minor/1000000 ELSE 0 END) AS TEXT) blocks,CAST(SUM(CASE WHEN status IN ${PAID} THEN total_minor%1000000 ELSE 0 END) AS TEXT) remainder FROM json_each(?) b JOIN ops_commerce_orders o ON o.source_created_at>=json_extract(b.value,'$[1]') AND o.source_created_at<json_extract(b.value,'$[2]') WHERE ${c.sql} GROUP BY date,o.currency`,[JSON.stringify(bounds),...c.args]);
+  add('orderSeries',`SELECT json_extract(b.value,'$[0]') date,o.currency,COUNT(*) orders,SUM(status IN ${PAID}) paid_orders,SUM(fulfillment_status='fulfilled') fulfilled_orders,SUM(status IN ${PAID} AND fulfillment_status!='fulfilled') fulfillment_open,CAST(SUM(CASE WHEN status IN ${PAID} THEN total_minor/1000000 ELSE 0 END) AS TEXT) blocks,CAST(SUM(CASE WHEN status IN ${PAID} THEN total_minor%1000000 ELSE 0 END) AS TEXT) remainder FROM json_each(?) b JOIN ops_commerce_orders o ON o.source_created_at>=json_extract(b.value,'$[1]') AND o.source_created_at<json_extract(b.value,'$[2]') WHERE ${c.sql} GROUP BY date,o.currency`,[JSON.stringify(bounds),...c.args]);
   if(view==='trade'||view==='overview'||view==='map'){
+   if(f.metrics.some(key=>['payments','payment_net','paid_order_value'].includes(key)))add('paymentSeries',`SELECT json_extract(b.value,'$[0]') date,p.currency,COUNT(*) payments,CAST(SUM(CASE p.status WHEN 'paid' THEN amount_minor/1000000 WHEN 'refunded' THEN -(amount_minor/1000000) ELSE 0 END) AS TEXT) blocks,CAST(SUM(CASE p.status WHEN 'paid' THEN amount_minor%1000000 WHEN 'refunded' THEN -(amount_minor%1000000) ELSE 0 END) AS TEXT) remainder FROM json_each(?) b JOIN ops_commerce_payments p ON p.source_created_at>=json_extract(b.value,'$[1]') AND p.source_created_at<json_extract(b.value,'$[2]') WHERE ${p.sql} GROUP BY date,p.currency`,[JSON.stringify(bounds),...p.args]);
    add('paymentCount',`SELECT COUNT(*) payments FROM ops_commerce_payments p WHERE ${p.sql}`,p.args);
    add('paymentMoney',`SELECT currency,CAST(SUM(CASE WHEN status='paid' THEN amount_minor/1000000 ELSE 0 END) AS TEXT) paid_blocks,CAST(SUM(CASE WHEN status='paid' THEN amount_minor%1000000 ELSE 0 END) AS TEXT) paid_remainder,CAST(SUM(CASE WHEN status='refunded' THEN amount_minor/1000000 ELSE 0 END) AS TEXT) refund_blocks,CAST(SUM(CASE WHEN status='refunded' THEN amount_minor%1000000 ELSE 0 END) AS TEXT) refund_remainder FROM ops_commerce_payments p WHERE ${p.sql} GROUP BY currency`,p.args);
   }
@@ -74,16 +75,20 @@ export async function readAdviser(db,query={},principal,{timeZone='Asia/Singapor
   }
  }
  if(needNative&&nativeApplicable){
-  add('native',`SELECT COUNT(*) inquiries,COALESCE(SUM(status IN ('new','reviewing','waiting_for_info')),0) open_inquiries,COALESCE(SUM(status IN ('new','reviewing','waiting_for_info') AND created_at<?),0) overdue_inquiries,COUNT(DISTINCT CASE WHEN trim(email)!='' THEN lower(trim(email)) END) contact_addresses FROM(${NATIVE}) n WHERE ${n.sql}`,[new Date(Date.now()-86400000).toISOString(),...n.args]);
+  const overdueCutoff=new Date(Date.now()-86400000).toISOString();
+  add('native',`SELECT COUNT(*) inquiries,COALESCE(SUM(status IN ('new','reviewing','waiting_for_info')),0) open_inquiries,COALESCE(SUM(status IN ('new','reviewing','waiting_for_info') AND created_at<?),0) overdue_inquiries,COUNT(DISTINCT CASE WHEN trim(email)!='' THEN lower(trim(email)) END) contact_addresses FROM(${NATIVE}) n WHERE ${n.sql}`,[overdueCutoff,...n.args]);
   add('nativeCountries',`SELECT COALESCE(NULLIF(country,''),'Unknown') country,COALESCE(country,'') country_key,COUNT(*) count FROM(${NATIVE}) n WHERE ${n.sql} GROUP BY COALESCE(country,'') ORDER BY count DESC,country LIMIT 100`,n.args);
   add('nativeProducts',`SELECT COALESCE(NULLIF(product,''),'Unspecified') product,COUNT(*) count FROM(${NATIVE}) n WHERE ${n.sql} GROUP BY product ORDER BY count DESC,product LIMIT 100`,n.args);
-  add('nativeSeries',`SELECT json_extract(b.value,'$[0]') date,COUNT(*) inquiries FROM json_each(?) b JOIN(${NATIVE}) n ON n.created_at>=json_extract(b.value,'$[1]') AND n.created_at<json_extract(b.value,'$[2]') WHERE ${n.sql} GROUP BY date`,[JSON.stringify(bounds),...n.args]);
+  add('nativeSeries',`SELECT json_extract(b.value,'$[0]') date,COUNT(*) inquiries,SUM(status IN ('new','reviewing','waiting_for_info')) open_inquiries,SUM(status IN ('new','reviewing','waiting_for_info') AND n.created_at<?) overdue_inquiries FROM json_each(?) b JOIN(${NATIVE}) n ON n.created_at>=json_extract(b.value,'$[1]') AND n.created_at<json_extract(b.value,'$[2]') WHERE ${n.sql} GROUP BY date`,[overdueCutoff,JSON.stringify(bounds),...n.args]);
   if(view==='traffic')add('attribution',`SELECT COALESCE(NULLIF(utm_source,''),'Unspecified') channel,utm_medium,utm_campaign,source_page,locale,COUNT(*) count FROM(${NATIVE}) n WHERE ${n.sql} GROUP BY utm_source,utm_medium,utm_campaign,source_page,locale ORDER BY count DESC LIMIT 100`,n.args);
  }
  if(needEvents&&eventsApplicable){add('eventTotals',`SELECT event_type,COUNT(*) count FROM events e WHERE ${e.sql} GROUP BY event_type`,e.args);add('events',`SELECT entity_id product,event_type,COUNT(*) count FROM events e WHERE ${e.sql} GROUP BY entity_id,event_type ORDER BY count DESC,entity_id LIMIT 300`,e.args);add('eventSeries',`SELECT json_extract(b.value,'$[0]') date,event_type,COUNT(*) count FROM json_each(?) b JOIN events e ON e.created_at>=json_extract(b.value,'$[1]') AND e.created_at<json_extract(b.value,'$[2]') WHERE ${e.sql} GROUP BY date,event_type`,[JSON.stringify(bounds),...e.args]);}
  if(view==='ai')add('recommendations',`WITH units AS(SELECT i.sku product,MIN(i.title) title,SUM(i.quantity) units FROM ops_commerce_order_items i JOIN ops_commerce_orders o ON o.source_id=i.source_id AND o.external_id=i.order_external_id WHERE ${commerceApplicable?c.sql:'0'}${commerceApplicable&&f.product?' AND i.sku=?':''} GROUP BY i.sku),signals AS(SELECT entity_id product,SUM(event_type='product.viewed') views,SUM(event_type='cart.added') carts,SUM(event_type='quote.requested') quotes FROM events e WHERE ${eventsApplicable?e.sql:'0'} GROUP BY entity_id),products AS(SELECT product FROM units UNION SELECT product FROM signals) SELECT p.product,u.title,CAST(COALESCE(u.units,0) AS TEXT) units,CAST(COALESCE(s.views,0) AS TEXT) views,CAST(COALESCE(s.carts,0) AS TEXT) carts,CAST(COALESCE(s.quotes,0) AS TEXT) quotes,CAST(COALESCE(s.views,0)+3*COALESCE(s.carts,0)+5*COALESCE(s.quotes,0)+COALESCE(u.units,0) AS TEXT) score_exact FROM products p LEFT JOIN units u ON u.product=p.product LEFT JOIN signals s ON s.product=p.product WHERE p.product IS NOT NULL AND p.product!='' ORDER BY (COALESCE(s.views,0)+3*COALESCE(s.carts,0)+5*COALESCE(s.quotes,0)+COALESCE(u.units,0)) DESC,p.product LIMIT 50`,[...(commerceApplicable?c.args:[]),...(commerceApplicable&&f.product?[f.product]:[]),...(eventsApplicable?e.args:[])]);
  if(view==='team'&&team.applicable){
   const owned=team.owner?' AND owner_id=?':'',args=[f.start,f.end,...(team.owner?[team.owner]:[])];
+  const bucketArgs=[JSON.stringify(bounds),...(team.owner?[team.owner]:[])];
+  add('taskSeries',`SELECT json_extract(b.value,'$[0]') date,SUM(t.status!='done') tasks_open,SUM(t.status='done') tasks_done FROM json_each(?) b JOIN crm_tasks t ON t.created_at>=json_extract(b.value,'$[1]') AND t.created_at<json_extract(b.value,'$[2]') WHERE t.archived_at IS NULL${owned} GROUP BY date`,bucketArgs);
+  add('activitySeries',`SELECT json_extract(b.value,'$[0]') date,COUNT(*) activities FROM json_each(?) b JOIN crm_activities a ON a.occurred_at>=json_extract(b.value,'$[1]') AND a.occurred_at<json_extract(b.value,'$[2]') ${team.owner?'WHERE a.actor_id=?':''} GROUP BY date`,bucketArgs);
   add('tasks',`SELECT COALESCE(SUM(status!='done'),0) tasks_open,COALESCE(SUM(status='done'),0) tasks_done FROM crm_tasks WHERE created_at>=? AND created_at<? AND archived_at IS NULL${owned}`,args);
   add('activities',`SELECT actor_id,actor_name,COUNT(*) count FROM crm_activities WHERE occurred_at>=? AND occurred_at<?${team.owner?' AND actor_id=?':''} GROUP BY actor_id,actor_name ORDER BY count DESC LIMIT 100`,[f.start,f.end,...(team.owner?[team.owner]:[])]);
   if(team.manage)add('team',`SELECT COUNT(*)+${!team.owner||team.owner==='owner'?1:0} team_active FROM admin_users WHERE active=1${team.owner?' AND id=?':''}`,team.owner?[team.owner]:[]);
@@ -120,8 +125,48 @@ export async function readAdviser(db,query={},principal,{timeZone='Asia/Singapor
   else values=[unavailable(key,'not_collected','No measured data supports this indicator.','not_collected')];metrics.push(...values);
  }
  const charts=[],point=(x,value,metric,extra={})=>({x,value_exact:String(value),drill:drillPacket(f,metric,extra)});
- if(needCommerce&&commerceApplicable&&view!=='profiles'){charts.push(chart('orders-over-time','Orders over time','line','count',bounds.map(([date,,,end])=>point(date,get('orderSeries').filter(r=>r.date===date).reduce((sum,r)=>sum+BigInt(r.orders),0n),'orders',{bucket_from:date,bucket_to:end})),{zh:'订单趋势'}));for(const currency of [...new Set(get('orderSeries').map(row=>row.currency))])charts.push(chart('order-value-'+currency,'Paid order value · '+currency,'line','minor',bounds.map(([date,,,end])=>point(date,total(get('orderSeries').find(row=>row.date===date&&row.currency===currency)),'paid_order_value',{currency,bucket_from:date,bucket_to:end})),{currency,zh:'已付订单金额 · '+currency}));}
- if(needNative&&nativeApplicable&&view!=='profiles')charts.push(chart('enquiries-over-time','Enquiries over time','line','count',bounds.map(([date,,,end])=>point(date,get('nativeSeries').find(row=>row.date===date)?.inquiries||0,'inquiries',{bucket_from:date,bucket_to:end})),{zh:'询盘趋势'}));
+ function countTrends(rows,entries){
+  const counts=new Map();
+  for(const row of rows){
+   if(!counts.has(row.date))counts.set(row.date,new Map());
+   const bucket=counts.get(row.date);
+   for(const [key] of entries)bucket.set(key,(bucket.get(key)||0n)+BigInt(row[key]||0));
+  }
+  for(const [key,id] of entries){
+   const label=getSpec(key).label;
+   charts.push(chart(id,label.en,'line','count',bounds.map(([date,,,end])=>point(date,counts.get(date)?.get(key)||0n,key,{bucket_from:date,bucket_to:end})),{zh:label.zh}));
+  }
+ }
+ if(needCommerce&&commerceApplicable&&view!=='profiles'){
+  const entries=[['orders','orders-over-time'],['paid_orders','paid-orders-over-time']];
+  if(view==='delivery')entries.unshift(['fulfilled_orders','fulfilled-orders-over-time'],['fulfillment_open','open-fulfilment-over-time']);
+  countTrends(get('orderSeries'),entries);
+  for(const currency of new Set(get('orderSeries').map(row=>row.currency))){
+   const daily=new Map(get('orderSeries').filter(row=>row.currency===currency).map(row=>[row.date,row]));
+   charts.push(chart('order-value-'+currency,'Paid order value · '+currency,'line','minor',bounds.map(([date,,,end])=>point(date,total(daily.get(date)),'paid_order_value',{currency,bucket_from:date,bucket_to:end})),{currency,zh:'已付订单金额 · '+currency}));
+   if(wants.has('aov')){
+    const label=getSpec('aov').label;
+    const points=bounds.map(([date,,,end])=>{
+     const row=daily.get(date),paid=BigInt(row?.paid_orders||0);
+     return paid?point(date,(total(row)+paid/2n)/paid,'aov',{currency,bucket_from:date,bucket_to:end}):{x:date,value_exact:null};
+    });
+    if(points.some(p=>p.value_exact!==null))charts.push(chart('aov-'+currency,label.en+' · '+currency,'line','minor',points,{currency,zh:label.zh+' · '+currency}));
+   }
+  }
+  if(Object.hasOwn(keys,'paymentSeries')){
+   countTrends(get('paymentSeries'),[['payments','payments-over-time']]);
+   for(const currency of new Set(get('paymentSeries').map(row=>row.currency))){
+    const daily=new Map(get('paymentSeries').filter(row=>row.currency===currency).map(row=>[row.date,row]));
+    const label=getSpec('payment_net').label;
+    charts.push(chart('payment-net-'+currency,label.en+' · '+currency,'line','minor',bounds.map(([date,,,end])=>point(date,total(daily.get(date)),'payment_net',{currency,bucket_from:date,bucket_to:end})),{currency,zh:label.zh+' · '+currency}));
+   }
+  }
+ }
+ if(needNative&&nativeApplicable&&view!=='profiles')countTrends(get('nativeSeries'),[['inquiries','enquiries-over-time'],['open_inquiries','open-enquiries-over-time'],['overdue_inquiries','overdue-enquiries-over-time']]);
+ if(view==='team'&&team.applicable){
+  countTrends(get('taskSeries'),[['tasks_open','open-tasks-over-time'],['tasks_done','completed-tasks-over-time']]);
+  countTrends(get('activitySeries'),[['activities','activities-over-time']]);
+ }
  if(needEvents&&eventsApplicable)for(const[key,type]of Object.entries(EVENT_KEYS))charts.push(chart(key+'-trend',getSpec(key).label.en,'line','count',bounds.map(([date,,,end])=>point(date,get('eventSeries').find(row=>row.date===date&&row.event_type===type)?.count||0,key,{bucket_from:date,bucket_to:end})),{zh:getSpec(key).label.zh}));
  if(['market','overview'].includes(view)){if(commerceApplicable)charts.push(chart('order-markets','Order markets','bar','count',get('countries').map(row=>point(row.country,row.count,'orders',{country:row.country_key||'__missing__'})),{zh:'订单市场'}));if(nativeApplicable)charts.push(chart('enquiry-markets','Enquiry markets','bar','count',get('nativeCountries').map(row=>point(row.country,row.count,'inquiries',{country:row.country_key||'__missing__'})),{zh:'询盘市场'}));}
  if(view==='trade'||view==='delivery')charts.push(chart('order-status','Current order states','donut','count',get('statuses').map(row=>({...point(row.status+' / '+row.fulfillment_status,row.count,'orders',{status:row.status,fulfillment_status:row.fulfillment_status}),status:row.status,fulfillment_status:row.fulfillment_status})),{zh:'当前订单状态'}));

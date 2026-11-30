@@ -1,7 +1,7 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
 > Consolidated handoff for the agent/engineer taking over. `AGENTS.md` is now the concise active rule set;
-> this file owns current state and decision history. Last updated 2026-11-29. Obtain the current live
+> this file owns current state and decision history. Last updated 2026-11-30. Obtain the current live
 > HEAD with `git fetch origin` and `git rev-parse origin/main`.
 > Talk to the user in **Chinese**; keep code / i18n keys / brand names verbatim.
 > 🏗️ **2026-06-06:** an **additive engineering foundation** was added — repo-root **`docs/`** + `astro/src/{config,types,data}` + `astro/src/lib/{api,forms,crm,cms,agent,logger}` (mock/placeholder) + `astro/.env.example`. See **§5b** and `docs/`.
@@ -15,6 +15,19 @@
 ---
 
 ## Fast takeover snapshot
+
+- **Merchant workspace chart comparison, 2026.11.30.1 (November 30).** The default Overview,
+  its embedded Data Adviser, dedicated analytics routes, channel trends and saved report
+  snapshots were checked individually. The open production tab still held an older renderer
+  with zoom controls, although a fresh session at the identical address loaded the date picker.
+  The date action now sits beside the trend title as well as in the page filters. New sessions
+  check the public asset build header when active and can open an updated tab without losing
+  in-progress work. Test mode continues to operate on local fictional business records.
+  The main analytics plot, legend, point inspector and history share aligned observed series
+  with named business metrics. Currency, date grain, null gaps, drill-through and imported
+  peer comparisons are preserved. Saved reports compare daily counts already frozen into
+  each report. Evidence for both languages, narrow viewports and production verification
+  is under `outputs/gyutron-home-range-20261130` and `outputs/gyutron-home-date-20261130`.
 
 - **Merchant workspace date controls 2026.11.29.11, November 29.** Analytics charts,
   tabular history and exported results use the applied business dates. Presets cover

@@ -1,5 +1,6 @@
 import { ADMIN_ICON_HTML } from './icons.mjs';
 import { WORKSPACE_NAVIGATION_MENUS } from './navigation-menus.mjs';
+import { WORKSPACE_RELEASE_NOTICE } from './release-notice.mjs';
 /** Navigation chrome and read-only presentation; mutations stay in their controllers. */
 export const LAYOUT_CLIENT='const WORKSPACE_LAYOUT_ICONS='+JSON.stringify(Object.fromEntries(['overview','analytics','catalog','customers','pipeline','quotes','tasks','inbox','activity','sources','reports','automations','rules','agent','memory','models','users','security','backup','license','health','audit','settings'].map(name=>[name,ADMIN_ICON_HTML[name==='catalog'?'archive':name]])))+';\nconst WORKSPACE_NAVIGATION_MENUS='+JSON.stringify(WORKSPACE_NAVIGATION_MENUS)+';\n'+String.raw`
 (()=>{
@@ -164,4 +165,4 @@ export const LAYOUT_CLIENT='const WORKSPACE_LAYOUT_ICONS='+JSON.stringify(Object
  if(recordDialog)new MutationObserver(decorateRecordTabs).observe(recordDialog,{childList:true,subtree:true});
  document.getElementById('workspace-language')?.addEventListener('change',()=>{syncNavigation();decorateRecordTabs();});
 })();
-`;
+`+WORKSPACE_RELEASE_NOTICE;

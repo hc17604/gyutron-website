@@ -70,6 +70,13 @@ try{
  await test('money trend without a selected currency does not combine currency values',async()=>{
   const h=harness({currency:''});await h.controller.loadPage(h.state.params);assert.ok(h.page.innerHTML.includes('Choose a currency'));assert.ok(!h.page.innerHTML.includes('class="wb-trend"'));
  });
+ await test('record count trends compare orders and inquiries on one scale and preserve observed gaps',async()=>{
+  const h=harness({metric:'orders',series:[{date:'2026-11-01',orders:'0',inquiries:'3'},{date:'2026-11-02',orders:'4'},{date:'2026-11-03',orders:'7',inquiries:'2'}]});
+  await h.controller.loadPage(h.state.params);
+  for(const key of ['orders','inquiries'])assert.ok(h.page.innerHTML.includes('data-trend-lane="'+key+'"'));
+  assert.match(h.page.innerHTML,/2026-11-02 · Orders 4 · Inquiries —/i);
+  assert.doesNotMatch(h.page.innerHTML,/data-trend-lane="revenue"/);
+ });
  for(const lang of ['en','zh'])await test(lang+' multi-currency KPI shows a count with exact amounts in a closed breakdown',async()=>{
   const rows=['USD','EUR','JPY','SGD','GBP','CNY'].map((currency,index)=>({currency,amount_minor_exact:(BigInt(huge)+BigInt(index)).toString()}));
   const h=harness({lang,currency:'',revenueRows:rows});await h.controller.loadPage(h.state.params);const html=h.page.innerHTML,first=html.slice(html.indexOf('class="wb-kpis"'));
@@ -84,7 +91,7 @@ try{
   assert.equal(first.match(/<strong>([^<]*)<\/strong>/)?.[1],'EUR '+huge);assert.ok(!first.includes('currency-breakdown'));assert.ok(!first.includes('USD 12345'));
  });
  await test('single zero observation has valid coordinates and truthful zero labels',async()=>{
-  const h=harness({metric:'orders',series:[{date:'2026-11-01',orders:0,inquiries:0,revenue_by_currency:[]}]});await h.controller.loadPage(h.state.params);assert.ok(!/NaN|Infinity/.test(h.page.innerHTML));assert.match(h.page.innerHTML,/<title>2026-11-01 · 0<\/title>/);
+  const h=harness({metric:'orders',series:[{date:'2026-11-01',orders:0,inquiries:0,revenue_by_currency:[]}]});await h.controller.loadPage(h.state.params);assert.ok(!/NaN|Infinity/.test(h.page.innerHTML));assert.match(h.page.innerHTML,/<title>2026-11-01 · Orders 0 · Inquiries 0<\/title>/);
  });
  await test('quotation list prioritises its human title while retaining identifiers and handlers',async()=>{
   const h=harness({quotes:[{public_id:'QT-SYNTHETIC',quote_number:'QT-TEST-R01',title:'<Inspection pilot>',recipient_company:'Synthetic customer',revision:1,status:'draft',currency:'USD',total_minor:12345,created_at:'2026-11-01',updated_at:'2026-11-02'}]});await h.controller.loadPage(h.state.params);const identity=h.page.innerHTML.match(/<td class="cell-primary">([\s\S]*?)<\/td>/)?.[1];assert.ok(identity,'Quotation identity remains in its primary cell.');assert.match(identity,/data-quote-open="QT-SYNTHETIC" title="&lt;Inspection pilot&gt;">&lt;Inspection pilot&gt;<\/button>/);assert.match(identity,/<div class="cell-sub cell-mono">QT-TEST-R01/);assert.ok(identity.indexOf('data-quote-open=')<identity.indexOf('cell-sub cell-mono'),'The human title precedes its technical identifier.');assert.match(h.page.innerHTML,/data-icon="plus"/);

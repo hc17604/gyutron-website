@@ -221,6 +221,7 @@ export function createDemoWorkspace({now=()=>Date.now(),language=()=> 'en'}={}) 
   {type:'opportunities',language:'en',source_id:'DEMO-SRC-APAC',currency:'GBP',from:date(29),to:date()},
   {type:'opportunities',language:'zh',source_id:'DEMO-SRC-EMEA',currency:'SGD',from:date(29),to:date()},
   {type:'daily',language:'zh',source_id:'native-website',from:date(2),to:date(2)},
+  {type:'weekly',language:'en',from:date(7),to:date(1)},
  ];
  for(const [index,input]of reportSeeds.entries()){const report=makeReport(input,false,index),at=new Date(Number(now())-index*60000).toISOString();report.created_at=at;report.updated_at=at;db.reports.push(report);}
  for(let i=0;i<5;i++)db.backups.push({filename:'DEMO-snapshot-'+date(i)+'.json',date:ago(i),verified:false,simulated:true,formatVersion:4,totalRows:1340+i*12,sha256:'demo-'+String(i).padStart(59,'0')});

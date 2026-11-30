@@ -18,7 +18,7 @@ import {
 import { timingSafeEqual } from '../platform/security/hash.mjs';
 import { normalizeWorkspaceLanguage, workspaceEntryQuery } from '../admin/locale-policy.mjs';
 
-const BUILD = '2026.11.29.11';
+const BUILD = '2026.11.30.1';
 const LOGIN_COOKIE = 'gy_workspace_login';
 const READ = new Set(['GET', 'HEAD']);
 const SECURITY_HEADERS = {
@@ -173,7 +173,7 @@ async function route(request, env, ctx, url) {
   }
   if (path === '/admin' && READ.has(request.method)) {
     const publicPrincipal = { id: principal.id, name: principal.name, email: principal.email, role: principal.role, expiresAt: principal.expiresAt };
-    return html(renderAdminWorkspace({ principal: publicPrincipal, csrfToken: principal.csrfToken, lang: langOf(url),
+    return html(renderAdminWorkspace({ principal: publicPrincipal, csrfToken: principal.csrfToken, lang: langOf(url), release: BUILD,
       workspaceName: String(env.ADMIN_WORKSPACE_NAME || env.DATA_SOURCE_NAME || 'GYUTRON').slice(0, 200) }));
   }
   return fail(404, 'NOT_FOUND', 'This workspace route does not exist.');

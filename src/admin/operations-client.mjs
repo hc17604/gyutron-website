@@ -64,34 +64,76 @@ export function createOperationsController(deps){
  function trendChart(series,metric,currency){
   if(metric==='revenue'&&!currency)return empty(text('Choose a currency to compare paid order value','选择币种后查看已付订单金额趋势'),text('Currencies are never added together.','不同币种始终分开统计。'));
   if(!series.length)return empty();
-  const label=metric==='revenue'?text('Paid order value before refunds','已付订单金额（退款前）')+' · '+currency:metric==='inquiries'?text('Inquiries','询盘'):l('orders');
-  const values=series.map(row=>{
-   if(metric!=='revenue')return chartCount(row[metric]);
-   if(!Array.isArray(row.revenue_by_currency))return null;
-   const entry=row.revenue_by_currency.find(item=>item.currency===currency);
-   return entry?chartCount(entry.amount_minor_exact??entry.amount_minor):0n;
-  });
-  if(values.every(v=>v===null))return empty(label,text('No observations for this period.','当前期间没有观测数据。'));
-  const peak=values.reduce((max,v)=>v!==null&&v>max?v:max,0n)||1n,steps=peak<4n?peak:4n,step=(peak+steps-1n)/steps,scale=step*steps;
+  const names={orders:l('orders'),inquiries:text('Inquiries','询盘'),revenue:text('Paid order value before refunds','已付订单金额（退款前）')+' · '+currency};
+  const keys=metric==='revenue'?['revenue']:metric==='inquiries'?['inquiries','orders']:['orders','inquiries'];
   const format=v=>v===null?'—':metric==='revenue'?money(v,currency):num(v);
+  const lanes=keys.map(key=>{
+   const values=series.map(row=>{
+    if(key!=='revenue')return chartCount(row[key]);
+    if(!Array.isArray(row.revenue_by_currency))return null;
+    const entry=row.revenue_by_currency.find(item=>item.currency===currency);
+    return entry?chartCount(entry.amount_minor_exact??entry.amount_minor):0n;
+   });
+   return {key,label:names[key],values};
+  }).filter(lane=>lane.values.some(v=>v!==null));
+  if(!lanes.length)return empty(names[metric],text('No observations for this period.','当前期间没有观测数据。'));
+  const peak=lanes.reduce((highest,lane)=>lane.values.reduce((n,v)=>v!==null&&v>n?v:n,highest),1n);
+  const steps=peak<4n?peak:4n,step=(peak+steps-1n)/steps,scale=step*steps;
   const ticks=Array.from({length:Number(steps)+1},(_,i)=>scale-step*BigInt(i));
-  const points=series.map((row,i)=>({x:series.length===1?500:Math.round(i*100000/(series.length-1))/100,y:values[i]===null?null:100-Number(values[i]*10000n/scale)/100,label:row.date+' · '+format(values[i])}));
-  const runs=[];let run=[];for(const pt of points){if(pt.y===null){if(run.length)runs.push(run);run=[];}else run.push(pt);}if(run.length)runs.push(run);
-  const grid=ticks.map((v,i)=>'<path class="wb-trend-axis" vector-effect="non-scaling-stroke" d="M0 '+(100*i/Number(steps))+'H1000"/>').join('');
-  const lines=runs.map(group=>'<path class="wb-trend-line" vector-effect="non-scaling-stroke" d="'+trendPath(group)+'"/>').join('');
-  const isolated=new Set(runs.filter(r=>r.length===1).map(r=>r[0]));
-  const allPoints=points.map((pt,index)=>'<g data-observation="'+index+'" data-x="'+pt.x+'" data-y="'+(pt.y??'')+'" data-label="'+esc(pt.label)+'"><title>'+esc(pt.label)+'</title>'+(isolated.has(pt)?'<line class="wb-point-isolated" x1="'+pt.x+'" x2="'+pt.x+'" y1="'+pt.y+'" y2="'+pt.y+'" vector-effect="non-scaling-stroke"/>':'')+'</g>').join('');
-  const current=points.length-1,selected=points[current];
+  const x=i=>series.length===1?500:Math.round(i*100000/(series.length-1))/100;
+  const y=v=>v===null?null:100-Number(v*10000n/scale)/100;
+  const last=series.length-1;
+  const grid=ticks.map((_,i)=>'<path class="wb-trend-axis" vector-effect="non-scaling-stroke" d="M0 '+(100*i/Number(steps))+'H1000"/>').join('');
+  const paths=lanes.map(lane=>{
+   const runs=[];let run=[];
+   for(const [i,v] of lane.values.entries()){
+    if(v!==null)run.push({x:x(i),y:y(v)});
+    else if(run.length){runs.push(run);run=[];}
+   }
+   if(run.length)runs.push(run);
+   const paths=runs.map(points=>points.length>1?'<path class="wb-trend-line" vector-effect="non-scaling-stroke" d="'+trendPath(points)+'"/>':'<line class="wb-point-isolated" x1="'+points[0].x+'" x2="'+points[0].x+'" y1="'+points[0].y+'" y2="'+points[0].y+'" vector-effect="non-scaling-stroke"/>').join('');
+   const active=y(lane.values[last]);
+   return '<g data-trend-lane="'+lane.key+'">'+paths+'<line class="wb-active-point" x1="'+x(last)+'" x2="'+x(last)+'" y1="'+(active??0)+'" y2="'+(active??0)+'" opacity="'+(active===null?0:1)+'" vector-effect="non-scaling-stroke"/></g>';
+  }).join('');
+  const valuesAt=i=>lanes.map(lane=>format(lane.values[i]));
+  const describe=(i,values)=>[series[i].date,...values.map((v,n)=>lanes.length>1?lanes[n].label+' '+v:v)].join(' · ');
+  const points=series.map((row,i)=>{
+   const values=valuesAt(i);
+   return '<g data-observation="'+i+'" data-x="'+x(i)+'" data-date="'+esc(row.date)+'" data-values="'+esc(JSON.stringify(values))+'" data-positions="'+esc(JSON.stringify(lanes.map(lane=>y(lane.values[i]))))+'"><title>'+esc(describe(i,values))+'</title></g>';
+  }).join('');
+  const label=lanes.map(lane=>lane.label).join(' / '),selected=describe(last,valuesAt(last));
   const axis='<div class="wb-value-scale wb-trend-tick-y" aria-hidden="true">'+ticks.map(v=>'<span title="'+esc(format(v))+'">'+esc(format(v))+'</span>').join('')+'</div>';
-  const dates=[...new Set([0,Math.round((series.length-1)/2),series.length-1])].map(i=>'<span title="'+esc(date(series[i].date))+'">'+esc(String(series[i].date).slice(5))+'</span>').join('');
-  return '<div class="wb-observed-trend" data-metric="'+esc(metric)+'"><div class="wb-chart-legend"><span class="wb-series-label"><i class="wb-chart-key" aria-hidden="true"></i><strong>'+esc(label)+'</strong></span><output class="wb-point-readout">'+esc(selected.label)+'</output></div><div class="wb-chart-scroll"><div class="wb-trend-layout">'+axis+'<div class="wb-trend-interaction" role="slider" tabindex="0" aria-readonly="true" aria-label="'+esc(label)+'" aria-valuemin="1" aria-valuemax="'+points.length+'" aria-valuenow="'+points.length+'" aria-valuetext="'+esc(selected.label)+'"><svg class="wb-trend" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">'+grid+lines+allPoints+'<line class="wb-active-guide" x1="'+selected.x+'" x2="'+selected.x+'" y1="0" y2="100" vector-effect="non-scaling-stroke"/><line class="wb-active-point" x1="'+selected.x+'" x2="'+selected.x+'" y1="'+(selected.y??0)+'" y2="'+(selected.y??0)+'" opacity="'+(selected.y===null?0:1)+'" vector-effect="non-scaling-stroke"/></svg></div><div class="wb-date-scale wb-trend-tick-x" aria-hidden="true">'+dates+'</div></div></div></div>';
+  const dates=[...new Set([0,Math.round(last/2),last])].map(i=>'<span title="'+esc(date(series[i].date))+'">'+esc(String(series[i].date).slice(5))+'</span>').join('');
+  const legend=lanes.map(lane=>{
+   const tag=lanes.length>1?'button':'span',toggle=lanes.length>1?' type="button" data-trend-toggle="'+lane.key+'" aria-pressed="true"':'';
+   return '<'+tag+' class="wb-series-label" data-trend-key="'+lane.key+'"'+toggle+'><i class="wb-chart-key" aria-hidden="true"></i><span>'+esc(lane.label)+'</span></'+tag+'>';
+  }).join('');
+  const graph='<div class="wb-trend-interaction" role="slider" tabindex="0" aria-readonly="true" aria-label="'+esc(label)+'" aria-valuemin="1" aria-valuemax="'+series.length+'" aria-valuenow="'+series.length+'" aria-valuetext="'+esc(selected)+'"><svg class="wb-trend" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">'+grid+'<line class="wb-active-guide" x1="'+x(last)+'" x2="'+x(last)+'" y1="0" y2="100" vector-effect="non-scaling-stroke"/>'+paths+points+'</svg></div>';
+  return '<div class="wb-observed-trend" data-metric="'+esc(metric)+'"><div class="wb-chart-scroll"><div class="wb-trend-layout">'+axis+graph+'<div class="wb-date-scale wb-trend-tick-x" aria-hidden="true">'+dates+'</div></div></div><div class="wb-chart-legend">'+legend+'</div><output class="wb-point-readout">'+esc(selected)+'</output></div>';
  }
  function readTrend(plot,index){
   const points=plot.querySelectorAll('[data-observation]'),point=points[Math.max(0,Math.min(points.length-1,index))];if(!point)return;
-  const {x,y,label,observation}=point.dataset,guide=plot.querySelector('.wb-active-guide'),marker=plot.querySelector('.wb-active-point');
-  guide.setAttribute('x1',x);guide.setAttribute('x2',x);marker.setAttribute('x1',x);marker.setAttribute('x2',x);marker.setAttribute('y1',y||0);marker.setAttribute('y2',y||0);marker.setAttribute('opacity',y===''?'0':'1');
-  plot.setAttribute('aria-valuenow',String(Number(observation)+1));plot.setAttribute('aria-valuetext',label);plot.closest('.wb-observed-trend').querySelector('output').textContent=label;
+  const {x,date,values,positions,observation}=point.dataset,guide=plot.querySelector('.wb-active-guide');
+  guide.setAttribute('x1',x);guide.setAttribute('x2',x);
+  const root=plot.closest('.wb-observed-trend'),labels=root.querySelectorAll('[data-trend-key]'),rows=[date];
+  const ys=JSON.parse(positions),amounts=JSON.parse(values);
+  plot.querySelectorAll('[data-trend-lane]').forEach((lane,i)=>{
+   if(labels[i].getAttribute('aria-pressed')==='false')return;
+   const marker=lane.querySelector('.wb-active-point'),y=ys[i];
+   marker.setAttribute('x1',x);marker.setAttribute('x2',x);marker.setAttribute('y1',y??0);marker.setAttribute('y2',y??0);marker.setAttribute('opacity',y===null?'0':'1');
+   rows.push(labels.length===1?amounts[i]:labels[i].textContent+' '+amounts[i]);
+  });
+  const value=rows.join(' · ');
+  plot.setAttribute('aria-valuenow',String(Number(observation)+1));plot.setAttribute('aria-valuetext',value);root.querySelector('output').textContent=value;
  }
+ document.addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-trend-toggle]');if(!button)return;
+  const root=button.closest('.wb-observed-trend'),plot=root.querySelector('.wb-trend-interaction');
+  const visible=button.getAttribute('aria-pressed')==='false';
+  button.setAttribute('aria-pressed',String(visible));
+  root.querySelector('[data-trend-lane="'+button.dataset.trendToggle+'"]').setAttribute('visibility',visible?'visible':'hidden');
+  readTrend(plot,Number(plot.getAttribute('aria-valuenow'))-1);
+ });
  function query(){const p=new URLSearchParams(state.params);p.delete('id');p.delete('new');return p;}
  function filterForm(extra='',reportScope=false){const p=state.params;return '<form data-op-form="filters" class="wb-toolbar">'+ui.dateShortcuts(p)+field(reportScope?text('Coverage from','覆盖期起始'):l('dateFrom'),'from',p.get('from')||'',{type:'date'})+field(reportScope?text('Coverage to','覆盖期结束'):l('dateTo'),'to',p.get('to')||'',{type:'date'})+field(l('source'),'source_id',p.get('source_id')||'',{select:options(sources)})+field(l('currency'),'currency',p.get('currency')||'',{select:[['',l('all')],...(meta.currencies||['USD','EUR','CNY','JPY','GBP','SGD']).map(x=>[x,x])]})+extra+'<button class="button" type="submit">'+icon('refresh-cw')+esc(l('refresh'))+'</button><div id="ops-filter-error" class="ops-filter-error" data-ops-filter-error role="alert" hidden></div></form>';}
  function filterDateRange(form,show=false){const from=form.querySelector('[name=from]'),to=form.querySelector('[name=to]'),invalid=Boolean(from?.value&&to?.value&&from.value>to.value),message=form.querySelector('[data-ops-filter-error]');if(invalid&&show){for(const input of [from,to]){input.setAttribute('aria-invalid','true');input.setAttribute('aria-errormessage','ops-filter-error');}if(message){message.textContent=text('Choose an end date on or after the start date.','结束日期不能早于开始日期。');message.hidden=false;}}else if(!invalid){for(const input of [from,to])if(input){input.removeAttribute('aria-invalid');input.removeAttribute('aria-errormessage');}if(message){message.textContent='';message.hidden=true;}}return!invalid;}
