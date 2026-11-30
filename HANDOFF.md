@@ -1,5 +1,16 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-11-30 (Codex) — T-011 approved release, admin 2026.11.30.3.**
+> Scope: publish T-001 admin defect fixes and T-005 customer management through
+> accepted commit `f10c2e8`. This commit updates the build and release-notice test.
+> Verification: admin, Astro, handoff, sync and Worker dry-run gates before release.
+> Deploy: approved fast-forward to `origin/main` after D1 backup and migrations
+> `0016` and `0017`. The T-011 report records the push and production verification.
+> Limits: production verification uses public pages and does not log into admin.
+> Rollback: use `npx wrangler rollback` if production fails after the push. Keep the
+> additive D1 migrations in place.
+> Next: confirm Actions `verify` and the live build, then hand off admin sign-in checks.
+
 > **2026-11-30 (Codex) — T-005 round 3, customer acceptance fixes.**
 > Scope: bilingual customer names in CRM and quote CSVs, customer audit
 > references and pool summaries, fixed customer actions, and demo follow-up dates.
