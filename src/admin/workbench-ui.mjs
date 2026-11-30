@@ -1,17 +1,20 @@
-import { WORKBENCH_COPY } from './extension-locales.mjs';
+import { WORKBENCH_COPY, WORKSPACE_FIELD_COPY, WORKSPACE_STATUS_COPY } from './extension-locales.mjs';
 
-export const WORKBENCH_CLIENT = `const COPY=${JSON.stringify(WORKBENCH_COPY).replace(/</g,'\\u003c')};\n` + String.raw`
+export const WORKBENCH_CLIENT = `const COPY=${JSON.stringify(WORKBENCH_COPY).replace(/</g,'\\u003c')};\nconst FIELDS=${JSON.stringify(WORKSPACE_FIELD_COPY).replace(/</g,'\\u003c')};\nconst STATUSES=${JSON.stringify(WORKSPACE_STATUS_COPY).replace(/</g,'\\u003c')};\n` + String.raw`
 let fieldSequence=0;
 export function createWorkbench(deps){
   const {state,esc}=deps;const languages=['en','zh'];
   const icon=typeof deps.icon==='function'?deps.icon:()=>'';
-  const l=(key)=>COPY[key]?.[Math.max(0,languages.indexOf(state.lang))]||key;
+  const l=(key)=>Object.hasOwn(COPY,key)?text(...COPY[key]):key;
   const text=(en,zh)=>[en,zh][Math.max(0,languages.indexOf(state.lang))];
+  const plainLabel=value=>String(value??'').replace(/_+/g,' ').trim()||'—';
+  const fieldLabel=key=>Object.hasOwn(FIELDS,key)?text(...FIELDS[key]):Object.hasOwn(COPY,key)?l(key):plainLabel(key);
+  const statusLabel=key=>Object.hasOwn(STATUSES,key)?text(...STATUSES[key]):Object.hasOwn(COPY,key)?l(key):plainLabel(key);
   const locale=()=>({en:'en-GB',zh:'zh-CN'}[state.lang]||'en-GB');
   const num=(value)=>new Intl.NumberFormat(locale()).format(typeof value==='bigint'?value:Number(value||0));
   const button=(label,action,primary=false,disabled=false,iconName='')=>'<button type="button" class="button'+(primary?' button-primary':'')+'" '+action+(disabled?' disabled':'')+'>'+(iconName?icon(iconName):'')+'<span class="button-label">'+esc(label)+'</span></button>';
   const stateKind=value=>['completed','accepted','active','success','verified','ready','enabled','paid','fulfilled'].includes(value)?'positive':['failed','error','declined','expired','invalid'].includes(value)?'negative':['queued','running','pending','processing','unverified','partial'].includes(value)?'pending':['issued','reviewing','replied','in_progress'].includes(value)?'information':'neutral';
-  const badge=(value)=>'<span data-state-kind="'+stateKind(value)+'" class="badge badge-'+esc(String(value||'').replace(/[^a-z_]/g,''))+'">'+esc(COPY[value]?l(value):value||'—')+'</span>';
+  const badge=(value)=>'<span data-state-kind="'+stateKind(value)+'" class="badge badge-'+esc(String(value||'').replace(/[^a-z_]/g,''))+'">'+esc(Object.hasOwn(COPY,value)?l(value):statusLabel(value))+'</span>';
   const panel=(title,body,actions='',iconName=state.tab)=>'<section class="data-panel wb-panel merchant-panel"><div class="panel-heading"><h2><span class="panel-title-icon" aria-hidden="true">'+icon(iconName)+'</span><span>'+esc(title)+'</span></h2><div class="heading-actions">'+actions+'</div></div>'+body+'</section>';
   const empty=(title=l('empty'),description=l('emptyHelp'),action='')=>'<div class="empty-state wb-empty"><div class="empty-mark" aria-hidden="true">'+icon(state.tab||'file-text')+'</div><h2>'+esc(title)+'</h2><p>'+esc(description)+'</p>'+action+'</div>';
   function field(label,name,value='',options={}){const id='wb-'+name+'-'+(++fieldSequence);const attrs=' id="'+esc(id)+'" name="'+esc(name)+'"'+(options.required?' required':'')+(options.maxLength?' maxlength="'+options.maxLength+'"':'')+(options.disabled?' disabled':'');let control;
@@ -82,7 +85,7 @@ export function createWorkbench(deps){
   const message=(error)=>'<div class="error-banner" role="alert">'+esc(error?.message||error)+'</div>';
   function reportText(value){return String(value||'').split(/\r?\n/).map(line=>{if(line.startsWith('### '))return '<h3>'+esc(line.slice(4))+'</h3>';if(line.startsWith('## '))return '<h2>'+esc(line.slice(3))+'</h2>';if(line.startsWith('# '))return '<h1>'+esc(line.slice(2))+'</h1>';if(line.startsWith('- '))return '<p class="wb-report-bullet">'+esc(line.slice(2))+'</p>';return line.trim()?'<p>'+esc(line)+'</p>':'';}).join('');}
   const routeLink=(route,title)=>'<a class="text-link" href="'+esc(route.startsWith('#')?route:'#'+route)+'"><span>'+esc(title)+'</span>'+icon('arrow-up-right')+'</a>';
-  return {l,text,num,button,badge,panel,empty,field,table,pairs,message,reportText,routeLink,locale,icon,dateShortcuts,applyDateShortcut,recentDays,recentDateRange};
+  return {l,text,num,button,badge,panel,empty,field,fieldLabel,statusLabel,table,pairs,message,reportText,routeLink,locale,icon,dateShortcuts,applyDateShortcut,recentDays,recentDateRange};
 }
 `;
 

@@ -1034,23 +1034,24 @@ export const ANALYTICS_STYLES = String.raw`
  .analytics-content .analytics-filter-main :is(select,summary,.button):focus-visible,.analytics-content .analytics-chart-data>summary:focus-visible{outline-color:Highlight}
 }
 /* Order management */
-.order-more{align-self:end}.order-more summary{cursor:pointer;min-height:36px;align-content:center;color:#554867;font-size:13px}
-.order-filters:has(.order-more[open]){position:relative}
-.order-more[open]{display:contents}.order-more[open] summary{align-self:end}.order-advanced{display:flex;flex-wrap:wrap;gap:12px;order:5;width:100%;padding-top:8px}
+.order-more{min-width:0;align-self:end}
+.order-more summary{width:fit-content;cursor:pointer;min-height:36px;align-content:center;color:#554867;font-size:13px}
+.order-more[open],.order-more[open]+.order-filter-actions{grid-column:1/-1}
+.order-advanced{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:13px;padding-top:8px}
+.order-advanced:where(:not(:has([name=fulfillment_status]))){grid-template-columns:repeat(4,minmax(0,1fr))}
 .order-table td small:only-of-type:not(:first-child){display:inline-block}.order-table td:nth-child(2)>small{display:block!important}
-@media(max-width:800px){.order-more[open]{display:block;grid-column:1/-1}.order-advanced{display:grid;grid-template-columns:1fr 1fr;box-sizing:border-box}.order-more{align-self:center}.order-queue .order-filter-actions{justify-content:flex-start}}
 .order-queue{background:#fff;color:#242331;padding:0 24px 18px;min-width:0}
 .order-stages{display:flex;flex-wrap:wrap;gap:0 25px;border-bottom:1px solid #e8e7eb}
 .order-stages a{padding:18px 0 13px;color:#514f5b;text-decoration:none;font-size:14px;border-bottom:3px solid transparent}
 .order-stages a[aria-current]{color:#5725b5;border-color:#6732c6;font-weight:650}
 .order-stages a:hover,.order-record:hover,.order-back:hover,.order-reset:hover{text-decoration:underline}
-.order-filters{display:flex;align-items:flex-end;flex-wrap:wrap;gap:13px;padding:20px 0}
-.order-filters label{display:grid;gap:5px;min-width:0;flex:1 1 115px}
-.order-filters label:first-child{flex:1.65 1 170px}
+.order-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto auto;align-items:end;gap:13px;padding:20px 0}
+.order-filters:has(>.order-more[open]){grid-template-columns:repeat(3,minmax(0,1fr))}
+.order-filters label{display:grid;gap:5px;min-width:0}
 .order-filters label>span,.order-summary dt{font-size:12px;color:#595764}
-.order-filters input,.order-filters select{width:100%;min-width:0;box-sizing:border-box;background:#fff;color:#262133;border:1px solid #c9c7d0;border-radius:0;padding:7px 8px;min-height:36px;font:inherit;font-size:13px}
+.order-filters input,.order-filters select{width:100%;min-width:0;box-sizing:border-box;background:#fff;color:#262133;border:1px solid #c9c7d0;border-radius:0;padding:7px 8px;height:36px;font:inherit;font-size:13px}
 .order-filter-actions,.order-pagination,.order-results{display:flex;align-items:center;gap:12px}
-.order-filter-actions{min-height:36px}
+.order-filter-actions{min-height:36px;flex-wrap:wrap}
 .order-results{padding:10px 0 14px}
 .order-results strong,.order-detail-section h3{font-size:17px;font-weight:650}
 .order-results span,.order-table small,.order-summary small,.order-pagination span{color:#6b6775;font-size:12px}
@@ -1075,7 +1076,10 @@ export const ANALYTICS_STYLES = String.raw`
  .order-table,.order-table tbody,.order-table tr,.order-table td{display:block}.order-table thead{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
  .order-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:13px 0;border-top:1px solid #e8e7ec}
  .order-queue .order-table td{padding:0;border:0;min-width:0;height:auto;min-height:0;white-space:normal}.order-table td:before{display:block;content:attr(data-col);font-size:11px;color:#625e6d;margin:0 0 3px}
- .order-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.order-filters label:first-child,.order-filter-actions{grid-column:1/-1}
+ .order-filters,.order-filters:has(>.order-more[open]),.order-advanced{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .order-filters>label:first-child,.order-filter-actions:has(.order-reset),.order-advanced>label:has([data-date-shortcut]),
+ .order-advanced:not(:has([name=fulfillment_status]))>label:has([name=currency]){grid-column:1/-1}
+ .order-filters input,.order-filters select{min-height:44px}
 }
 
 /* One range applies to the chart, history and exports. Keep the calendar local to its trigger. */
@@ -1140,6 +1144,10 @@ export const ANALYTICS_STYLES = String.raw`
  [data-chart-date-picker] .analytics-date-filter>summary{min-height:44px}
  [data-chart-date-picker] .analytics-date-filter>summary .analytics-shop-dates{display:flex;flex-wrap:wrap;gap:0 .25em;line-height:1.4}
  [data-chart-date-picker] .analytics-range-popover{width:100%;position:static}
+}
+/* Keep the exact-value disclosure discoverable by keyboard and assistive technology. */
+:is(.analytics-panel-body,.analytics-traffic-chart):not(:has(.adviser-chart-error,.analytics-traffic-unavailable,[data-chart-fallback],.adviser-chart-canvas:focus-visible))+.analytics-chart-data:not([open],:focus-within){
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;
 }
 @media(forced-colors:active){
  .analytics-calendar-day[aria-pressed=true],.analytics-range-body .button[aria-pressed=true]{outline:1px solid Highlight;outline-offset:-1px}

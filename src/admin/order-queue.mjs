@@ -1,6 +1,6 @@
 // Browser source is emitted verbatim, including when the Worker bundle is minified.
 export const ORDER_QUEUE_CLIENT = String.raw`
-function createOrderQueue({text, esc, icon, money, date, href, dateShortcuts}) {
+function createOrderQueue({text, esc, icon, money, date, href, dateShortcuts,fieldLabel,statusName}) {
   const filters = ['q', 'source_id', 'currency', 'country', 'from', 'to', 'fulfillment_status'];
   const stages = [
     ['all','All orders','全部订单'],
@@ -21,7 +21,7 @@ function createOrderQueue({text, esc, icon, money, date, href, dateShortcuts}) {
     partial:['Partially fulfilled','部分履约'], unfulfilled:['Unfulfilled','未履约'], failed:['Failed','失败'],
   };
   const currencies = ['USD','EUR','CNY','JPY','GBP','SGD','AUD','CAD','CHF','HKD','KRW'];
-  const word = key => statusLabels[key] ? text(...statusLabels[key]) : key || '—';
+  const word = key => Object.hasOwn(statusLabels,key) ? text(...statusLabels[key]) : statusName(key);
   const delivery = p => p.get('view') === 'delivery';
   const stageOptions = p => delivery(p) ? deliveryStages : stages;
   const stage = p => stageOptions(p).some(([key]) => key === p.get('stage')) ? p.get('stage') : 'all';
@@ -109,7 +109,7 @@ function createOrderQueue({text, esc, icon, money, date, href, dateShortcuts}) {
     const items=r.items||[], payments=r.payments||[];
     return shell(p,link(p,{order_id:null},'‹ '+esc(delivery(p)?text('Back to fulfillment queue','返回履约队列'):text('Back to orders','返回订单列表')),'order-back')+'<h2>'+esc(r.order_number||r.external_id||r.id)+'</h2><dl class="order-summary">'+summary.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'+
       block(text('Line items','订单商品'),items.length?table([text('Product','商品'),text('SKU','货号'),text('Quantity','数量'),text('Unit price','单价'),text('Line total','小计')],items.map(i=>[esc(i.title||i.external_id),esc(i.sku||'—'),esc(String(i.quantity)),currency(i,'unit_price_minor'),currency(i,'line_total_minor')])):'<p>'+esc(text('No line items recorded.','暂无商品明细。'))+'</p>')+
-      block(text('Payments','付款记录'),payments.length?table([text('Reference','付款编号'),text('Method','付款方式'),text('Status','状态'),text('Amount','金额'),text('Date','日期')],payments.map(pay=>[esc(pay.external_id),esc(pay.method||'—'),tag(pay.status),currency(pay,'amount_minor'),esc(date(pay.paid_at||pay.source_created_at,true))])):'<p>'+esc(text('No payments recorded.','暂无付款记录。'))+'</p>'));
+      block(text('Payments','付款记录'),payments.length?table([text('Reference','付款编号'),text('Method','付款方式'),text('Status','状态'),text('Amount','金额'),text('Date','日期')],payments.map(pay=>[esc(pay.external_id),esc(pay.method==='bank_transfer'?fieldLabel(pay.method):pay.method||'—'),tag(pay.status),currency(pay,'amount_minor'),esc(date(pay.paid_at||pay.source_created_at,true))])):'<p>'+esc(text('No payments recorded.','暂无付款记录。'))+'</p>'));
   }
   return {scope,query,submit,list,detail,title};
 }

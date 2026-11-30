@@ -97,7 +97,15 @@ async function test(name,fn){try{const details=await fn();passed++;results.push(
 try{
 await test('real mounted adapter wires a date cursor to exact multiseries inspection, not a native title',async()=>{
  const fake=runtime(),node=host(),charts=createAnalyticsCharts({loadRuntime:async()=>fake});const mounted=await charts.mount(node,seriesSpec());assert.equal(fake.charts.length,1);assert.equal(mounted.chart.option.tooltip.axisPointer.type,'line');assert.equal(mounted.chart.option.tooltip.renderMode,'richText');
- mounted.chart.emit('updateAxisPointer',{axesInfo:[{axisDim:'x',value:4}]});assert.equal(node.dataset.chartActiveIndex,'4');assert.match(readout(node).textContent,/2026-11-05/);assert.match(readout(node).textContent,/Our observations 5/);assert.match(readout(node).textContent,/Reported peer average 15/);
+ const canvas=node.querySelector('canvas'),controls=node.querySelector('.adviser-chart-controls');
+ assert.equal(controls.hidden,true);
+ assert.equal(readout(node).hidden,true);
+ assert.equal(node.querySelector('.adviser-chart-hint'),null);
+ assert.equal(canvas.getAttribute('role'),'slider');
+ assert.equal(mounted.chart.option.aria.enabled,false,'ECharts must not replace the slider role with an image role.');
+ assert.equal(canvas.getAttribute('aria-valuenow'),'1');
+ assert.equal(canvas.getAttribute('aria-valuemax'),'10');
+ mounted.chart.emit('updateAxisPointer',{axesInfo:[{axisDim:'x',value:4}]});assert.equal(node.dataset.chartActiveIndex,'4');assert.equal(controls.hidden,true);assert.equal(canvas.getAttribute('aria-valuetext'),'2026-11-05 · Our observations: 5 · Reported peer average: 15');assert.match(readout(node).textContent,/2026-11-05/);assert.match(readout(node).textContent,/Our observations 5/);assert.match(readout(node).textContent,/Reported peer average 15/);
  const tip=mounted.chart.option.tooltip.formatter([{seriesIndex:0,dataIndex:4,data:{pointIndex:4,seriesIndex:0}},{seriesIndex:1,dataIndex:4,data:{pointIndex:4,seriesIndex:1}}]);assert.ok(tip.includes('2026-11-05'));assert.ok(tip.includes('Our observations  5'));assert.ok(tip.includes('Reported peer average  15'));charts.destroy();
 });
 await test('native legend event and actual DOM legend clicks update readout, ARIA and chosen drill source',async()=>{
@@ -125,6 +133,12 @@ await test('keyboard inspection covers all 360 supplied dates without intercepti
  for(const key of ['+','-'])assert.equal(canvas.dispatch('keydown',{key,ctrlKey:true}).defaultPrevented,false);
  canvas.dispatch('keydown',{key:'End'});assert.equal(node.dataset.chartActiveIndex,'359');
  assert.ok(readout(node).textContent.includes('2026-12-26'));assert.equal(control(node,'next').disabled,true);
+ assert.match(canvas.getAttribute('aria-valuetext'),/^2026-12-26/);
+ const announcement=node.querySelector('.adviser-chart-announcement');
+ assert.equal(announcement.getAttribute('role'),'status');
+ assert.equal(announcement.textContent,canvas.getAttribute('aria-valuetext'));
+ canvas.dispatch('keydown',{key:'ArrowDown'});assert.equal(canvas.getAttribute('aria-valuenow'),'359');
+ assert.equal(canvas.dispatch('keydown',{key:'ArrowLeft',altKey:true}).defaultPrevented,false);
  canvas.dispatch('keydown',{key:'Home'});assert.equal(node.dataset.chartActiveIndex,'0');assert.equal(control(node,'previous').disabled,true);
  const tick=chart.option.xAxis.axisLabel.interval;
  assert.ok(tick(0)&&tick(359));assert.ok(spec.categories.filter((_,i)=>tick(i)).length<=8);
@@ -184,18 +198,39 @@ await test('dispose removes DOM handlers, ignores saved runtime callbacks and st
  const fake=runtime(),node=host(),drills=[],charts=createAnalyticsCharts({loadRuntime:async()=>fake,onDrill:data=>drills.push(data)});const mounted=await charts.mount(node,seriesSpec());const oldClick=mounted.chart.handlers.get('click')[0],oldAxis=mounted.chart.handlers.get('updateAxisPointer')[0],next=control(node,'next'),before=node.dataset.chartActiveIndex;mounted.dispose();assert.equal(mounted.chart.disposed,true);oldClick({componentType:'series',seriesIndex:0,dataIndex:1});oldAxis({axesInfo:[{axisDim:'x',value:5}]});next.click();windowTarget.dispatch('resize');assert.equal(node.dataset.chartActiveIndex,before);assert.equal(drills.length,0);assert.equal(mounted.chart.resizes.length,0);charts.destroy();
 });
 await test('tapping a business date pins its highlight through touch release and clears it on the next outside press',async()=>{
- const node=host(),charts=createAnalyticsCharts({loadRuntime:async()=>runtime()});
- const {chart}=await charts.mount(node,seriesSpec(7)),canvas=node.querySelector('canvas'),band=node.querySelector('.adviser-date-band');
+ const node=host(),drills=[],charts=createAnalyticsCharts({loadRuntime:async()=>runtime(),onDrill:data=>drills.push(data)});
+ const {chart}=await charts.mount(node,seriesSpec(7)),canvas=node.querySelector('canvas'),band=node.querySelector('.adviser-date-band'),controls=node.querySelector('.adviser-chart-controls');
+ assert.equal(controls.hidden,true);
  Object.assign(chart,{containPixel:()=>true,convertFromPixel:(_,x)=>x/20,convertToPixel:(_,index)=>index*20});
  band.style={};
  canvas.dispatch('pointerdown',{pointerType:'touch',clientX:60,clientY:12});
- assert.equal(node.dataset.chartActiveIndex,'3');assert.equal(band.hidden,false);
+ assert.equal(node.dataset.chartActiveIndex,'3');assert.equal(band.hidden,false);assert.equal(controls.hidden,false);
+ assert.equal(readout(node).hidden,false);
  canvas.dispatch('pointerleave',{pointerType:'touch'});chart.emit('hideTip',{});chart.emit('updateAxisPointer',{axesInfo:[]});
  assert.equal(band.hidden,false);assert.ok(Math.abs(parseFloat(band.style.width)-14.4)<0.01);
  chart.convertToPixel=(_,index)=>index*30;
  windowTarget.dispatch('resize');assert.equal(band.hidden,false);assert.ok(parseFloat(band.style.left)>70);
- document.dispatch('pointerdown');assert.equal(band.hidden,true);
+ const next=control(node,'next');
+ document.dispatch('pointerdown',{target:next});assert.equal(controls.hidden,false);
+ next.click();assert.equal(canvas.getAttribute('aria-valuenow'),'5');
+ control(node,'drill').click();assert.equal(drills[0]?.bucket_from,'2026-11-05');
+ document.dispatch('pointerdown');assert.equal(band.hidden,true);assert.equal(controls.hidden,true);
  charts.destroy();
+});
+await test('touch selects a categorical point before drilling and retains its series on the controls',async()=>{
+ for(const type of ['bar','donut','funnel','scatter','heatmap']){
+  const node=host(),drills=[],charts=createAnalyticsCharts({loadRuntime:async()=>runtime(),onDrill:data=>drills.push(data)});
+  const {chart}=await charts.mount(node,{...seriesSpec(4),type}),canvas=node.querySelector('canvas');
+  Object.assign(chart,{containPixel:()=>true,convertFromPixel:()=>1});
+  canvas.dispatch('pointerdown',{pointerType:'touch',clientX:30,clientY:15});
+  chart.emit('click',{componentType:'series',seriesIndex:1,dataIndex:1});
+  assert.equal(drills.length,0,type);
+  assert.equal(node.querySelector('.adviser-chart-controls').hidden,false,type);
+  control(node,'next').click();assert.equal(canvas.getAttribute('aria-valuenow'),'3',type);
+  control(node,'drill').click();assert.equal(drills[0]?.series,'peer_average',type);
+  canvas.dispatch('pointercancel');assert.equal(node.querySelector('.adviser-chart-controls').hidden,true,type);
+  charts.destroy();
+ }
 });
 await test('epoch invalidates an unresolved runtime load before it can populate a departed route',async()=>{
  const pending=deferred(),fake=runtime(),node=host(),charts=createAnalyticsCharts({loadRuntime:()=>pending.promise});const waiting=charts.mount(node,seriesSpec());charts.disposeAll();pending.resolve(fake);assert.equal(await waiting,null);assert.equal(fake.charts.length,0);assert.ok(node.textContent.includes('Loading interactive chart'));charts.destroy();
@@ -239,6 +274,15 @@ await test('workspace overview trend and dated table expose their own shared cal
    await h.controller.loadPage(scope,undefined,host);
    const form=host.querySelector(region)?.querySelector('[data-chart-date-picker]');
    assert.ok(form,'Calendar must be present in the visible '+region+' of the embedded homepage');
+   if(mode==='board'){
+    const trend=host.querySelector(region),canvas=trend.querySelector('canvas');
+    assert.equal(trend.querySelector('.adviser-chart-controls').hidden,true);
+    assert.equal(trend.querySelector('details.analytics-chart-data').open,false);
+    assert.match(canvas.getAttribute('aria-description'),lang==='zh'?/方向键/:/arrow keys/);
+    canvas.dispatch('keydown',{key:'ArrowRight'});
+    assert.equal(canvas.getAttribute('aria-valuenow'),'2');
+    assert.match(canvas.getAttribute('aria-valuetext'),/2026-11-02/);
+   }
    await fire(form.querySelector('[data-period="360d"]'));
    const nav=h.navigations.at(-1);assert.equal(nav.params.get('view'),'map');
    assert.equal(nav.params.get('source_id'),'source-a');assert.equal(nav.params.get('currency'),'USD');

@@ -1176,6 +1176,7 @@ tbody tr:has(input[type=checkbox]:checked) td{background:hsl(261 100% 97.0588235
  .crm-viewbar .crm-toolbar-label,.filter-submit-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
  .crm-viewbar [data-crm-save-view]{min-height:44px;white-space:nowrap}
  .filter-toolbar .filter-group{gap:6px}
+ .filter-toolbar:has(>.filter-order-hint)>.filter-group{flex-basis:100%}
  .filter-toolbar .filter-group>.search-field{flex:1 1 100%;width:100%;min-width:0;max-width:none}
  .filter-toolbar .filter-group:not(:has(select))>.search-field{flex:1 1 0;width:auto}
  .filter-toolbar .filter-group>.search-field input{height:44px;min-height:44px}
@@ -1859,7 +1860,8 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 .wb-observed-trend button.wb-series-label{font:inherit;font-size:12px;cursor:pointer;border:0;background:transparent;padding:7px 6px}
 .wb-observed-trend button.wb-series-label:hover{background:#f5f5f7}
 .wb-series-label[aria-pressed=false]{opacity:.55}.wb-series-label:focus-visible{outline:2px solid var(--workspace-action)}
-.wb-point-readout{color:#56515f;font:500 12px/1.5 var(--font-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.wb-point-readout{display:none;position:absolute;inset-block-start:6px;inset-inline-end:0;max-width:100%;padding:5px 8px;border:1px solid var(--line);background:var(--surface,#fff);color:var(--ink);font:500 12px/1.5 var(--font-ui);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;pointer-events:none}
+.wb-trend-interaction:is(:hover,:focus-visible,[data-touch-inspection]) .wb-point-readout{display:block}
 .wb-observed-trend .wb-chart-scroll{overflow:visible;min-width:0}
 .wb-trend-layout{display:grid;align-items:stretch;grid-template-columns:fit-content(25%) minmax(0,1fr);gap:6px 8px}
 .wb-value-scale{display:flex;flex-direction:column;justify-content:space-between;min-width:0;max-width:100%;align-items:flex-end}
@@ -1875,7 +1877,7 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 .wb-area-clear{stop-color:var(--trend-tone);stop-opacity:0}
 .wb-trend-area,.wb-active-band{pointer-events:none}
 .wb-active-band{stroke:#869bb7;stroke-opacity:.12;stroke-width:14;visibility:hidden}
-.wb-trend-interaction:is(:hover,:focus-visible) .wb-active-band{visibility:visible}
+.wb-trend-interaction:is(:hover,:focus-visible,[data-touch-inspection]) .wb-active-band{visibility:visible}
 .wb-active-guide{stroke:#8a8292;stroke-width:1;stroke-dasharray:3 3}
 .wb-active-point,.wb-point-isolated{stroke:var(--trend-tone);stroke-linecap:round;stroke-width:7}
 .wb-point-isolated{stroke-width:5}
@@ -1933,7 +1935,7 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 @media(prefers-reduced-motion:reduce){.record-distribution-segment{transition:none}}
 @media print{
  .wb-snapshot,.wb-observed-trend{break-inside:avoid;print-color-adjust:exact}
- .wb-point-readout,.wb-active-guide,.wb-active-point,.wb-trend-area,.wb-active-band{display:none}
+ .wb-trend-interaction .wb-point-readout,.wb-active-guide,.wb-active-point,.wb-trend-area,.wb-active-band{display:none!important}
  .wb-trend-interaction:focus-visible{outline:none}
  .workspace-body .wb-observed-trend .wb-trend{min-width:0;height:135px}
 }

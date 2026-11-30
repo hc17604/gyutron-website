@@ -4,11 +4,13 @@ import { TEST_MODE_CLIENT_SOURCE } from './test-mode-client-source.mjs';
 import { COUNTRY_CLIENT_SOURCE } from './country-presentation.mjs';
 import { ADMIN_ICON_HTML } from './icons.mjs';
 import { CHARTS_RUNTIME_ASSET } from './charts-runtime-url.mjs';
+import { WORKSPACE_STATUS_COPY } from './extension-locales.mjs';
 
 export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   'use strict';
   const commandSubpages = ${JSON.stringify(Object.entries(WORKSPACE_NAVIGATION_MENUS).flatMap(([tab,menu]) => menu.groups.flatMap(group => group.items.filter(item => item.href.startsWith('#'+tab+'?')).map(item => [tab,item.href,item.en,item.zh]))))};
   const ICONS = ${JSON.stringify(ADMIN_ICON_HTML)};
+  const orderStatusCopy = ${JSON.stringify(WORKSPACE_STATUS_COPY)};
   const icon = (name) => Object.hasOwn(ICONS,name) ? ICONS[name] : ICONS['circle-help'];
   const boot = JSON.parse(document.getElementById('workspace-bootstrap').textContent);
   const normalizeWorkspaceLanguage = ${normalizeWorkspaceLanguage.toString()};
@@ -80,7 +82,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   const t = (key) => (state.testMode&&demoCopy[key]?demoCopy[key][state.lang==='zh'?1:0]:null) || localeData.core[state.lang]?.[key] || (state.lang==='zh'?zh[key]:en[key]) || en[key] || key;
   const localeCode=()=>({en:'en-GB',zh:'zh-CN'}[state.lang] || 'en-GB');
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const human = (value) => t('status.' + value) === 'status.' + value ? String(value || '').replace(/_/g, ' ') : t('status.' + value);
+  const human = (value) => {const key='status.'+value,translated=t(key);return translated!==key?translated:Object.hasOwn(orderStatusCopy,value)?orderStatusCopy[value][state.lang==='zh'?1:0]:String(value||'').replace(/_/g,' ');};
   const attr = esc;
   const can = (permission) => state.permissions[permission] !== undefined ? Boolean(state.permissions[permission]) : permission === 'write' ? state.principal.role !== 'viewer' : ['owner','manager'].includes(state.principal.role);
   const isOwner = () => state.principal.role === 'owner';
@@ -258,7 +260,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   }
   function filterSelect(name,values,placeholder) { const selected=state.params.get(name);return '<label><span class="sr-only">'+esc(t(name))+'</span><select class="filter-select" data-filter="'+attr(name)+'" title="'+attr(values.includes(selected)?human(selected):t(placeholder))+'"><option value="">'+esc(t(placeholder))+'</option>'+values.map((value)=>'<option value="'+attr(value)+'"'+(selected===value?' selected':'')+'>'+esc(human(value))+'</option>').join('')+'</select></label>'; }
   function listQuery() { const params=new URLSearchParams(state.params);if(state.tab==='customers')params.set('with_contacts','true');if(state.tab==='activity'&&!params.has('sort')){params.set('sort','occurred_at');if(!params.has('dir'))params.set('dir','desc');}params.delete('record');params.delete('record_type'); if(!params.has('limit'))params.set('limit','25'); return params.toString(); }
-  function exportButton(resource) { if(!can('export'))return ''; const params=new URLSearchParams(state.params);params.delete('page');params.delete('limit');params.delete('record');params.delete('record_type');params.set('resource',resource); return state.testMode?'<button class="button" type="button" data-demo-action="export" data-demo-path="export?'+attr(params.toString())+'">'+icon('download')+' '+esc(t('export'))+'</button>':'<a class="button" href="/admin/api/export?'+attr(params.toString())+'">'+icon('download')+' '+esc(t('export'))+'</a>'; }
+  function exportButton(resource) { if(!can('export'))return ''; const params=new URLSearchParams(state.params);params.delete('page');params.delete('limit');params.delete('record');params.delete('record_type');params.set('resource',resource);params.set('language',state.lang); return state.testMode?'<button class="button" type="button" data-demo-action="export" data-demo-path="export?'+attr(params.toString())+'">'+icon('download')+' '+esc(t('export'))+'</button>':'<a class="button" href="/admin/api/export?'+attr(params.toString())+'">'+icon('download')+' '+esc(t('export'))+'</a>'; }
   async function loadPage() {
     const id=++state.loadId; if(state.controller)state.controller.abort();state.controller=new AbortController();
     page.setAttribute('aria-busy','true');
@@ -954,7 +956,7 @@ export const ADMIN_CLIENT = String.raw`(function workspaceClient() {
   async function performDemoAction(control){
     if(!state.testMode||modeNavigating)return;
     if(control.dataset.demoAction==='print-quote')return printDemoQuote();
-    try{const workspace=await ensureDemo();if(control.dataset.demoAction==='orders'){const result=await api('operations/records?entity=orders&limit=30'),rows=result.data||[];showDialog(dialogHeader(state.lang==='zh'?'模拟订单':'Sample orders')+'<div class="dialog-body"><div class="table-wrap"><table><thead><tr><th>'+esc(t('reference'))+'</th><th>'+esc(t('customer'))+'</th><th>'+esc(t('status'))+'</th><th>'+esc(t('amount'))+'</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(row.external_id||row.order_number||row.id)+'</td><td>'+esc(row.customer_name||row.company||'—')+'</td><td>'+esc(row.status)+'</td><td>'+esc(money(row.amount_minor_exact??row.amount_minor??row.total_minor??0,row.currency||'USD'))+'</td></tr>').join('')+'</tbody></table></div></div>');return;}saveDemoFile(await workspace.exportData(control.dataset.demoPath||'export?resource=customers'));}catch(error){toast(error.message,true);}
+    try{const workspace=await ensureDemo();if(control.dataset.demoAction==='orders'){const result=await api('operations/records?entity=orders&limit=30'),rows=result.data||[];showDialog(dialogHeader(state.lang==='zh'?'模拟订单':'Sample orders')+'<div class="dialog-body"><div class="table-wrap"><table><thead><tr><th>'+esc(t('reference'))+'</th><th>'+esc(t('customer'))+'</th><th>'+esc(t('status'))+'</th><th>'+esc(t('amount'))+'</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(row.external_id||row.order_number||row.id)+'</td><td>'+esc(row.customer_name||row.company||'—')+'</td><td>'+esc(human(row.status)||'—')+'</td><td>'+esc(money(row.amount_minor_exact??row.amount_minor??row.total_minor??0,row.currency||'USD'))+'</td></tr>').join('')+'</tbody></table></div></div>');return;}saveDemoFile(await workspace.exportData(control.dataset.demoPath||'export?resource=customers'));}catch(error){toast(error.message,true);}
   }
   document.addEventListener('click',event=>{const mode=event.target.closest('#workspace-test-mode');if(mode){event.preventDefault();event.stopImmediatePropagation();changeTestMode();return;}const action=event.target.closest('[data-demo-action]');if(state.testMode&&action){event.preventDefault();event.stopImmediatePropagation();performDemoAction(action);return;}if(!state.testMode)return;const link=event.target.closest('a[href]');if(!link)return;const url=new URL(link.href,location.href);if((url.origin===location.origin&&/^\/admin(?:\/|$)/.test(url.pathname)&&!link.getAttribute('href').startsWith('#'))||['mailto:','tel:','sms:'].includes(url.protocol)||url.hostname.endsWith('.example')){event.preventDefault();event.stopImmediatePropagation();toast(t('testModeBlocked'));}},true);
   document.addEventListener('auxclick',event=>{if(!state.testMode)return;const link=event.target.closest('a[href]');if(!link)return;const url=new URL(link.href,location.href);if((url.origin===location.origin&&/^\/admin(?:\/|$)/.test(url.pathname)&&!link.getAttribute('href').startsWith('#'))||['mailto:','tel:','sms:'].includes(url.protocol)||url.hostname.endsWith('.example')){event.preventDefault();event.stopImmediatePropagation();}},true);

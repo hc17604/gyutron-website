@@ -47,7 +47,8 @@ ${analyticsSeriesColors.map((color,index)=>'.adviser-chart-swatch[data-color="'+
 .adviser-chart[data-chart-theme=map-spark]{height:60px;min-height:60px;max-height:60px}
 .adviser-chart[data-chart-theme=map-spark] .adviser-chart-canvas-wrap,.adviser-chart[data-chart-theme=map-spark] .adviser-chart-canvas{height:60px}
 .adviser-chart[data-chart-theme=map-spark] .analytics-chart-status,.adviser-chart[data-chart-theme=map-spark] .adviser-chart-error{box-sizing:border-box;min-height:0;height:60px;padding:8px 0;border:0;font-size:11px;line-height:1.4;overflow:auto}
-.adviser-chart[data-chart-theme=map-spark] .adviser-map-spark-readout{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;min-height:0}
+.adviser-chart[data-chart-theme=map-spark]:has(.adviser-chart-controls:not([hidden])){height:auto;max-height:none}
+.adviser-chart-controls .button{min-height:44px}
 .adviser-chart-canvas{position:relative}
 .adviser-date-band{position:absolute;inset-block:18px 40px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(76,101,146,.08) 50%,transparent)}
 @media print,(forced-colors:active){.adviser-date-band{display:none}}
@@ -109,9 +110,28 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
   });
   host.dataset.chartKind=type;
   if(shopTrend)host.dataset.chartTheme='shop-trend';
-  host.replaceChildren();const legend=element('div','adviser-chart-legend'),frame=element('div','adviser-chart-canvas-wrap'),canvas=element('canvas','adviser-chart-canvas'),controls=element('div','adviser-chart-controls'),readout=element('div','adviser-chart-readout'),hint=element('p','adviser-chart-hint',text('Point to inspect · ← → move between values · Enter opens records','指向数据查看 · ← → 切换读数 · Enter 查看明细'));
-  canvas.tabIndex=0;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',spec.title||text('Interactive chart','交互图表'));readout.setAttribute('aria-live','polite');readout.setAttribute('aria-atomic','true');frame.append(canvas);
-  if(mapSpark){readout.classList.add('adviser-map-spark-readout');canvas.setAttribute('aria-description',text('Use Left and Right to inspect observed values. Enter opens the selected records.','使用左右方向键查看观测值，按 Enter 打开所选明细。'));host.append(frame,readout);}else{legend.setAttribute('role','group');legend.setAttribute('aria-label',text('Chart series','图表序列'));host.append(frame,legend,controls,readout,hint);}
+  host.replaceChildren();
+  const legend=element('div','adviser-chart-legend'),frame=element('div','adviser-chart-canvas-wrap'),canvas=element('canvas','adviser-chart-canvas'),controls=element('div','adviser-chart-controls'),readout=element('div','adviser-chart-readout');
+  const announcement=element('div','adviser-chart-announcement sr-only');
+  announcement.setAttribute('role','status');
+  announcement.setAttribute('aria-atomic','true');
+  const chartTitle=spec.title||text('Interactive chart','交互图表');
+  const hasDrill=normalized.some(series=>series.data.some(point=>point.drill));
+  const keyboardHelp=text('Use the arrow keys to inspect values.','使用方向键查看读数。')+(hasDrill?' '+text('Enter opens the selected records.','按 Enter 查看所选明细。'):'');
+  canvas.tabIndex=0;
+  canvas.setAttribute('role','slider');
+  canvas.setAttribute('aria-label',chartTitle);
+  canvas.setAttribute('aria-description',keyboardHelp);
+  canvas.setAttribute('aria-valuemin','1');
+  canvas.setAttribute('aria-valuemax',String(length));
+  canvas.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowUp ArrowDown Home End'+(hasDrill?' Enter':''));
+  controls.hidden=true;
+  readout.hidden=true;
+  readout.setAttribute('aria-live','polite');
+  readout.setAttribute('aria-atomic','true');
+  frame.append(canvas);
+  if(!mapSpark){legend.setAttribute('role','group');legend.setAttribute('aria-label',text('Chart series','图表序列'));}
+  host.append(frame,legend,readout,controls,announcement);
   const state={host,chart:null,disposed:false,index:0,selected:Object.fromEntries(normalized.map(s=>[s.name,true])),listeners:[],observer:null};
   const live=()=>!destroyed&&!state.disposed&&token===epoch&&hostRequests.get(host)===request&&host.isConnected;
   const listen=(el,name,handler)=>{el.addEventListener(name,handler);state.listeners.push([el,name,handler]);};
@@ -152,7 +172,7 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
   const axisColor='#d9dfe5',axisFont='#697681',valueUnit=spec.unit||normalized[0]?.unit||'count';
   const dateAxis=!horizontal&&['line','bar'].includes(type)&&labels.every(row=>/^\d{4}-\d{2}-\d{2}$/.test(row.key));
   const band=!mapSpark&&timeLine&&!highContrast?element('div','adviser-date-band'):null;
-  let touchPinned=false;
+  let touchPinned=false,touchPointer=false,touchSeries=null;
   if(band){band.hidden=true;band.setAttribute('aria-hidden','true');frame.prepend(band);}
   function showBand(index){
    if(!band||!state.chart?.convertToPixel)return;
@@ -187,7 +207,8 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
   const grid=()=>({left:horizontal?Math.min(110,frameWidth*.31):frameWidth<540?42:58,right:frameWidth<540?14:25,top:18,bottom:40,containLabel:false});
   const option={
    animation:false,backgroundColor:'transparent',textStyle:{fontFamily:chartFont,fontSize:11},color:palette,
-   aria:{enabled:true,label:{description:String(spec.title||text('Interactive chart','交互式图表'))+'. '+text('Use the series buttons, keyboard inspector and exact data table.','使用图例按钮、键盘读数与精确数据表。')},decal:{show:false}},
+   // The adapter exposes this canvas as a slider with exact values. ECharts' ARIA component would overwrite its role.
+   aria:{enabled:false},
    legend:{show:false,data:normalized.map(series=>series.name),selected:state.selected},
    tooltip:{trigger:cartesian?'axis':'item',triggerOn:'mousemove|click',renderMode:'richText',confine:true,transitionDuration:0,borderRadius:0,borderWidth:0,
     padding:[9,12],backgroundColor:'#35334f',shadowBlur:6,shadowColor:'rgba(26,27,43,.14)',textStyle:{color:'#fff',fontFamily:chartFont,fontSize:12,lineHeight:21},
@@ -203,15 +224,72 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
   ];
   if(mapSpark){
    option.textStyle.fontFamily=chartFont;
-   option.aria.label.description=String(spec.title||text('Observed trend','观测趋势'))+'. '+text('Use Left and Right to inspect exact values. Enter opens records.','使用左右方向键查看精确值，按 Enter 打开明细。');
    Object.assign(option.tooltip.axisPointer,{type:'line',lineStyle:{color:'#a3b1bd',type:'dashed'},label:{show:false}});
    Object.assign(option.grid,{left:5,right:5,top:6,bottom:6});
    if(cartesian){Object.assign(option.xAxis,{show:false});Object.assign(option.yAxis,{show:false,scale:true,boundaryGap:['15%','15%']});}
   }
   try{const r=frame.getBoundingClientRect();state.chart=runtime.init(canvas,null,{renderer:'canvas',width:Math.max(1,frameWidth),height:mapSpark?60:r.height||320,devicePixelRatio:typeof devicePixelRatio==='number'?devicePixelRatio:1});state.chart.setOption(option);}catch(error){state.chart?.dispose?.();if(live()){host.replaceChildren(element('div','adviser-chart-error',text('The chart is unavailable. Use the exact data table below.','图表暂时不可用，请查看下方精确数据表。')));onError?.(error);}return null;}
-  const activePoint=()=>{const s=normalized.find(series=>state.selected[series.name]!==false&&series.data[state.index]&&series.data[state.index].value_exact!==null&&series.data[state.index].value_exact!==undefined&&series.data[state.index].value_exact!==''&&(!mapSpark||decimalCoordinate(series.data[state.index].value_exact)!==null));return s?{series:s,point:s.data[state.index]}:null;};
-  const inspect=(index,show=false)=>{if(!live())return;state.index=Math.max(0,Math.min(length-1,index));const current=labels[state.index];readout.replaceChildren(element('span','',current?.label||''));const titleParts=[spec.title,current?.label].filter(Boolean);for(const s of normalized){if(state.selected[s.name]===false)continue;const p=s.data[state.index],row=element('span');row.append(element('span','',s.name+' '),element('strong','',format(p,spec,s)));readout.append(row);if(mapSpark)titleParts.push(s.name+': '+format(p,spec,s));}if(mapSpark)canvas.setAttribute('title',titleParts.join(' · '));host.dataset.chartActiveIndex=String(state.index);prev.disabled=state.index===0;next.disabled=state.index===length-1;drill.disabled=!activePoint()?.point?.drill;if(show){showBand(state.index);const si=normalized.findIndex(s=>state.selected[s.name]!==false&&decimalCoordinate(s.data[state.index]?.value_exact)!==null);if(si>=0)state.chart.dispatchAction({type:'showTip',seriesIndex:si,dataIndex:state.index});else state.chart.dispatchAction({type:'hideTip'});}};
-  const doDrill=()=>{if(!live())return;const current=activePoint();if(current?.point?.drill)onDrill?.(current.point.drill,{key:current.point.key,label:current.point.label,series:current.series.id,chartId:spec.id});};
+  const pointAtIndex=series=>{
+   const point=series?.data[state.index];
+   const value=point?.value_exact;
+   if(!series||state.selected[series.name]===false||value===null||value===undefined||value==='')return null;
+   if(mapSpark&&decimalCoordinate(value)===null)return null;
+   return {series,point};
+  };
+  const activePoint=()=>pointAtIndex(touchSeries)||normalized.map(pointAtIndex).find(Boolean);
+  const inspect=(index,show=false)=>{
+   if(!live())return;
+   state.index=Math.max(0,Math.min(length-1,index));
+   const current=labels[state.index],values=[current.label];
+   readout.replaceChildren(element('span','',current.label));
+   for(const series of normalized){
+    if(state.selected[series.name]===false)continue;
+    const value=format(series.data[state.index],spec,series),row=element('span');
+    row.append(element('span','',series.name+' '),element('strong','',value));
+    readout.append(row);
+    values.push(series.name+': '+value);
+   }
+   canvas.setAttribute('aria-valuenow',String(state.index+1));
+   const exactValues=values.join(' · ');
+   canvas.setAttribute('aria-valuetext',exactValues);
+   if(show&&!touchPinned)announcement.textContent=exactValues;
+   if(mapSpark)canvas.setAttribute('title',[chartTitle,...values].join(' · '));
+   host.dataset.chartActiveIndex=String(state.index);
+   prev.disabled=state.index===0;
+   next.disabled=state.index===length-1;
+   const currentPoint=activePoint();
+   drill.disabled=!currentPoint?.point?.drill;
+   if(show){
+    showBand(state.index);
+    const seriesIndex=decimalCoordinate(currentPoint?.point.value_exact)!==null?normalized.indexOf(currentPoint.series):normalized.findIndex(series=>state.selected[series.name]!==false&&decimalCoordinate(series.data[state.index]?.value_exact)!==null);
+    if(seriesIndex>=0)state.chart.dispatchAction({type:'showTip',seriesIndex,dataIndex:state.index});
+    else state.chart.dispatchAction({type:'hideTip'});
+   }
+  };
+  const doDrill=()=>{
+   if(!live())return;
+   const current=activePoint();
+   if(current?.point?.drill)onDrill?.(current.point.drill,{key:current.point.key,label:current.point.label,series:current.series.id,chartId:spec.id});
+  };
+  const dismissTip=()=>{
+   if(band)band.hidden=true;
+   state.chart.dispatchAction({type:'hideTip'});
+  };
+  const clearTouch=()=>{
+   if(!touchPinned)return;
+   touchPinned=false;
+   touchSeries=null;
+   controls.hidden=true;
+   readout.hidden=true;
+   dismissTip();
+  };
+  const pinTouch=(index,series=null)=>{
+   touchPinned=true;
+   touchSeries=series;
+   controls.hidden=false;
+   readout.hidden=false;
+   inspect(index,true);
+  };
   if(!mapSpark&&(normalized.length>1||type==='line'||type==='bar'))for(const [index,series]of normalized.entries()){
    const swatch=element('span','adviser-chart-swatch');swatch.dataset.color=String(slots[index]);swatch.dataset.series=series.id;swatch.setAttribute('aria-hidden','true');
    if(showPaidOverlap&&series.metricKey==='paid_orders')swatch.dataset.overlap='';
@@ -219,35 +297,54 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
    const btn=button(series.name,'legend');btn.dataset.chartSeries=series.id;btn.setAttribute('aria-pressed','true');btn.prepend(swatch);legend.append(btn);listen(btn,'click',()=>{if(live())state.chart.dispatchAction({type:'legendToggleSelect',name:series.name});});
   }
   state.chart.on('legendselectchanged',event=>{if(!live())return;state.selected={...state.selected,...event.selected};for(const btn of legend.querySelectorAll('[data-chart-series]')){const s=normalized.find(x=>x.id===btn.dataset.chartSeries);btn.setAttribute('aria-pressed',String(state.selected[s.name]!==false));}if(band)band.hidden=true;inspect(state.index);});
-  state.chart.on('updateAxisPointer',event=>{if(!live())return;const axis=event.axesInfo?.find(a=>a.axisDim===(horizontal?'y':'x'))||event.axesInfo?.[0];if(axis?.value===undefined){if(band&&!touchPinned)band.hidden=true;return;}let index=typeof axis.value==='number'?Math.round(axis.value):labels.findIndex(l=>l.key===axis.value||l.label===axis.value);if(index>=0){showBand(index);if(index!==state.index)inspect(index);}});
-  state.chart.on('click',event=>{if(!live()||event.componentType!=='series')return;const si=event.data?.seriesIndex??event.seriesIndex??0,index=event.data?.pointIndex??event.dataIndex,series=normalized[si],point=series?.data[index];if(point?.drill&&decimalCoordinate(point.value_exact)!==null)onDrill?.(point.drill,{key:point.key,label:point.label,series:series.id,chartId:spec.id});});
+  const hideHover=()=>{if(band&&!touchPinned)band.hidden=true;};
+  state.chart.on('updateAxisPointer',event=>{
+   if(!live()||touchPinned)return;
+   const axis=event.axesInfo?.find(a=>a.axisDim===(horizontal?'y':'x'))||event.axesInfo?.[0];
+   if(axis?.value===undefined){hideHover();return;}
+   const index=typeof axis.value==='number'?Math.round(axis.value):labels.findIndex(l=>l.key===axis.value||l.label===axis.value);
+   if(index>=0){showBand(index);if(index!==state.index)inspect(index);}
+  });
+  state.chart.on('click',event=>{
+   if(!live()||event.componentType!=='series')return;
+   const si=event.data?.seriesIndex??event.seriesIndex??0,index=event.data?.pointIndex??event.dataIndex,series=normalized[si],point=series?.data[index];
+   if(!point||decimalCoordinate(point.value_exact)===null)return;
+   if(touchPointer||event.event?.event?.zrByTouch){pinTouch(index,series);return;}
+   if(point.drill)onDrill?.(point.drill,{key:point.key,label:point.label,series:series.id,chartId:spec.id});
+  });
   listen(prev,'click',()=>inspect(state.index-1,true));
   listen(next,'click',()=>inspect(state.index+1,true));
   listen(drill,'click',doDrill);
-  if(band){
-   const clear=()=>{touchPinned=false;band.hidden=true;};
-   const hideHover=()=>{if(!touchPinned)band.hidden=true;};
-   listen(canvas,'pointerdown',event=>{
-    if(event.pointerType!=='touch'){touchPinned=false;return;}
-    const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
-    if(!state.chart.containPixel({gridIndex:0},[x,y])){clear();return;}
-    const index=state.chart.convertFromPixel({xAxisIndex:0},x);
-    if(!Number.isFinite(index))return;
-    touchPinned=true;inspect(Math.round(index),true);
-   });
-   listen(document,'pointerdown',event=>{if(touchPinned&&event.target!==canvas)clear();});
-   listen(canvas,'pointercancel',clear);listen(canvas,'blur',clear);listen(canvas,'pointerleave',hideHover);state.chart.on('hideTip',hideHover);
-  }
+  listen(canvas,'pointerdown',event=>{
+   touchPointer=event.pointerType==='touch';
+   if(!touchPointer){clearTouch();return;}
+   const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+   if(!cartesian){pinTouch(state.index);return;}
+   if(!state.chart.containPixel?.({gridIndex:0},[x,y])){clearTouch();return;}
+   const index=['line','bar'].includes(type)?state.chart.convertFromPixel(horizontal?{yAxisIndex:0}:{xAxisIndex:0},horizontal?y:x):state.index;
+   if(Number.isFinite(index))pinTouch(Math.round(index));
+  });
+  listen(document,'pointerdown',event=>{
+   if(host.contains(event.target))return;
+   touchPointer=false;
+   clearTouch();
+  });
+  listen(canvas,'pointercancel',()=>{touchPointer=false;clearTouch();});
+  listen(canvas,'pointerleave',hideHover);
+  state.chart.on('hideTip',hideHover);
+  listen(canvas,'focus',()=>{if(!touchPointer&&canvas.matches(':focus-visible'))inspect(state.index,true);});
+  listen(canvas,'blur',()=>{if(!touchPinned)dismissTip();});
   listen(canvas,'keydown',event=>{
-   if(!live()||!['ArrowLeft','ArrowRight','Home','End','Enter','Escape'].includes(event.key))return;
-   touchPinned=false;
+   if(!live()||event.altKey||event.ctrlKey||event.metaKey||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Enter','Escape'].includes(event.key))return;
+   clearTouch();
+   touchPointer=false;
    event.preventDefault();
-   if(event.key==='ArrowLeft')inspect(state.index-1,true);
-   if(event.key==='ArrowRight')inspect(state.index+1,true);
+   if(event.key==='ArrowLeft'||event.key==='ArrowDown')inspect(state.index-1,true);
+   if(event.key==='ArrowRight'||event.key==='ArrowUp')inspect(state.index+1,true);
    if(event.key==='Home')inspect(0,true);
    if(event.key==='End')inspect(length-1,true);
    if(event.key==='Enter')doDrill();
-   if(event.key==='Escape'){if(band)band.hidden=true;state.chart.dispatchAction({type:'hideTip'});}
+   if(event.key==='Escape')dismissTip();
   });
   const resize=()=>{
    if(!live())return;

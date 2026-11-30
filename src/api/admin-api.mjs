@@ -5,6 +5,7 @@
 import { getDb } from '../platform/db/client.mjs';
 import { rateLimit } from '../platform/security/ratelimit.mjs';
 import { workspaceTimeZone } from '../platform/crm/time.mjs';
+import { workspaceFieldLabel } from '../admin/extension-locales.mjs';
 import {
   RESOURCES, STAGES, CURRENCIES, CUSTOMER_STATUSES, TASK_STATUSES, TASK_PRIORITIES, ACTIVITY_TYPES,
   WorkspaceError, permissionsFor, requirePermission,
@@ -83,8 +84,9 @@ function csvCell(value) {
   if (typeof value !== 'number' && /^[\s\u0000-\u001f]*[=+@-]/u.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
-export function workspaceCsv(rows, columns) {
-  return '\uFEFF' + [columns.map(csvCell).join(','), ...rows.map(row => columns.map(c => csvCell(row[c])).join(','))].join('\r\n') + '\r\n';
+export function workspaceCsv(rows, columns, {language} = {}) {
+  const header = columns.map(key => csvCell(workspaceFieldLabel(key, language))).join(',');
+  return '\uFEFF' + [header, ...rows.map(row => columns.map(c => csvCell(row[c])).join(','))].join('\r\n') + '\r\n';
 }
 
 /** The principal is provided only by the authenticated /admin server router. */
@@ -110,7 +112,7 @@ export async function handleAdminApi(request, env, ctx, url = new URL(request.ur
       if (request.method !== 'GET') return methodError(['GET']);
       const resource = options.resource || 'customers';
       const { rows, columns } = await exportWorkspaceRecords(db, resource, options, principal);
-      return new Response(workspaceCsv(rows, columns), { headers: { ...HEADERS, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${resource}-${new Date().toISOString().slice(0, 10)}.csv"`, 'x-export-row-count': String(rows.length) } });
+      return new Response(workspaceCsv(rows, columns, {language:options.language}), { headers: { ...HEADERS, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${resource}-${new Date().toISOString().slice(0, 10)}.csv"`, 'x-export-row-count': String(rows.length) } });
     }
     if (path[0] === 'intake') {
       const resource = path[1] || options.resource || 'leads';

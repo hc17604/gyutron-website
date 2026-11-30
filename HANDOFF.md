@@ -1,5 +1,18 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-11-30 (Codex) — Accio T-001 local admin defect cleanup.**
+> Scope: EN/ZH admin status and CSV headings, order/fulfillment and mobile Activity filters,
+> plus chart inspection across Overview, Data Adviser and report trends.
+> Authoritative files: `src/admin/` presentation and demo controllers,
+> `src/api/` CSV responses, `src/platform/operations/adviser-contract.mjs`, and focused `scripts/` checks.
+> Preserved: Shop, brand-site assets, navigation structure, and release 2026.11.30.2.
+> Verification: local compiled Wrangler startup, admin demo/polish/adviser/chart gates,
+> Astro build/verify and sync gates, and bilingual Chromium Test mode at 1440, 1536, and 320 widths.
+> Deploy: local branch `accio/t001-defect-cleanup` from `bcf342d`; no push or deployment.
+> Limits: the flag and secondary-menu defects were not reproduced; live production was not tested.
+> Rollback: revert the T-001 commit locally.
+> Next: review the commit and `handoff/accio-control/reports/T-001-codex-report.md`.
+
 > Consolidated handoff for the agent/engineer taking over. `AGENTS.md` is now the concise active rule set;
 > this file owns current state and decision history. Last updated 2026-11-30. Obtain the current live
 > HEAD with `git fetch origin` and `git rev-parse origin/main`.

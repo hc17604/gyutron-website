@@ -55,7 +55,7 @@ async function listView(db, resource, url) {
   const columns = resource === 'order-intents' ? ['public_id', 'created_at', 'company', 'contact_name', 'email', 'request_type', 'item_count', 'status'] : ['event_id', 'created_at', 'event_type', 'entity_type', 'entity_id'];
   const result = await db.prepare(`SELECT ${columns.join(', ')} FROM ${spec.table}${where} ORDER BY id ${cursor ? 'ASC' : 'DESC'} LIMIT ? OFFSET ?`).bind(...filters.binds, limit, (pageNumber - 1) * limit).all();
   const rows = result.results || [];
-  const csv = makeUrl(`${resource}.csv`, { status: filters.filter, since: filters.since });
+  const csv = makeUrl(`${resource}.csv`, { status: filters.filter, since: filters.since, language: 'en' });
   const filterForm = resource === 'order-intents' ? `<form method="get" class="filters"><label>Status<select name="status"><option value="">All statuses</option>${STATUS_VALUES.order_intents.map(value => `<option value="${esc(value)}"${value === filters.filter ? ' selected' : ''}>${esc(value.replaceAll('_', ' '))}</option>`).join('')}</select></label>${filters.since ? `<input type="hidden" name="since" value="${esc(filters.since)}">` : ''}<button type="submit">Apply filter</button></form>` : '';
   const table = rows.length ? `<div class="table-scroll" role="region" aria-label="${esc(spec.label)}" tabindex="0"><table><thead><tr>${columns.map(column => `<th scope="col">${esc(label(column))}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${columns.map(column => `<td>${column === spec.id ? `<a href="/admin/${resource}/${encodeURIComponent(row[column])}">${esc(short(row[column]))}</a>` : column === 'status' ? status(row[column]) : esc(short(row[column]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="empty">No records match these filters.</div>';
   const pages = Math.ceil(total / limit), navParams = { status: filters.filter, since: filters.since, cursor };
@@ -127,7 +127,7 @@ async function exportCsv(db, resource, url, principal) {
   if (rows.length > 10000) throw new LegacyError(422, 'This export exceeds 10000 rows. Apply a status or since filter and export again.');
   const audited = await db.batch([db.prepare('INSERT INTO crm_audit (public_id,actor_id,actor_name,actor_role,action,entity_type,entity_id,summary,metadata_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(`AUD-${crypto.randomUUID()}`, principal.id, principal.name || principal.id, principal.role, 'exported', resource, 'collection', `Exported ${spec.label.toLowerCase()}`, JSON.stringify({ rows: rows.length, status_filter: filters.filter || null }), new Date().toISOString())]);
   if (audited.some(item => item.success === false)) throw new LegacyError(503, 'This export could not be audited. Please try again.');
-  return new Response(workspaceCsv(rows, spec.columns), { headers: { ...HEADERS, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${resource}-${new Date().toISOString().slice(0, 10)}.csv"`, 'x-export-row-count': String(rows.length) } });
+  return new Response(workspaceCsv(rows, spec.columns, {language:url.searchParams.get('language')}), { headers: { ...HEADERS, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${resource}-${new Date().toISOString().slice(0, 10)}.csv"`, 'x-export-row-count': String(rows.length) } });
 }
 
 export async function handleLegacyAdmin(request, env, ctx, url = new URL(request.url), principal) {

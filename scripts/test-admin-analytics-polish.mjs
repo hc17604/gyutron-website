@@ -101,6 +101,28 @@ function moneyPacket(view='trade'){
 
 // Phase-three cases below execute shipped modules with eventful synthetic DOM and D1 fixtures.
 try{
+await test('order state labels reach the donut and tooltip without changing the order drill scope',async()=>{
+ const packet=viewPacket('trade');
+ packet.charts=[{id:'order-status',title:{en:'Order states',zh:'订单状态'},kind:'donut',unit:'count',series:[{key:'self',label:{en:'Observed',zh:'实际记录'},points:[
+  {x:'partially_refunded',value_exact:'3',drill:{metric:'orders',status:'partially_refunded'}},
+  {x:'partially_refunded / partial',value_exact:'2',drill:{metric:'orders',status:'partially_refunded',fulfillment_status:'partial'}},
+ ]}]}];
+ packet.table={columns:[{key:'status'},{key:'fulfillment_status'}],rows:[{status:'partially_refunded',fulfillment_status:'partial'}]};
+ for(const [lang,status,fulfillment] of [['en','Partially refunded','Partially fulfilled'],['zh','部分退款','部分履约']]){
+  const h=controllerHarness({lang,answer:packet});
+  await h.load('view=trade&chart=order-status');
+  const donut=h.fake.charts.find(chart=>chart.option.series[0].type==='pie');
+  assert.deepEqual(donut.option.series[0].data.map(point=>point.name),[status,status+' / '+fulfillment]);
+  const tip=donut.option.tooltip.formatter({seriesIndex:0,dataIndex:1});
+  assert.ok(tip.includes(status+' / '+fulfillment));assert.doesNotMatch(tip,/partially_refunded/);
+  assert.ok(h.page.textContent.includes(fulfillment));assert.doesNotMatch(h.page.textContent,/partially_refunded/);
+  const index=donut.option.series[0].data[1].pointIndex;
+  donut.emit('click',{componentType:'series',seriesIndex:0,dataIndex:1,data:{pointIndex:index,seriesIndex:0}});
+  assert.equal(h.navigations.at(-1).params.get('status'),'partially_refunded');
+  assert.equal(h.navigations.at(-1).params.get('fulfillment_status'),'partial');
+  h.controller.destroy();
+ }
+});
 await test('delivery refund buckets reconcile across fulfilment states, table pagination and scoped order drills',async()=>{
  const repo=sqlFixture(),demo=demoFixture();
  try{

@@ -395,6 +395,11 @@ await test('issuing freezes quote data, revisions preserve linkage, and local pr
 
 await test('local export artifacts contain demo records only and cannot fetch live backups',async()=>{
   const w=fresh();const csv=w.exportData('export?resource=customers');assert.equal(typeof csv.content,'string');assert.match(csv.mime,/csv/);assert.ok(csv.content.split('\n').length>20);
+  const [rawHeader,...rawRows]=csv.content.trimStart().split('\r\n');assert.match(rawHeader,/"public_id"/);
+  for(const [language,reference] of [['en','Record reference'],['zh','记录编号']]){
+    const [header,...rows]=w.exportData('export?resource=customers&language='+language).content.trimStart().split('\r\n');
+    assert.ok(header.includes('"'+reference+'"'));assert.doesNotMatch(header,/_/);assert.deepEqual(rows,rawRows);
+  }
   const history=(await list(w,'system/backups')).data;assert.ok(history.length);
   for(const suffix of ['sql','json']){const artifact=w.exportData('system/backups/'+encodeURIComponent(history[0].filename)+'/'+suffix);assert.equal(typeof artifact.content,'string');assert.match(artifact.content,/demo|synthetic|test|fictional/i);}
   await assert.rejects(async()=>w.exportData('system/backups/PRODUCTION-UNKNOWN/json'));
