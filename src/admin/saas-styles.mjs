@@ -512,8 +512,11 @@ dialog[open]{animation:workspace-dialog-enter var(--motion-fast) var(--ease)}
 .workspace-notification-toolbar{padding:10px 20px;border:0;background:var(--surface-inset);font-size:12px;line-height:20px}
 .workspace-notification-toolbar .button{min-height:28px;font-size:12px;padding:3px 8px}
 .workspace-notification-item{padding:15px 20px;border-bottom:1px solid var(--line);background:#fff}
-.workspace-notification-item.is-unread{background:#fbfbfb}
+.workspace-notification-item.is-unread{background:#f4efff}
 .workspace-notification-kind{display:flex;align-items:center;gap:7px}
+.workspace-notification-item.is-unread .workspace-notification-kind::before{
+ content:"";flex:none;width:6px;height:6px;border-radius:var(--radius-full);background:var(--button-purple-deep)
+}
 .workspace-notification-kind .ui-icon{width:14px;height:14px;vertical-align:middle}
 .workspace-notification-kind{font-size:var(--admin-font-floor);line-height:17px;letter-spacing:.02em;color:hsl(261 34.0101522843% 38.6274509804%);font-weight:500}
 .workspace-notification-link{font-size:13px;line-height:21px;font-weight:500;color:#4c4c4c;border-radius:0}
@@ -1213,16 +1216,18 @@ tbody tr:has(input[type=checkbox]:checked) td{background:hsl(261 100% 97.0588235
  font:500 var(--type-micro)/var(--leading-micro) var(--font-mono);font-variant-numeric:tabular-nums
 }
 .topbar .workspace-test-switch{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;padding:0 6px;font-weight:500;white-space:nowrap}
-.topbar .test-mode-glyph{
- display:block;position:relative;flex:none;inline-size:34px;block-size:18px;background:var(--switch-off);
+.workspace-switch-glyph{
+ display:block;position:relative;flex:none;inline-size:34px;block-size:18px;
+ border-radius:var(--radius-full);background:var(--switch-off);
  transition:background-color var(--motion-fast) var(--ease)
 }
-.topbar .test-mode-glyph::after{
+.workspace-switch-glyph::after{
  position:absolute;content:"";inline-size:12px;block-size:12px;inset-inline-start:3px;inset-block-start:3px;
- background:var(--surface);box-shadow:var(--shadow-1);transition:transform var(--motion-base) var(--ease)
+ border-radius:var(--radius-full);background:var(--surface);box-shadow:var(--shadow-1);
+ transition:transform var(--motion-base) var(--ease)
 }
-.topbar .workspace-test-switch[aria-checked=true] .test-mode-glyph{background:var(--button-purple-deep)}
-.topbar .workspace-test-switch[aria-checked=true] .test-mode-glyph::after{transform:translateX(16px)}
+[role=switch][aria-checked=true]>.workspace-switch-glyph{background:var(--button-purple-deep)}
+[role=switch][aria-checked=true]>.workspace-switch-glyph::after{transform:translateX(16px)}
 .topbar .test-mode-compact{display:none}
 .topbar .workspace-notification-trigger{
  display:inline-flex;align-items:center;justify-content:center;flex:none;position:relative;min-width:44px;width:auto;padding:0 6px;gap:5px
@@ -1257,8 +1262,8 @@ tbody tr:has(input[type=checkbox]:checked) td{background:hsl(261 100% 97.0588235
 }
 :lang(zh) .topbar :is(.search-shortcut kbd,.workspace-notification-count){font-size:var(--type-micro-zh)}
 @media (forced-colors:active){
- .topbar .test-mode-glyph{border:1px solid ButtonText}
- .topbar .test-mode-glyph::after{inset-inline-start:2px;inset-block-start:2px;background:ButtonText}
+ .workspace-switch-glyph{border:1px solid ButtonText}
+ .workspace-switch-glyph::after{inset-inline-start:2px;inset-block-start:2px;background:ButtonText}
  .topbar .workspace-notification-count{outline:1px solid ButtonText}
 }
 @media(min-width:768px){.page-heading>.page-title-block{flex:1 1 220px}}
@@ -1859,7 +1864,7 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 .customer-sort select{min-width:0;border:0;border-radius:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer;padding:6px 2px}
 .customer-sort select:focus-visible,.customer-tools summary:focus-visible{outline:2px solid var(--workspace-action);outline-offset:1px}
 .customer-tools{position:relative}
-.customer-tools summary{list-style:none;min-height:34px;padding:0 7px;cursor:pointer}
+.customer-tools summary{list-style:none;min-height:34px;padding:0 7px;border-radius:var(--radius-sm);cursor:pointer}
 .customer-tools summary::-webkit-details-marker{display:none}
 .customer-tools summary .ui-icon{width:16px;height:16px}
 .customer-tools[open] summary,.customer-tools summary:hover,.customer-sort select:hover{background:#f3f4f6;color:var(--ink)}
@@ -1984,11 +1989,10 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 .customer-row-link:disabled{color:var(--muted);cursor:default}
 @media(min-width:1101px){
  .workspace-body[data-workspace-tab=customers] .customer-list-table :is(th,td)[data-customer-column=name]{
-  width:clamp(185px,14.5vw,230px);min-width:185px
+  width:clamp(185px,14.8vw,230px);min-width:185px
  }
  .customer-list-table .customer-account{gap:var(--space-2)}
- .customer-list-table .customer-account-mark{width:var(--space-6);height:var(--space-6)}
- .customer-list-table .owner-chip{max-inline-size:100%}
+ .customer-list-table .owner-chip{max-inline-size:100%;gap:var(--space-1)}
  .customer-list-table .owner-chip>span:last-child{white-space:normal;overflow-wrap:anywhere}
  .workspace-body[data-workspace-tab=customers] .customer-list-table:has([data-customer-return]) :is(th,td).customer-list-actions{
   width:1%;white-space:nowrap
@@ -2000,15 +2004,14 @@ body[data-workspace-tab=memory] .wb-viewbar>button.button{border-color:transpare
 }
 @media(min-width:1101px) and (max-width:1359px){
  .workspace-body[data-workspace-tab=customers] .customer-list-table :is(thead,tbody) :is(th,td){padding-inline:var(--space-2)}
- .workspace-body[data-workspace-tab=customers] .customer-list-table :is(th,td)[data-customer-column=name]{width:184px;min-width:184px}
- .workspace-body[data-workspace-tab=customers] .customer-list-table :is(thead,tbody) [data-customer-column=name]{padding-inline-end:var(--space-1)}
+ .workspace-body[data-workspace-tab=customers] .customer-list-table :is(th,td)[data-customer-column=name]{width:188px;min-width:188px}
+ .workspace-body[data-workspace-tab=customers] .customer-list-table :is(thead,tbody) [data-customer-column=name]{padding-inline:var(--space-1)}
  .workspace-body[data-workspace-tab=customers] .customer-list-table :is(thead,tbody) .customer-list-actions{padding-inline-end:14px}
  .customer-list-table .customer-account{gap:var(--space-1)}
- .customer-list-table .customer-account-mark{width:var(--space-5);height:var(--space-5)}
  .customer-list-table [data-customer-column=owner_id]{min-width:92px}
  .customer-list-table [data-customer-column=customer_stage]{min-width:102px}
- .customer-list-table [data-customer-column=last_followup_type]{min-width:100px}
- .customer-list-table [data-customer-column=last_followup_type]>small{max-width:84px}
+ .customer-list-table [data-customer-column=last_followup_type]{min-width:96px}
+ .customer-list-table [data-customer-column=last_followup_type]>small{max-width:80px}
  .customer-list-table:has([data-customer-return]) .customer-list-actions>div{gap:var(--space-1)}
 }
 .customer-stage-select{border:0;border-radius:0;background-color:transparent;padding:5px 1px;max-width:100%;min-height:34px;font:inherit;color:var(--ink);cursor:pointer}
@@ -2318,6 +2321,10 @@ button.customer-intent-star{cursor:pointer}
  font-size:var(--type-micro-zh)
 }
 .workspace-body .crm-primary-label{border:0;background:var(--teal-surface);color:var(--teal-ink)}
+.workspace-body .customer-list-table :is(.customer-account-mark,.owner-chip>span:first-child){
+ --customer-avatar-size:calc(var(--space-6) + var(--space-1));
+ inline-size:var(--customer-avatar-size);block-size:var(--customer-avatar-size)
+}
 .workspace-body .customer-list-table .owner-chip>span:first-child{background:var(--control-hover)}
 .workspace-body .customer-list-table .customer-account-text{flex:1 1 0;min-width:0;contain:inline-size}
 .workspace-body[data-workspace-tab=customers] .customer-list-table .customer-account .record-link{
@@ -2444,11 +2451,10 @@ button.customer-intent-star{cursor:pointer}
  border-radius:var(--radius-sm)
 }
 .workspace-body :is(.owner-chip>span:first-child,.identity-avatar,.overview-profile-avatar,.customer-account-mark,.wb-avatar,.kanban-avatar,
- .test-mode-glyph,.workspace-notification-count){border-radius:var(--radius-full)}
+ .workspace-notification-count){border-radius:var(--radius-full)}
 .workspace-body :is(.stage-bar,.loading-bar,.record-distribution-track,.analytics-dictionary-table mark){
  border-radius:var(--radius-xs)
 }
-.workspace-body .test-mode-glyph::after{border-radius:var(--radius-full)}
 /* Tab indicators span the whole tab. The painted side has two square corners. */
 .workspace-body :is(.crm-viewtabs button,.intake-tabs button,.intake-queues button,.view-toggle button,
  .detail-tabs button,.record-tab,.quote-workflow-tabs a,.catalog-scope-tabs>a,.analytics-shop-data-nav a,
@@ -2477,6 +2483,7 @@ button.customer-intent-star{cursor:pointer}
 }
 .workspace-body .analytics-map-date-scroll{overflow:auto}
 .workspace-body .analytics-range-popover{overflow:clip}
+.workspace-body :is(.analytics-metric-search,.catalog-search){border-radius:var(--radius-sm)}
 .workspace-body .data-panel>.table-wrap:first-child{border-start-start-radius:inherit;border-start-end-radius:inherit}
 .workspace-body .data-panel>.table-wrap:last-child{border-end-start-radius:inherit;border-end-end-radius:inherit}
 .workspace-body :is(.overview-pipeline-detail,.wb-panel)>.panel-heading:first-child{border-start-start-radius:inherit;border-start-end-radius:inherit}

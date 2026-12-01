@@ -1,5 +1,14 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-12-01 (Codex) — T-007 round 4, final admin control fixes.**
+> Scope: client and owner initials in customer rows, unread notification styling,
+> peer-comparison switch artwork, and rounded filter controls and popovers.
+> Verification: four targeted browser checks, the admin visual regression suite,
+> and ordered local `verify.yml` checks. The T-007 report contains the measurements.
+> Release: local `accio/t007-visual-system` from `9722be0`, admin 2026.11.30.3.
+> Rollback: revert the latest local T-007 commit.
+> Next: Accio review on 8802. Keep the existing 8801 preview available.
+
 > **2026-12-01 (Codex) — T-007 round 3, admin state edges and layout.**
 > Scope: square tab indicators, tinted alert cards, full outlines on selected
 > analysis metrics, readable customer names, aligned Overview cards and adviser

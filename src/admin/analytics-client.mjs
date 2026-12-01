@@ -156,7 +156,7 @@ export function createAnalyticsController(deps){
  function mapToolbar(datePanel,controls,activePeriod){
   const hasPeer=Boolean(packet?.capabilities?.peer_comparison?.enabled),compare=appliedValue('compare')||'none';
   const source=appliedValue('source_id'),sourceName=sources.find(item=>String(item.id||item.public_id)===source)?.name||source||text('All data sources','全部数据来源');
-  const peer=action(text('Peer Comparison','同行对比'),'map-peer','role="switch" aria-checked="'+compare.startsWith('peer_')+'"'+(hasPeer?'':' title="'+valueAttr(text('Peer data is unavailable in this scope','此范围暂无可用同行数据'))+'"'),false,!hasPeer&&!compare.startsWith('peer_'));
+  const peer=action(text('Peer Comparison','同行对比'),'map-peer','role="switch" aria-checked="'+compare.startsWith('peer_')+'"'+(hasPeer?'':' title="'+valueAttr(text('Peer data is unavailable in this scope','此范围暂无可用同行数据'))+'"'),false,!hasPeer&&!compare.startsWith('peer_')).replace('</button>','<span class="workspace-switch-glyph" aria-hidden="true"></span></button>');
   const scope='<details class="analytics-map-scope" data-analytics-filter-panel="scope"><summary><span>'+esc(sourceName)+'</span>'+icon('chevron-down')+'</summary><div class="analytics-map-scope-popover">'+controls+'<button class="button button-primary analytics-filter-apply" type="submit">'+esc(text('Apply','应用'))+'</button>'+scopeSummary()+'</div></details>';
   return '<form class="analytics-filters analytics-map-toolbar" data-analytics-form="filters" data-period="'+valueAttr(activePeriod)+'" novalidate><div class="analytics-map-toolbar-inner">'+datePanel+mapViewControls()+peer+scope+mapDownload()+'</div><div data-analytics-filter-error role="alert" hidden></div></form>';
  }
