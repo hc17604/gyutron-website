@@ -46,7 +46,7 @@ instructions.
 - Buttons and interactive controls use only the two semantic tokens in
   `astro/public/brand-tokens.css`: `--button-purple-deep` and `--button-purple-light`. Do not introduce
   another button-purple literal.
-- Preserve the hard-edged industrial system (`border-radius: 0`), responsive behavior, indexed URLs,
+- Keep `border-radius: 0` on the brand site and Shop. Use the T-007 radius tokens in `/admin`（项目负责人 2026-11-30 调整）. Preserve responsive behavior, indexed URLs,
   accessibility, and `prefers-reduced-motion` support.
 - Admin modules and Test mode are one maintenance contract. Whenever an admin page, field, API shape,
   action, export or navigation item changes, update its synthetic fixtures/adapter and the relevant demo

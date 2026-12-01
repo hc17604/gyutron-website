@@ -170,14 +170,26 @@ await test('line interpolation preserves actual coordinates, missing buckets and
  control(node,'legend').click();assert.doesNotMatch(tooltip(),/Observed/);
  charts.destroy();
 });
-await test('bar lanes keep bounded columns, rectangular emphasis and shadow inspection',async()=>{
- const charts=createAnalyticsCharts({loadRuntime:async()=>runtime()}),spec=seriesSpec(8);spec.type='bar';
- for(const orientation of ['horizontal','vertical']){
-  const opt=(await charts.mount(host(),{...spec,orientation})).chart.option;assert.equal(opt.tooltip.axisPointer.type,'shadow');
-  assert.ok(opt.series.every(series=>series.barMaxWidth===(orientation==='horizontal'?18:32)&&series.itemStyle.borderRadius===0));
-  assert.equal(opt.tooltip.borderRadius,0);assert.equal(opt.tooltip.transitionDuration,0);
+await test('bar lanes keep bounded columns, rounded value ends and shadow inspection',async()=>{
+ const spec=seriesSpec(8);spec.type='bar';
+ for(const series of spec.series)series.data[0]={value_exact:'-2'};
+ for(const [orientation,lang,fontSize] of [['horizontal','en',11],['vertical','zh',12]]){
+  const charts=createAnalyticsCharts({loadRuntime:async()=>runtime(),lang});
+  const opt=(await charts.mount(host(),{...spec,orientation})).chart.option,horizontal=orientation==='horizontal';
+  assert.equal(opt.tooltip.axisPointer.type,'shadow');
+  for(const series of opt.series){
+   assert.equal(series.barMaxWidth,horizontal?18:32);
+   assert.deepEqual(Array.from(series.itemStyle.borderRadius),horizontal?[0,2,2,0]:[2,2,0,0]);
+   assert.deepEqual(Array.from(series.data[0].itemStyle.borderRadius),horizontal?[2,0,0,2]:[0,0,2,2]);
+  }
+  assert.equal(opt.tooltip.borderRadius,6);assert.equal(opt.tooltip.transitionDuration,0);
+  assert.equal(opt.tooltip.textStyle.fontSize,12);
+  for(const axis of [opt.xAxis,opt.yAxis]){
+   assert.equal(axis.axisLabel.fontSize,fontSize);
+   assert.equal(axis.axisLabel.color,'#626A77');
+  }
+  charts.destroy();
  }
- charts.destroy();
 });
 await test('a time chart shades only the primary readings and preserves gaps, negative values and baseline',async()=>{
  const charts=createAnalyticsCharts({loadRuntime:async()=>runtime()});

@@ -3,8 +3,8 @@ import {ADMIN_ICON_HTML} from './icons.mjs';
 const analyticsSeriesColors=['#1686e8','#22ab60','#eab514','#8864ce','#da7043','#208b99'];
 
 export const ANALYTICS_CHART_STYLES=String.raw`
-.adviser-chart{min-width:0}.adviser-chart-legend,.adviser-chart-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.adviser-chart-legend{margin-bottom:10px}.adviser-chart-legend button{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;min-height:32px;border:1px solid var(--line);background:#fff;font:inherit;font-size:11px;color:var(--ink);cursor:pointer}.adviser-chart-legend button[aria-pressed=false]{color:var(--muted);background:#f4f6f8;text-decoration:line-through}.adviser-chart-swatch{width:10px;height:10px;flex:none;background:var(--series-swatch)}.adviser-chart-canvas-wrap{height:320px;position:relative;width:100%;min-width:0}.adviser-chart-canvas{display:block;width:100%;height:320px;outline-offset:2px}.adviser-chart-canvas:focus-visible{outline:2px solid var(--button-purple-deep)}.adviser-chart-controls{padding-top:10px;border-top:1px solid var(--line);margin-top:7px}.adviser-chart-controls .button{min-height:32px;padding:5px 9px;font-size:11px}.adviser-chart-controls .ui-icon{width:14px;height:14px}.adviser-chart-readout{display:flex;align-items:baseline;gap:8px 18px;flex-wrap:wrap;min-height:27px;padding:11px 0 2px;font-size:12px;line-height:1.6;color:var(--muted)}.adviser-chart-readout strong{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}.adviser-chart-hint{font-size:10px;color:var(--muted);margin:6px 0 0}.adviser-chart-error{padding:26px 16px;min-height:220px;border:1px solid var(--line);background:#fbfafc;font-size:12px;line-height:1.7;color:var(--muted)}@media(max-width:767px){.adviser-chart-canvas-wrap,.adviser-chart-canvas{height:290px}.adviser-chart-controls .button,.adviser-chart-legend button{min-height:44px}.adviser-chart-readout{font-size:11px;gap:5px 12px}}
- .adviser-snapshot-period{margin:0 0 12px;font-size:12px;color:var(--muted)}.adviser-snapshot-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0;border:1px solid var(--line)}.adviser-snapshot-value{display:flex;align-items:flex-start;flex-direction:column;gap:7px;padding:16px;min-width:0;border-inline-end:1px solid var(--line)}.adviser-snapshot-value>span{font-size:11px;color:var(--muted)}.adviser-snapshot-value>strong{font-size:24px;line-height:1.25;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.adviser-snapshot-value .button{min-height:32px;margin-top:3px;padding:5px 8px;font-size:11px}.adviser-snapshot-value .ui-icon{width:14px;height:14px}@media(max-width:767px){.adviser-snapshot-value .button{min-height:44px}}
+.adviser-chart{min-width:0}.adviser-chart-legend,.adviser-chart-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.adviser-chart-legend{margin-bottom:10px}.adviser-chart-legend button{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;min-height:32px;border:1px solid var(--line);background:#fff;font:inherit;font-size:var(--admin-font-floor);color:var(--ink);cursor:pointer}.adviser-chart-legend button[aria-pressed=false]{color:var(--muted);background:#f4f6f8;text-decoration:line-through}.adviser-chart-swatch{width:10px;height:10px;flex:none;background:var(--series-swatch)}.adviser-chart-canvas-wrap{height:320px;position:relative;width:100%;min-width:0}.adviser-chart-canvas{display:block;width:100%;height:320px;outline-offset:2px}.adviser-chart-canvas:focus-visible{outline:2px solid var(--button-purple-deep)}.adviser-chart-controls{padding-top:10px;border-top:1px solid var(--line);margin-top:7px}.adviser-chart-controls .button{min-height:32px;padding:5px 9px;font-size:var(--admin-font-floor)}.adviser-chart-controls .ui-icon{width:14px;height:14px}.adviser-chart-readout{display:flex;align-items:baseline;gap:8px 18px;flex-wrap:wrap;min-height:27px;padding:11px 0 2px;font-size:12px;line-height:1.6;color:var(--muted)}.adviser-chart-readout strong{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}.adviser-chart-hint{font-size:var(--admin-font-floor);color:var(--muted);margin:6px 0 0}.adviser-chart-error{padding:26px 16px;min-height:220px;border:1px solid var(--line);background:#fbfafc;font-size:12px;line-height:1.7;color:var(--muted)}@media(max-width:767px){.adviser-chart-canvas-wrap,.adviser-chart-canvas{height:290px}.adviser-chart-controls .button,.adviser-chart-legend button{min-height:44px}.adviser-chart-readout{font-size:var(--admin-font-floor);gap:5px 12px}}
+ .adviser-snapshot-period{margin:0 0 12px;font-size:12px;color:var(--muted)}.adviser-snapshot-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:0;border:1px solid var(--line)}.adviser-snapshot-value{display:flex;align-items:flex-start;flex-direction:column;gap:7px;padding:16px;min-width:0;border-inline-end:1px solid var(--line)}.adviser-snapshot-value>span{font-size:var(--admin-font-floor);color:var(--muted)}.adviser-snapshot-value>strong{font-size:24px;line-height:1.25;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.adviser-snapshot-value .button{min-height:32px;margin-top:3px;padding:5px 8px;font-size:var(--admin-font-floor)}.adviser-snapshot-value .ui-icon{width:14px;height:14px}@media(max-width:767px){.adviser-snapshot-value .button{min-height:44px}}
 /* Inspect each observed value from the chart or its controls. */
 .adviser-chart-legend{gap:6px 12px}
 .adviser-chart-legend button{border-color:transparent;background:transparent;padding:5px 6px}
@@ -18,7 +18,7 @@ ${analyticsSeriesColors.map((color,index)=>'.adviser-chart-swatch[data-color="'+
 .adviser-chart-controls .button:focus-visible,.adviser-chart-legend button:focus-visible{outline:2px solid var(--button-purple-deep);outline-offset:2px}
 .adviser-chart-controls .button:disabled{opacity:.4}
 
-.adviser-chart-readout{padding-top:8px;font-size:11px}
+.adviser-chart-readout{padding-top:8px;font-size:var(--admin-font-floor)}
 .adviser-chart-hint{color:var(--muted)}
 
 .adviser-chart-legend:empty{display:none}
@@ -46,12 +46,41 @@ ${analyticsSeriesColors.map((color,index)=>'.adviser-chart-swatch[data-color="'+
 }
 .adviser-chart[data-chart-theme=map-spark]{height:60px;min-height:60px;max-height:60px}
 .adviser-chart[data-chart-theme=map-spark] .adviser-chart-canvas-wrap,.adviser-chart[data-chart-theme=map-spark] .adviser-chart-canvas{height:60px}
-.adviser-chart[data-chart-theme=map-spark] .analytics-chart-status,.adviser-chart[data-chart-theme=map-spark] .adviser-chart-error{box-sizing:border-box;min-height:0;height:60px;padding:8px 0;border:0;font-size:11px;line-height:1.4;overflow:auto}
+.adviser-chart[data-chart-theme=map-spark] .analytics-chart-status,.adviser-chart[data-chart-theme=map-spark] .adviser-chart-error{box-sizing:border-box;min-height:0;height:60px;padding:8px 0;border:0;font-size:var(--admin-font-floor);line-height:1.4;overflow:auto}
 .adviser-chart[data-chart-theme=map-spark]:has(.adviser-chart-controls:not([hidden])){height:auto;max-height:none}
 .adviser-chart-controls .button{min-height:44px}
 .adviser-chart-canvas{position:relative}
 .adviser-date-band{position:absolute;inset-block:18px 40px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(76,101,146,.08) 50%,transparent)}
 @media print,(forced-colors:active){.adviser-date-band{display:none}}
+/* T-007 B. Chart headers, plots and legends share the module rhythm. */
+.workspace-body :is(.analytics-panel:has(>.analytics-panel-body>.analytics-chart),.analytics-detail-trends)>.analytics-panel-header:not(.sr-only){
+ padding:var(--module-inset) var(--module-inset) 0
+}
+.workspace-body .analytics-panel:has(>.analytics-panel-body>.analytics-chart)>.analytics-panel-body{
+ padding:var(--module-body-gap) var(--module-inset) var(--module-inset)
+}
+.workspace-body .analytics-panel-body>.analytics-chart:has(>.adviser-chart-canvas-wrap){min-height:0}
+.workspace-body .analytics-panel:has(>.analytics-panel-body>.analytics-chart)>.analytics-chart-data>summary{
+ padding-inline:var(--module-inset);border-end-start-radius:var(--radius-md);border-end-end-radius:var(--radius-md)
+}
+.workspace-body .analytics-panel:has(>.analytics-panel-body>.analytics-chart)>.analytics-chart-data[open]>summary{border-radius:0}
+.workspace-body .analytics-panel:has(>.analytics-panel-body>.analytics-chart)>.analytics-chart-data .analytics-table-wrap{
+ border-end-start-radius:var(--radius-md);border-end-end-radius:var(--radius-md)
+}
+.workspace-body .analytics-traffic-trend{padding:var(--module-inset)}
+.workspace-body .analytics-traffic-trend>.analytics-traffic-trend-heading{margin:0 0 var(--module-body-gap)}
+.workspace-body .adviser-chart .adviser-chart-legend{
+ margin:var(--chart-legend-gap) 0 0;gap:var(--space-1) var(--space-4)
+}
+.workspace-body .analytics-map-spark-legend{margin-block-start:var(--chart-legend-gap)}
+.workspace-body .adviser-chart .adviser-chart-canvas-wrap,
+.workspace-body .adviser-chart .adviser-chart-error{border-radius:var(--radius-md)}
+.workspace-body .adviser-chart .adviser-chart-canvas{border-radius:inherit}
+.workspace-body .adviser-chart :is(.adviser-chart-hint,.adviser-chart-readout,.adviser-chart-error,.adviser-snapshot-period){
+ font-size:max(12px,var(--admin-font-floor));color:var(--micro-ink)
+}
+.workspace-body .adviser-chart .adviser-chart-legend button[aria-pressed=false]{color:var(--micro-ink)}
+
 `;
 
 export const ANALYTICS_CHARTS_CLIENT='const CHART_CONTROL_ICONS='+JSON.stringify(Object.fromEntries(['chevron-left','chevron-right'].map(key=>[key,ADMIN_ICON_HTML[key]])))+';\n'+String.raw`
@@ -99,6 +128,13 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
   if(destroyed||token!==epoch||hostRequests.get(host)!==request||!host.isConnected)return null;
   const type=spec.type==='donut'?'pie':spec.type||'line',horizontal=spec.orientation==='horizontal',cartesian=['line','bar','scatter','heatmap'].includes(type);
   const shopTrend=spec.presentation==='shop-trend'&&type==='line'&&!horizontal;
+  const chartStyle=globalThis.getComputedStyle?.(host);
+  const barRadius=parseFloat(chartStyle?.getPropertyValue('--radius-xs'))||2;
+  const tooltipRadius=parseFloat(chartStyle?.getPropertyValue('--radius-md'))||6;
+  const barCorners=horizontal?[0,barRadius,barRadius,0]:[barRadius,barRadius,0,0];
+  const negativeBarCorners=horizontal?[barRadius,0,0,barRadius]:[0,0,barRadius,barRadius];
+  const chartTextSize=isZh()?12:11;
+  const axisFont=chartStyle?.getPropertyValue('--micro-ink').trim()||'#626A77';
   const slots=normalized.map(s=>Number.isInteger(s.colorSlot)&&s.colorSlot>=0&&s.colorSlot<palette.length?s.colorSlot:Object.hasOwn(comparisonColorSlots,s.id)?comparisonColorSlots[s.id]:null);
   // A paid order is also an order. On days when every order is paid both strokes occupy the same pixels.
   const showPaidOverlap=type==='line'&&normalized.some(s=>s.metricKey==='orders')&&normalized.some(s=>s.metricKey==='paid_orders');
@@ -154,22 +190,23 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
     showSymbol:hasIsolated,showAllSymbol:hasIsolated,
     smooth:type==='line'?0.24:false,smoothMonotone:'x',connectNulls:false,clip:true,
     barMaxWidth:horizontal?18:32,barCategoryGap:'38%',barGap:'15%',
-    colorBy:sliceColors?'data':'series',itemStyle:{...(sliceColors?{}:{color}),borderRadius:0},
+    colorBy:sliceColors?'data':'series',itemStyle:{...(sliceColors?{}:{color}),...(type==='bar'?{borderRadius:barCorners}:{})},
     lineStyle:{width:mapSpark?1.7:2.65,color,type:series.id==='previous_period'?[3,4]:showPaidOverlap&&series.metricKey==='paid_orders'?[6,5]:'solid',cap:'round',join:'round'},
     ...(shaded?{areaStyle:shaded}:{}),
     ...(showPaidOverlap&&series.metricKey==='paid_orders'?{z:4}:{}),
     emphasis:type==='line'?{focus:'none',scale:false,itemStyle:{color,borderColor:'#fff',borderWidth:1.5}}:{focus:'series'},
-    ...(sliceColors?{label:{formatter:'{b}',fontSize:11},radius:type==='pie'?['32%','68%']:undefined,center:type==='pie'?['50%','48%']:undefined,sort:type==='funnel'?'descending':undefined}:{}),
+    ...(sliceColors?{label:{formatter:'{b}',fontSize:chartTextSize,color:axisFont},radius:type==='pie'?['32%','68%']:undefined,center:type==='pie'?['50%','48%']:undefined,sort:type==='funnel'?'descending':undefined}:{}),
     data:series.data.map((point,index)=>{
      const value=type==='scatter'?[decimalCoordinate(point.xValue??point.x??index),decimalCoordinate(point.y??point.value_exact)]:type==='heatmap'?[decimalCoordinate(point.x??index),decimalCoordinate(point.y??0),points[index]]:points[index];
      const datum={name:String(point.label),value,exact:point.value_exact,pointIndex:index,seriesIndex};
+     if(type==='bar'&&value<0)return {...datum,itemStyle:{borderRadius:negativeBarCorners}};
      // ECharts creates transient hover points itself unless an isolated observation needs a permanent mark.
      if(!hasIsolated||value===null||isIsolated(index))return datum;
      return {...datum,itemStyle:{opacity:0},emphasis:{scale:false,itemStyle:{opacity:1,borderColor:'#fff',borderWidth:1.5}}};
     })
    };
   });
-  const axisColor='#d9dfe5',axisFont='#697681',valueUnit=spec.unit||normalized[0]?.unit||'count';
+  const axisColor='#d9dfe5',valueUnit=spec.unit||normalized[0]?.unit||'count';
   const dateAxis=!horizontal&&['line','bar'].includes(type)&&labels.every(row=>/^\d{4}-\d{2}-\d{2}$/.test(row.key));
   const band=!mapSpark&&timeLine&&!highContrast?element('div','adviser-date-band'):null;
   let touchPinned=false,touchPointer=false,touchSeries=null;
@@ -191,8 +228,8 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
    return index===0||index===last||index%step===0&&last-index>=step*.65;
   };
   const categoryAxis={type:'category',data:labels.map(row=>row.label),boundaryGap:type==='bar',axisTick:{show:false},axisLine:{lineStyle:{color:axisColor}},
-   axisLabel:{color:axisFont,fontSize:11,margin:10,hideOverlap:true,...(dateAxis?{formatter:shortDate,interval:dateInterval,showMinLabel:true,showMaxLabel:true,alignMinLabel:'left',alignMaxLabel:'right'}:{})}};
-  const valueAxis={type:'value',minInterval:valueUnit==='count'?1:0,splitNumber:4,axisTick:{show:false},axisLine:{show:false},axisLabel:{formatter:tick,color:axisFont,fontSize:11,margin:8},
+   axisLabel:{color:axisFont,fontSize:chartTextSize,margin:10,hideOverlap:true,...(dateAxis?{formatter:shortDate,interval:dateInterval,showMinLabel:true,showMaxLabel:true,alignMinLabel:'left',alignMaxLabel:'right'}:{})}};
+  const valueAxis={type:'value',minInterval:valueUnit==='count'?1:0,splitNumber:4,axisTick:{show:false},axisLine:{show:false},axisLabel:{formatter:tick,color:axisFont,fontSize:chartTextSize,margin:8},
    splitLine:{lineStyle:{color:'#e7ecef',width:1,type:[3,4]}}};
   function tooltip(params){
    const list=Array.isArray(params)?params:[params],first=list[0],index=first?.data?.pointIndex??first?.dataIndex??state.index;
@@ -206,16 +243,16 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
   }
   const grid=()=>({left:horizontal?Math.min(110,frameWidth*.31):frameWidth<540?42:58,right:frameWidth<540?14:25,top:18,bottom:40,containLabel:false});
   const option={
-   animation:false,backgroundColor:'transparent',textStyle:{fontFamily:chartFont,fontSize:11},color:palette,
+   animation:false,backgroundColor:'transparent',textStyle:{fontFamily:chartFont,fontSize:chartTextSize},color:palette,
    // The adapter exposes this canvas as a slider with exact values. ECharts' ARIA component would overwrite its role.
    aria:{enabled:false},
    legend:{show:false,data:normalized.map(series=>series.name),selected:state.selected},
-   tooltip:{trigger:cartesian?'axis':'item',triggerOn:'mousemove|click',renderMode:'richText',confine:true,transitionDuration:0,borderRadius:0,borderWidth:0,
+   tooltip:{trigger:cartesian?'axis':'item',triggerOn:'mousemove|click',renderMode:'richText',confine:true,transitionDuration:0,borderRadius:tooltipRadius,borderWidth:0,
     padding:[9,12],backgroundColor:'#35334f',shadowBlur:6,shadowColor:'rgba(26,27,43,.14)',textStyle:{color:'#fff',fontFamily:chartFont,fontSize:12,lineHeight:21},
     axisPointer:{type:type==='bar'?'shadow':'line',lineStyle:{color:'#aeb8c2',width:1,type:'dashed'},shadowStyle:{color:'rgba(80,97,125,.06)'},label:{show:false}},formatter:tooltip},
    grid:grid(),
    ...(cartesian?{xAxis:horizontal?valueAxis:['scatter','heatmap'].includes(type)?{...categoryAxis,type:'value'}:categoryAxis,
-    yAxis:horizontal?{...categoryAxis,inverse:true,axisLabel:{color:axisFont,width:Math.min(96,frameWidth*.26),overflow:'truncate'},axisLine:{show:false}}:valueAxis}:{}),
+    yAxis:horizontal?{...categoryAxis,inverse:true,axisLabel:{color:axisFont,fontSize:chartTextSize,width:Math.min(96,frameWidth*.26),overflow:'truncate'},axisLine:{show:false}}:valueAxis}:{}),
    ...(type==='heatmap'?{visualMap:{show:false,min:0,max:Math.max(1,...chartSeries.flatMap(series=>series.data.map(d=>Number(d.value?.[2]||0)))),inRange:{color:['#eef5fb','#197ac0']}}}:{}),series:chartSeries
   };
   if(cartesian&&!mapSpark)option.media=[

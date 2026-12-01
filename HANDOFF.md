@@ -1,5 +1,16 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-12-01 (Codex) — T-007 round 2, admin radius and spacing.**
+> Scope: tokenized admin corners and module/chart spacing, connected list surfaces,
+> readable small type, unobscured customer headers and one priority signal color.
+> Source: `src/admin/` visual assets and emitted controller markup. This scope
+> covers EN/ZH admin. Brand and Shop keep the existing straight corners.
+> Verification: ordered local `verify.yml`, 23 workspace routes, computed visual
+> measurements and screenshots. Refer to the T-007 report for specific exceptions.
+> Release: local `accio/t007-visual-system` from `4bb844d`; admin 2026.11.30.3.
+> Rollback: revert this local visual commit. No interface or schema changes.
+> Next: Accio review on 8802; preserve the existing 8801 preview.
+
 > **2026-11-30 (Codex) — T-007 round 1, admin visual foundation.**
 > Scope: EN/ZH workspace topbar, overview priorities and assistant, equivalent KPI
 > surfaces, basic customer list typography, and navigation disclosure feedback.

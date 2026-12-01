@@ -797,7 +797,7 @@ await test('overview priorities use original links, real localized ratios, and o
    assert.ok(comparison.textContent.includes(part+'/'+total));
    assert.equal(shape.getAttribute('role'),'img');
    assert.equal(shape.getAttribute('aria-label'),lang==='zh'?zh:en);
-   assert.equal(Number(fill.getAttribute('width')),part/total*100);
+   assert.equal(fill.getAttribute('width'),(part/total*100)+'%');
   }
   assert.equal(page.querySelectorAll('[data-overview-signal=overdue]').length,1);
   const form=page.querySelector('[data-overview-assistant]'),input=form.querySelector('[name=question]');
@@ -814,7 +814,7 @@ await test('overview priorities use original links, real localized ratios, and o
    const card=empty.querySelector('[data-overview-metric='+key+']'),shape=card.querySelector('[data-metric-shape] svg');
    assert.ok(card.querySelector('[data-metric-compare]').textContent.includes('—'));
    assert.match(shape.getAttribute('aria-label'),lang==='zh'?/暂不可用/:/unavailable/);
-   assert.equal(shape.querySelector('.overview-insight-fill').getAttribute('width'),'0');
+   assert.equal(shape.querySelector('.overview-insight-fill').getAttribute('width'),'0%');
   }
   const viewer=coreHarness(lang,{role:'viewer',fetchResult:async path=>workbenchResponder(path)});
   assert.equal(selectOverview(viewer,'work=tasks',data).querySelector('[data-overview-assistant]'),null);
