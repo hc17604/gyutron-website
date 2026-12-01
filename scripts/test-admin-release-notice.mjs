@@ -3,9 +3,9 @@ import vm from 'node:vm';
 import { WORKSPACE_RELEASE_NOTICE } from '../src/admin/release-notice.mjs';
 import { renderAdminWorkspace } from '../src/admin/shell.mjs';
 
-const current='2026.11.30.2', next='2026.11.30.3';
+const current='2026.11.30.3', next='2026.12.01.1';
 const shell=renderAdminWorkspace({release:current});
-assert.match(shell,/id="workspace-release-note" data-release="2026\.11\.30\.2" hidden/);
+assert.match(shell,/id="workspace-release-note" data-release="2026\.11\.30\.3" hidden/);
 assert.match(shell,/<a target="_blank" rel="noopener"><\/a>/);
 let now=0,version=current,calls=0,check;
 const location=new URL('https://example.test/admin?test=1#overview');
@@ -28,5 +28,5 @@ assert.equal(calls,4);assert.equal(children.a.textContent,'Open updated workspac
 location.hash='overview?from=2026-11-01';document.documentElement.lang='zh-CN';window.hashchange();
 assert.ok(children.a.href.startsWith('#'));assert.equal(new URL(children.a.href,location).href,location.href);assert.equal(children.a.textContent,'打开新版工作台');
 children.button.click();now+=60001;await check();assert.equal(note.hidden,true);
-version='2026.11.30.4';now+=60001;await check();assert.equal(note.hidden,false);
+version='2026.12.01.2';now+=60001;await check();assert.equal(note.hidden,false);
 console.log('Workspace update notice passed old-tab, offline, visibility, routing, dismissal and language checks.');

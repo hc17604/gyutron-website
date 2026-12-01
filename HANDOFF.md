@@ -1,5 +1,16 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-12-01 (Codex) — T-012 approved release, admin 2026.12.01.1.**
+> Scope: publish the CRM controller test repair and the four T-007 admin visual
+> rounds through `68b8441`. This release commit updates the build and notice test.
+> Verification: run the ordered `verify.yml` checks and a separate Worker dry run
+> from an LF checkout. See the T-012 report for results and live GET checks.
+> Release: approved fast-forward from `882953d` to the T-012 version bump.
+> Limits: no database change. Production checks stop at public GET requests.
+> Rollback: the project owner must authorize a Worker rollback to the previous
+> release, `882953d` / `2026.11.30.3`. Leave D1 unchanged.
+> Next: verify the remote commit, GitHub Actions and the Cloudflare release.
+
 > **2026-12-01 (Codex) — T-007 round 4, final admin control fixes.**
 > Scope: client and owner initials in customer rows, unread notification styling,
 > peer-comparison switch artwork, and rounded filter controls and popovers.
