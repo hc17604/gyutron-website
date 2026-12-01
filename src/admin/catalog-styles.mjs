@@ -286,7 +286,7 @@ export const CATALOG_STYLES = String.raw`
 .catalog-workflow-tools .catalog-tool-entry>.button:disabled{opacity:1;color:var(--micro-ink);cursor:not-allowed}
 .catalog-workflow-tools .catalog-tool-entry>.button:disabled>.ui-icon{color:var(--rule-strong)}
 .catalog-workflow-tools .catalog-tool-entry>small{display:block;margin-left:30px;font-size:var(--admin-font-floor);line-height:18px;color:#667085}.catalog-workflow-tools .catalog-comparison-limit{font-size:var(--admin-font-floor)}
-.catalog-workflow-tools .catalog-breakdown .catalog-category-panel{position:absolute;left:0;top:calc(100% + 6px);z-index:10;width:min(720px,100%);max-height:280px;overflow:auto;margin:0;border:1px solid var(--line);padding:14px;background:#fff;box-shadow:0 8px 24px #10182814;box-sizing:border-box}
+.catalog-workflow-tools .catalog-breakdown .catalog-category-panel{position:absolute;left:0;top:calc(100% + 6px);z-index:10;width:min(720px,100%);max-height:280px;overflow:auto;margin:0;border:1px solid var(--line);padding:14px;background:#fff;box-shadow:0 8px 24px rgb(36 36 36 / .08);box-sizing:border-box}
 .catalog-workflow-tools :is(summary,.button):focus-visible{outline:2px solid var(--button-purple-deep);outline-offset:3px}
 @media(max-width:767px){.catalog-workflow-tools{gap:6px;margin-bottom:12px;align-items:stretch}.catalog-workflow-tools .catalog-tool-entry{padding:9px 8px;min-height:94px}.catalog-workflow-tools .catalog-breakdown>summary{flex-direction:column;align-items:flex-start;gap:4px;min-height:74px}.catalog-tool-copy strong{font-size:var(--admin-font-floor);line-height:16px}.catalog-tool-copy small{font-size:var(--admin-font-floor);line-height:16px}.catalog-workflow-tools .catalog-tool-entry>.button{min-height:52px;align-items:flex-start;flex-direction:column;gap:4px;font-size:var(--admin-font-floor);line-height:16px}.catalog-workflow-tools .catalog-tool-entry>small{margin-left:0;margin-top:4px;font-size:var(--admin-font-floor);line-height:15px}.catalog-workflow-tools .catalog-tool-entry:not(.catalog-breakdown):not(.catalog-compare-tool)>small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.catalog-workflow-tools .catalog-comparison-limit{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.catalog-workflow-tools .catalog-breakdown .catalog-category-panel{width:100%;max-height:min(320px,60dvh);padding:8px}}
 
@@ -475,7 +475,7 @@ export const CATALOG_STYLES = String.raw`
 .catalog-section-nav button{position:relative;min-height:38px;border:0;margin:0;padding:8px 12px;background:transparent;text-align:start;font:inherit;font-size:13px;color:#514d57;cursor:pointer}
 .catalog-section-nav button:hover{background:#f7f6f9;color:var(--text)}
 .catalog-section-nav button[aria-current=location]{background:#f5f1fa;color:#512688;font-weight:650}
-.catalog-section-nav button[aria-current=location]::before{content:"";position:absolute;inset-block:7px;inset-inline-start:0;width:2px;background:currentColor}
+.catalog-section-nav button[aria-current=location]::before{content:"";position:absolute;inset-block:7px;inset-inline-start:0;width:2px;border-radius:0;background:currentColor}
 .catalog-section-nav button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 .catalog-section-target:focus-visible{outline:0}
 .catalog-section-target:focus-visible h3{text-decoration:underline solid #63349b 2px;text-underline-offset:4px}
@@ -489,7 +489,8 @@ export const CATALOG_STYLES = String.raw`
  .catalog-section-nav{top:var(--topbar-height,60px);flex-direction:row;gap:0;margin:0;border-bottom:1px solid #e7e4eb}
  .catalog-section-nav button{flex:1;min-width:0;min-height:44px;padding:7px 4px;text-align:center}
  .catalog-section-nav button[aria-current=location]{background:transparent}
- .catalog-section-nav button[aria-current=location]::before{inset:auto 8px -1px;width:auto;height:2px}
+ .workspace-body .catalog-section-nav button{border-end-start-radius:0;border-end-end-radius:0}
+ .catalog-section-nav button[aria-current=location]::before{inset:auto 0 0;width:auto;height:2px}
  .catalog-section-target,.catalog-editor-layout form :is(input,select,textarea){scroll-margin-block-start:calc(var(--topbar-height,60px) + 52px)}
  .catalog-section-target .draft-media-choose{min-height:44px}
 }

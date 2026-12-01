@@ -1,5 +1,17 @@
 # GYUTRON gyutron.com — Engineering Handoff (single source of truth)
 
+> **2026-12-01 (Codex) — T-007 round 3, admin state edges and layout.**
+> Scope: square tab indicators, tinted alert cards, full outlines on selected
+> analysis metrics, readable customer names, aligned Overview cards and adviser
+> rows, and full-width analytics detail tables. Only admin presentation changed.
+> Verification: 23 admin entries across four viewport and language combinations,
+> targeted browser measurements and the ordered local `verify.yml` steps. See the
+> T-007 report for the measured results.
+> Release: local `accio/t007-visual-system` from `09048f5`, admin 2026.11.30.3.
+> Limits: KPI sparklines and the report comparison bars use their embedded layouts.
+> Rollback: revert the latest local T-007 commit.
+> Next: Accio review on 8802. Keep the existing 8801 preview available.
+
 > **2026-12-01 (Codex) — T-007 round 2, admin radius and spacing.**
 > Scope: tokenized admin corners and module/chart spacing, connected list surfaces,
 > readable small type, unobscured customer headers and one priority signal color.

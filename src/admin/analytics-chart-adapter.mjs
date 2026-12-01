@@ -248,7 +248,7 @@ export function createAnalyticsCharts({loadRuntime,lang='en',money,onDrill,onErr
    aria:{enabled:false},
    legend:{show:false,data:normalized.map(series=>series.name),selected:state.selected},
    tooltip:{trigger:cartesian?'axis':'item',triggerOn:'mousemove|click',renderMode:'richText',confine:true,transitionDuration:0,borderRadius:tooltipRadius,borderWidth:0,
-    padding:[9,12],backgroundColor:'#35334f',shadowBlur:6,shadowColor:'rgba(26,27,43,.14)',textStyle:{color:'#fff',fontFamily:chartFont,fontSize:12,lineHeight:21},
+    padding:[9,12],backgroundColor:'#35334f',shadowBlur:6,shadowColor:'rgba(36,36,36,.14)',textStyle:{color:'#fff',fontFamily:chartFont,fontSize:12,lineHeight:21},
     axisPointer:{type:type==='bar'?'shadow':'line',lineStyle:{color:'#aeb8c2',width:1,type:'dashed'},shadowStyle:{color:'rgba(80,97,125,.06)'},label:{show:false}},formatter:tooltip},
    grid:grid(),
    ...(cartesian?{xAxis:horizontal?valueAxis:['scatter','heatmap'].includes(type)?{...categoryAxis,type:'value'}:categoryAxis,
